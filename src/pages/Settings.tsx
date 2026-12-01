@@ -26,14 +26,33 @@ const PREF_COLUMNS: Record<PrefKey, PrefColumn> = {
   payouts: "payout_notifications",
 };
 
-// M-1: the preference columns are now in the generated types, so this is
-// a direct typed read (the old Reflect.get workaround is gone).
+// The migration-backed preference columns are not in the current generated
+// client schema, so read them safely from the fetched profile row.
 const readPreference = (
-  profile: { email_notifications?: boolean; submission_notifications?: boolean; payout_notifications?: boolean } | null | undefined,
+  profile: unknown,
   column: PrefColumn,
 ): boolean | undefined => {
-  const value = profile?.[column];
+  if (typeof profile !== "object" || profile === null) return undefined;
+  const value = (profile as Record<string, unknown>)[column];
   return typeof value === "boolean" ? value : undefined;
+};
+
+type AccountDeletionRequest = {
+  user_id: string;
+  email: string;
+  status: "pending";
+};
+
+const insertAccountDeletionRequest = async (request: AccountDeletionRequest) => {
+  const from = supabase.from.bind(supabase) as unknown as (
+    table: "account_deletion_requests",
+  ) => {
+    insert: (values: AccountDeletionRequest) => PromiseLike<{
+      error: { message: string } | null;
+    }>;
+  };
+
+  return from("account_deletion_requests").insert(request);
 };
 
 const Settings = () => {
@@ -129,13 +148,11 @@ const Settings = () => {
       toast({ title: "Not signed in", variant: "destructive" });
       return;
     }
-    const { error } = await supabase
-      .from("account_deletion_requests")
-      .insert({
-        user_id: user.id,
-        email: user.email || "",
-        status: "pending",
-      });
+    const { error } = await insertAccountDeletionRequest({
+      user_id: user.id,
+      email: user.email || "",
+      status: "pending",
+    });
     if (error) {
       toast({
         title: "Deletion request failed",

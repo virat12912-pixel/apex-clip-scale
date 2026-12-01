@@ -53,6 +53,20 @@ interface BalanceTxRow {
   profile?: { full_name: string | null; email: string };
 }
 
+type AdminAdjustBalanceRpc = (
+  functionName: "admin_adjust_balance",
+  args: {
+    p_user_id: string;
+    p_amount: number;
+    p_kind: "credit" | "debit";
+    p_note: string | null;
+    p_idempotency_key: string;
+  },
+) => Promise<{
+  data: { success: boolean; idempotent_replay?: boolean } | null;
+  error: { message: string } | null;
+}>;
+
 // Fetch all client balances with profile info
 function useAllClientBalances() {
   return useQuery({
@@ -181,8 +195,8 @@ const AdminBalances = () => {
   // — one server-side transaction (row lock, over-debit rejected rather
   // than clamped, balance + ledger row written together, idempotent per
   // key). No client-side read-modify-write, no Math.max clamp.
-  // M-1: admin_adjust_balance is now in the generated types (hand-written
-  // to match the migration signature), so the call is typed — no cast.
+  // Keep the migration-backed RPC signature narrow here because the generated
+  // client types do not yet include this function.
   const callAdminAdjustBalance = async (
     userId: string,
     amount: number,
@@ -190,13 +204,14 @@ const AdminBalances = () => {
     note: string | null,
     idempotencyKey: string,
   ) => {
-    const { data, error } = await supabase.rpc("admin_adjust_balance", {
+    const rpc = supabase.rpc.bind(supabase) as unknown as AdminAdjustBalanceRpc;
+    const { data, error } = await rpc("admin_adjust_balance", {
       p_user_id: userId,
       p_amount: amount,
       p_kind: kind,
       p_note: note,
       p_idempotency_key: idempotencyKey,
-    } as never);
+    });
     if (error) throw new Error(error.message);
     return data as { success: boolean; idempotent_replay?: boolean } | null;
   };
