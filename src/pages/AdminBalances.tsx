@@ -8,6 +8,7 @@ import {
   ArrowUpRight, ArrowDownRight, CreditCard, DollarSign, Users
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -160,9 +161,9 @@ const AdminBalances = () => {
   const [creditUserId, setCreditUserId] = useState("");
   const [actionType, setActionType] = useState<"credit" | "debit">("credit");
 
-  const { data: balances, isLoading: balancesLoading } = useAllClientBalances();
-  const { data: topUps, isLoading: topUpsLoading } = usePendingTopUps();
-  const { data: transactions, isLoading: txLoading } = useAllBalanceTransactions(selectedUserId || undefined);
+  const { data: balances, isLoading: balancesLoading, isError: balancesError, refetch: refetchBalances } = useAllClientBalances();
+  const { data: topUps, isLoading: topUpsLoading, isError: topUpsError, refetch: refetchTopUps } = usePendingTopUps();
+  const { data: transactions, isLoading: txLoading, isError: txError, refetch: refetchTx } = useAllBalanceTransactions(selectedUserId || undefined);
   const { data: allProfiles } = useAllProfiles();
 
   const totalAvailable = balances?.reduce((sum: number, b: BalanceRow) => sum + Number(b.available_balance), 0) || 0;
@@ -180,9 +181,8 @@ const AdminBalances = () => {
   // — one server-side transaction (row lock, over-debit rejected rather
   // than clamped, balance + ledger row written together, idempotent per
   // key). No client-side read-modify-write, no Math.max clamp.
-  // NOTE: admin_adjust_balance is not in the generated types yet (the
-  // migration that defines it is unapplied), so the call is cast with
-  // `as never` — the same pattern useAuth uses for ensure_user_setup.
+  // M-1: admin_adjust_balance is now in the generated types (hand-written
+  // to match the migration signature), so the call is typed — no cast.
   const callAdminAdjustBalance = async (
     userId: string,
     amount: number,
@@ -190,7 +190,7 @@ const AdminBalances = () => {
     note: string | null,
     idempotencyKey: string,
   ) => {
-    const { data, error } = await supabase.rpc("admin_adjust_balance" as never, {
+    const { data, error } = await supabase.rpc("admin_adjust_balance", {
       p_user_id: userId,
       p_amount: amount,
       p_kind: kind,
@@ -293,6 +293,16 @@ const AdminBalances = () => {
   return (
     <AppLayout title="Client Balances">
       <div className="page-enter">
+        {/* F-05: a failed fetch renders an error, never silently empty KPIs. */}
+        {(balancesError || topUpsError || txError) && (
+          <div className="mb-6">
+            <ErrorState
+              title="Couldn't load balances"
+              message="Client balances, top-ups or transactions couldn't be loaded. Check your connection and try again."
+              onRetry={() => { void refetchBalances(); void refetchTopUps(); void refetchTx(); }}
+            />
+          </div>
+        )}
         {/* KPI Overview */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-enter">
           <ExecutiveKPICard icon={Wallet} label="Total Available" value={`$${totalAvailable.toFixed(2)}`} variant="success" />

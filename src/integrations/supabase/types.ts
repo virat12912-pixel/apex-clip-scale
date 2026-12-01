@@ -591,15 +591,18 @@ export type Database = {
           clipper_tier: string | null
           created_at: string
           email: string
+          email_notifications: boolean
           full_name: string | null
           id: string
           is_banned: boolean
           payment_verified: boolean
           payout_email: string | null
           payout_method: string | null
+          payout_notifications: boolean
           referral_code: string | null
           referred_by: string | null
           solana_wallet_address: string | null
+          submission_notifications: boolean
           total_views_generated: number | null
           updated_at: string
         }
@@ -610,15 +613,18 @@ export type Database = {
           clipper_tier?: string | null
           created_at?: string
           email: string
+          email_notifications?: boolean
           full_name?: string | null
           id: string
           is_banned?: boolean
           payment_verified?: boolean
           payout_email?: string | null
           payout_method?: string | null
+          payout_notifications?: boolean
           referral_code?: string | null
           referred_by?: string | null
           solana_wallet_address?: string | null
+          submission_notifications?: boolean
           total_views_generated?: number | null
           updated_at?: string
         }
@@ -629,15 +635,18 @@ export type Database = {
           clipper_tier?: string | null
           created_at?: string
           email?: string
+          email_notifications?: boolean
           full_name?: string | null
           id?: string
           is_banned?: boolean
           payment_verified?: boolean
           payout_email?: string | null
           payout_method?: string | null
+          payout_notifications?: boolean
           referral_code?: string | null
           referred_by?: string | null
           solana_wallet_address?: string | null
+          submission_notifications?: boolean
           total_views_generated?: number | null
           updated_at?: string
         }
@@ -822,6 +831,50 @@ export type Database = {
         }
         Relationships: []
       }
+      account_deletion_requests: {
+        Row: {
+          admin_notes: string | null
+          email: string
+          id: string
+          processed_at: string | null
+          processed_by: string | null
+          reason: string | null
+          requested_at: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          email: string
+          id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          reason?: string | null
+          requested_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          admin_notes?: string | null
+          email?: string
+          id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          reason?: string | null
+          requested_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_deletion_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wallets: {
         Row: {
           created_at: string
@@ -865,6 +918,61 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accounting_clip: {
+        Args: {
+          p_action: string
+          p_actor: string | null
+          p_comments?: number | null
+          p_likes?: number | null
+          p_reason?: string | null
+          p_submission: string
+          p_views?: number | null
+        }
+        Returns: Json
+      }
+      accounting_process_payout: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_notes?: string | null
+          p_payout: string
+        }
+        Returns: Json
+      }
+      accounting_request_payout: {
+        Args: {
+          p_amount: number
+          p_campaign?: string | null
+          p_destination: string
+          p_discord?: string | null
+          p_method: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      accounting_review_final: {
+        Args: {
+          p_action: string
+          p_final: string
+          p_notes?: string | null
+          p_views?: number | null
+        }
+        Returns: Json
+      }
+      accounting_reviewer: {
+        Args: { p_actor: string; p_campaign: string }
+        Returns: boolean
+      }
+      admin_adjust_balance: {
+        Args: {
+          p_amount: number
+          p_idempotency_key: string
+          p_kind: string
+          p_note: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       ensure_user_setup: { Args: never; Returns: undefined }
       get_user_role: {
         Args: { _user_id: string }

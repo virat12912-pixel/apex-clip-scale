@@ -13,6 +13,7 @@ import {
   Eye, 
   Users,
   CheckCircle,
+  XCircle,
   AlertCircle,
   Plus,
   X,
@@ -26,6 +27,7 @@ import {
   BarChart3
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -46,6 +48,8 @@ import { useCampaign, useUpdateCampaign } from "@/hooks/useCampaigns";
 import { useCreateSubmission, useCampaignSubmissions } from "@/hooks/useSubmissions";
 import { useDeleteCampaign } from "@/hooks/useCampaignActions";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { useAuth } from "@/hooks/useAuth";
 import { useMySocialAccounts } from "@/hooks/useSocialAccounts";
 import { Database } from "@/integrations/supabase/types";
@@ -65,7 +69,7 @@ const CampaignDetail = () => {
   const { toast } = useToast();
   const { role, user } = useAuth();
   const { data: socialAccounts } = useMySocialAccounts();
-  const { data: campaign, isLoading, refetch } = useCampaign(id || "");
+  const { data: campaign, isLoading, isError: campaignError, refetch } = useCampaign(id || "");
   const { data: submissions } = useCampaignSubmissions(id || "");
   const { data: finalSubmission, isLoading: isFinalSubmissionLoading } = useFinalSubmission(id || "");
   const { data: analyticsData } = useCampaignAnalytics(id, 30);
@@ -77,6 +81,10 @@ const CampaignDetail = () => {
   const [urlErrors, setUrlErrors] = useState<(string | null)[]>([null]);
   const [selectedPlatform, setSelectedPlatform] = useState<PlatformType>("tiktok");
   const [agreeToTerms, setAgreeToTerms] = useState(false);
+  // F-20: per-clip progress while submitting, and the per-clip outcome
+  // list afterwards (one bad clip no longer fails the whole batch).
+  const [submitProgress, setSubmitProgress] = useState<{ done: number; total: number } | null>(null);
+  const [submitResults, setSubmitResults] = useState<import("@/hooks/useSubmissions").ClipSubmitResult[] | null>(null);
 
   // H-24: default the platform to the campaign's first platform once it
   // loads — hardcoding TikTok validated YouTube-only campaigns against
@@ -94,7 +102,10 @@ const CampaignDetail = () => {
 
   const hasPlatforms = (campaign?.platforms?.length ?? 0) > 0;
 
-  const isVerificationRequired = selectedPlatform === "tiktok" || selectedPlatform === "instagram";
+  // F-07: verification is required for EVERY platform, including
+  // YouTube — useCreateSubmission rejects unverified YouTube clips after
+  // the (slow) view fetch. The UI now says so up front.
+  const isVerificationRequired = selectedPlatform === "tiktok" || selectedPlatform === "instagram" || selectedPlatform === "youtube";
   const hasVerifiedSocialAccount = !isVerificationRequired
     ? true
     : (socialAccounts?.some((a) => a.platform === selectedPlatform && a.verified) ?? false);
@@ -171,8 +182,10 @@ const CampaignDetail = () => {
       return;
     }
 
+    setSubmitResults(null);
+    setSubmitProgress({ done: 0, total: validUrls.length });
     try {
-      await createSubmission.mutateAsync({
+      const result = await createSubmission.mutateAsync({
         submissions: validUrls.map(url => ({
           campaign_id: id!,
           clip_url: url.trim(),
@@ -183,11 +196,20 @@ const CampaignDetail = () => {
           username: a.username,
           verified: a.verified,
         })),
+        onProgress: (done, total) => setSubmitProgress({ done, total }),
       });
 
+      // F-20: show the per-clip outcome — submitted / failed (with the
+      // reason) / saved-but-unprocessed — instead of one blanket toast.
+      setSubmitResults(result.results);
+      const okCount = result.results.filter((r) => r.status === "submitted").length;
+      const failCount = result.results.length - okCount;
       toast({
-        title: "Clips submitted!",
-        description: `${validUrls.length} clip(s) submitted successfully`,
+        title: failCount === 0 ? "Clips submitted!" : `${okCount} clip(s) submitted, ${failCount} need attention`,
+        description: failCount === 0
+          ? `${okCount} clip(s) submitted successfully`
+          : "See the per-clip status below — fix the failed clips and resubmit only those.",
+        variant: failCount === 0 ? "default" : "destructive",
       });
 
       setClipUrls([""]);
@@ -199,6 +221,8 @@ const CampaignDetail = () => {
         description: error instanceof Error ? error.message : "Something went wrong",
         variant: "destructive",
       });
+    } finally {
+      setSubmitProgress(null);
     }
   };
 
@@ -212,13 +236,68 @@ const CampaignDetail = () => {
     }
   };
 
-  const handleDelete = async () => {
+  // F-17: review actions on the campaign page itself — brands/admins no
+  // longer have to leave the campaign to review clips. Same server paths
+  // as AdminUserSubmissions (calculate-earnings / reject-submission).
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+
+  const handleReviewApprove = async (submissionId: string, views: number) => {
+    if (views <= 0) {
+      toast({ title: "No views available", description: "Refresh the clip's views first before approving.", variant: "destructive" });
+      return;
+    }
+    setReviewingId(submissionId);
     try {
-      await deleteCampaign.mutateAsync(id!);
+      const { data, error } = await supabase.functions.invoke("calculate-earnings", { body: { submission_id: submissionId, verified_views: views } });
+      if (error) throw error;
+      if (data?.error) { toast({ title: "Error", description: data.error, variant: "destructive" }); return; }
+      toast({ title: "Submission approved!", description: `Earnings calculated: $${data.earnings}` });
+      refetch();
+    } catch (error: unknown) {
+      logError("CampaignDetail:handleReviewApprove", error);
+      toast({ title: "Error", description: mapErrorToUserMessage(error), variant: "destructive" });
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  const handleReviewReject = async (submissionId: string) => {
+    if (!rejectReason.trim()) {
+      toast({ title: "Reason required", description: "Please provide a reason for rejection.", variant: "destructive" });
+      return;
+    }
+    setReviewingId(submissionId);
+    try {
+      const { data, error } = await supabase.functions.invoke("reject-submission", { body: { submission_id: submissionId, reason: rejectReason.trim() } });
+      if (error) throw error;
+      if (data?.error) { toast({ title: "Error", description: data.error, variant: "destructive" }); return; }
+      const reversedAmount = parseFloat(data?.reversed_earnings || "0");
+      toast({ title: "Submission rejected", description: reversedAmount > 0 ? `$${reversedAmount.toFixed(2)} earnings reversed` : undefined });
+      setRejectTarget(null);
+      setRejectReason("");
+      refetch();
+    } catch (error: unknown) {
+      logError("CampaignDetail:handleReviewReject", error);
+      toast({ title: "Error", description: "Failed to reject submission", variant: "destructive" });
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  // F-28: campaign delete reports per-batch progress in the dialog.
+  const [deleteProgress, setDeleteProgress] = useState<{ deleted: number; total: number } | null>(null);
+  const handleDelete = async () => {
+    setDeleteProgress({ deleted: 0, total: 0 });
+    try {
+      await deleteCampaign.mutateAsync({ id: id!, onProgress: (deleted, total) => setDeleteProgress({ deleted, total }) });
       toast({ title: "Campaign deleted" });
       navigate("/campaigns");
     } catch (error: unknown) {
       toast({ title: "Error", description: error instanceof Error ? error.message : "Something went wrong", variant: "destructive" });
+    } finally {
+      setDeleteProgress(null);
     }
   };
 
@@ -226,6 +305,21 @@ const CampaignDetail = () => {
     return (
       <AppLayout title="Campaign Details">
         <Skeleton className="h-96" />
+      </AppLayout>
+    );
+  }
+
+  // F-12: a fetch/RLS/network failure is NOT "Campaign not found" —
+  // it gets the real error state with a retry; only a successful fetch
+  // that returns no row renders "not found".
+  if (campaignError) {
+    return (
+      <AppLayout title="Campaign Details">
+        <ErrorState
+          title="Couldn't load this campaign"
+          message="The campaign couldn't be loaded — this may be a connection problem or a permissions issue, not a missing campaign."
+          onRetry={() => void refetch()}
+        />
       </AppLayout>
     );
   }
@@ -399,6 +493,11 @@ const CampaignDetail = () => {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  {deleteProgress && deleteProgress.total > 0 && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Deleting clips… {deleteProgress.deleted} of {deleteProgress.total}
+                    </p>
+                  )}
                   <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
                     Delete
                   </AlertDialogAction>
@@ -633,56 +732,137 @@ const CampaignDetail = () => {
                       disabled={createSubmission.isPending || !agreeToTerms || (isVerificationRequired && !hasVerifiedSocialAccount)}
                       className="w-full bg-gradient-primary hover:opacity-90 btn-glow"
                     >
-                      {isVerificationRequired && !hasVerifiedSocialAccount 
-                        ? "Verification Required" 
-                        : createSubmission.isPending 
-                        ? "Submitting..." 
+                      {isVerificationRequired && !hasVerifiedSocialAccount
+                        ? "Verification Required"
+                        : createSubmission.isPending
+                        ? submitProgress
+                          ? `Checking clip ${submitProgress.done} of ${submitProgress.total}...`
+                          : "Submitting..."
                         : "Submit Clips"}
                     </Button>
+
+                    {/* F-20: per-clip outcome of the last batch submit. */}
+                    {submitResults && submitResults.length > 0 && (
+                      <div className="space-y-2 pt-2">
+                        {submitResults.map((r) => (
+                          <div
+                            key={r.clip_url}
+                            className={`p-3 rounded-lg border text-sm ${
+                              r.status === "submitted"
+                                ? "bg-emerald-500/5 border-emerald-500/20"
+                                : "bg-destructive/5 border-destructive/20"
+                            }`}
+                          >
+                            <p className="font-medium truncate">{r.clip_url}</p>
+                            <p className={r.status === "submitted" ? "text-emerald-400 text-xs mt-0.5" : "text-destructive text-xs mt-0.5"}>
+                              {r.status === "submitted"
+                                ? "Submitted"
+                                : r.status === "processing_failed"
+                                ? "Saved but not processed — reprocess from My Submissions"
+                                : "Failed"}
+                              {r.error ? `: ${r.error}` : ""}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
               {/* Submissions list (for brand/admin) */}
-              {(role === "brand" || role === "admin") && submissions && submissions.length > 0 && (
+              {(role === "brand" || role === "admin" || role === "platform_admin") && submissions && submissions.length > 0 && (
               <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
                   <h3 className="text-lg font-display font-bold mb-4">
                     Submissions ({submissions.length})
                   </h3>
                   <div className="space-y-3 stagger-enter">
                     {submissions.map((sub) => (
-                      <div key={sub.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 hover-scale">
-                        <div className="flex items-center gap-3">
-                          <span className={`p-2 rounded-lg ${
-                            sub.status === "approved" || sub.status === "paid"
-                              ? "bg-emerald-500/10 text-emerald-400"
-                              : sub.status === "rejected"
-                              ? "bg-red-500/10 text-red-400"
-                              : "bg-primary/10 text-primary"
-                          }`}>
-                            {sub.status === "approved" || sub.status === "paid" ? (
-                              <CheckCircle className="h-4 w-4" />
-                            ) : (
-                              <AlertCircle className="h-4 w-4" />
-                            )}
-                          </span>
-                          <div>
-                            <p className="text-sm font-medium">{sub.creator_profile?.full_name || "Creator"}</p>
-                            <p className="text-xs text-muted-foreground">{formatNumber(sub.views)} views</p>
+                      <div key={sub.id} className="flex flex-col gap-2 p-3 rounded-lg bg-secondary/50 hover-scale">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <span className={`p-2 rounded-lg ${
+                              sub.status === "approved" || sub.status === "paid"
+                                ? "bg-emerald-500/10 text-emerald-400"
+                                : sub.status === "rejected"
+                                ? "bg-red-500/10 text-red-400"
+                                : "bg-primary/10 text-primary"
+                            }`}>
+                              {sub.status === "approved" || sub.status === "paid" ? (
+                                <CheckCircle className="h-4 w-4" />
+                              ) : (
+                                <AlertCircle className="h-4 w-4" />
+                              )}
+                            </span>
+                            <div>
+                              <p className="text-sm font-medium">{sub.creator_profile?.full_name || "Creator"}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {formatNumber(sub.views)} views
+                                {/* F-17: pending-clip earnings are estimates,
+                                    never presented as earned money. */}
+                                {sub.status === "pending" && Number(sub.earnings || 0) > 0
+                                  ? ` · $${Number(sub.earnings).toFixed(2)} estimated (pending)`
+                                  : Number(sub.earnings || 0) > 0
+                                  ? ` · $${Number(sub.earnings).toFixed(2)}`
+                                  : ""}
+                              </p>
+                            </div>
+                            <span className="px-2 py-1 rounded bg-secondary text-xs capitalize flex items-center gap-1">
+                              {platformIcons[sub.platform]}
+                              {sub.platform}
+                            </span>
                           </div>
-                          <span className="px-2 py-1 rounded bg-secondary text-xs capitalize flex items-center gap-1">
-                            {platformIcons[sub.platform]}
-                            {sub.platform}
-                          </span>
+                          <a
+                            href={sub.clip_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline text-sm flex items-center gap-1"
+                          >
+                            View <ExternalLink className="h-3 w-3" />
+                          </a>
                         </div>
-                        <a 
-                          href={sub.clip_url} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-primary hover:underline text-sm flex items-center gap-1"
-                        >
-                          View <ExternalLink className="h-3 w-3" />
-                        </a>
+                        {/* F-17: review actions inline on the campaign page. */}
+                        {sub.status === "pending" && (
+                          <div className="flex items-center gap-2 pl-11">
+                            <Button
+                              size="sm"
+                              onClick={() => void handleReviewApprove(sub.id, Number(sub.views || 0))}
+                              disabled={reviewingId === sub.id}
+                              className="rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700"
+                            >
+                              <CheckCircle className="h-3.5 w-3.5 mr-1" />
+                              {reviewingId === sub.id ? "..." : "Approve"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => { setRejectTarget(sub.id); setRejectReason(""); }}
+                              disabled={reviewingId === sub.id}
+                              className="rounded-lg text-xs"
+                            >
+                              <XCircle className="h-3.5 w-3.5 mr-1" /> Reject
+                            </Button>
+                            {rejectTarget === sub.id && (
+                              <span className="flex items-center gap-2 flex-1">
+                                <Input
+                                  value={rejectReason}
+                                  onChange={(e) => setRejectReason(e.target.value)}
+                                  placeholder="Reason for rejection (required)"
+                                  className="h-8 text-xs bg-secondary"
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => void handleReviewReject(sub.id)}
+                                  disabled={reviewingId === sub.id || !rejectReason.trim()}
+                                  className="rounded-lg text-xs"
+                                >
+                                  Confirm
+                                </Button>
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

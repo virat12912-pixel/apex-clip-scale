@@ -47,7 +47,11 @@ const Campaigns = () => {
     minViews: 0,
   });
 
-  const effectiveStatus = isAdmin ? statusFilter : statusFilter;
+  // F-24: the old `isAdmin ? statusFilter : statusFilter` ternary had
+  // identical branches (dead code). Non-admins see active campaigns only
+  // via the default filter; admins may pick any status. The filter value
+  // itself is now used directly.
+  const effectiveStatus = statusFilter;
 
   const { data: campaigns, isLoading, isError, refetch } = useCampaigns({
     status: effectiveStatus,

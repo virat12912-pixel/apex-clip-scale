@@ -24,6 +24,9 @@ const Auth = () => {
   const [name, setName] = useState("");
   const [role, setRole] = useState<RoleType>("creator");
   const [isLoading, setIsLoading] = useState(false);
+  // F-19: shown instead of navigating when sign-up succeeded but no
+  // session exists yet (email confirmation enabled).
+  const [emailConfirmationSent, setEmailConfirmationSent] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const navigate = useNavigate();
   const location = useLocation();
@@ -86,9 +89,16 @@ const Auth = () => {
         toast({ title: "Welcome back!", description: "Redirecting to dashboard..." });
         navigate(from, { replace: true });
       } else {
-        const { error } = await signUp(email, password, name, role);
+        const { error, needsEmailConfirmation } = await signUp(email, password, name, role);
         if (error) {
           toast({ title: "Error creating account", description: error.message.includes("already registered") ? "This email is already registered. Please sign in instead." : error.message, variant: "destructive" });
+          return;
+        }
+        // F-19: no session yet — email confirmation is on. Do NOT navigate
+        // (ProtectedRoute would just bounce back to /auth); show the
+        // "check your email" state instead.
+        if (needsEmailConfirmation) {
+          setEmailConfirmationSent(true);
           return;
         }
         toast({ title: "Account created!", description: role === "brand" ? "Redirecting to brand application..." : "Redirecting to dashboard..." });
@@ -132,7 +142,32 @@ const Auth = () => {
             </p>
           </div>
 
-          {/* Form */}
+          {/* F-19: email-confirmation state — replaces the form until
+              the user confirms and signs in. */}
+          {emailConfirmationSent ? (
+            <div className="p-6 rounded-2xl bg-card/50 border border-border/30 text-center space-y-3">
+              <Shield className="h-10 w-10 mx-auto text-primary" />
+              <h2 className="text-xl font-display font-bold">Check your email</h2>
+              <p className="text-sm text-muted-foreground">
+                We sent a confirmation link to <span className="text-foreground font-medium">{email}</span>.
+                Click it, then sign in — your account is ready after that.
+              </p>
+              {role === "brand" && (
+                <p className="text-sm text-muted-foreground">
+                  Choosing “brand” starts an application: after you sign in,
+                  submit the brand application and an admin will approve it
+                  before you can launch campaigns.
+                </p>
+              )}
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => { setEmailConfirmationSent(false); setIsLogin(true); }}
+              >
+                Back to sign in
+              </Button>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             {!isLogin && (
               <>
@@ -169,6 +204,15 @@ const Auth = () => {
                       <div className="text-xs text-muted-foreground/60">Scale your content reach</div>
                     </button>
                   </div>
+                  {/* F-19: the "brand" choice is an application, not an
+                      instant role — say so here, before signup. */}
+                  {role === "brand" && (
+                    <p className="text-xs text-muted-foreground/70">
+                      Choosing “brand” starts an application. After you sign in you’ll
+                      submit a brand application and an admin approves it — only then
+                      can you launch campaigns.
+                    </p>
+                  )}
                 </div>
               </>
             )}
@@ -226,6 +270,7 @@ const Auth = () => {
               )}
             </Button>
           </form>
+          )}
 
           {/* Divider */}
           <div className="relative my-6">
@@ -245,6 +290,10 @@ const Auth = () => {
             onClick={async () => {
               setIsLoading(true);
               try {
+                // H-4: Google sign-in carries no role metadata, so
+                // remember the role the user picked here; useAuth claims
+                // it on first profile load if no role row exists yet.
+                try { window.localStorage.setItem("amplify_pending_oauth_role", role); } catch { /* storage unavailable — role claim skipped */ }
                 const { error } = await lovable.auth.signInWithOAuth("google", {
                   redirect_uri: `${window.location.origin}/dashboard`,
                 });
@@ -330,11 +379,11 @@ const Auth = () => {
           {/* Stats */}
           <div className="grid grid-cols-2 gap-4">
             <div className="p-5 rounded-2xl bg-card/30 border border-border/20 backdrop-blur-sm transition-all duration-300 hover:border-primary/20 hover:bg-card/50">
-              <div className="text-3xl font-display font-bold text-primary mb-1">2,400+</div>
+              <div className="text-3xl font-display font-bold text-primary mb-1">—</div>
               <div className="text-sm text-muted-foreground/50">Vetted Clippers</div>
             </div>
             <div className="p-5 rounded-2xl bg-card/30 border border-border/20 backdrop-blur-sm transition-all duration-300 hover:border-primary/20 hover:bg-card/50">
-              <div className="text-3xl font-display font-bold text-primary mb-1">$890K+</div>
+              <div className="text-3xl font-display font-bold text-primary mb-1">—</div>
               <div className="text-sm text-muted-foreground/50">Paid to Clippers</div>
             </div>
           </div>

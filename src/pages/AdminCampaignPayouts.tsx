@@ -7,6 +7,7 @@ import {
   useUpdateUserStatus,
 } from "@/hooks/useAdminUsers";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -26,8 +27,8 @@ import {
 
 const AdminCampaignPayouts = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
-  const { data: campaigns, isLoading: campaignsLoading } = useCampaigns();
-  const { data: participants, isLoading: participantsLoading } =
+  const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useCampaigns();
+  const { data: participants, isLoading: participantsLoading, isError: participantsError, refetch: refetchParticipants } =
     useCampaignParticipants(campaignId || "");
   const { toast } = useToast();
   const updateUserStatus = useUpdateUserStatus(campaignId);
@@ -87,7 +88,13 @@ const AdminCampaignPayouts = () => {
         <div className="page-enter">
           <p className="text-muted-foreground mb-6">Select a campaign to view payout details</p>
 
-          {campaignsLoading ? (
+          {campaignsError ? (
+            <ErrorState
+              title="Couldn't load campaigns"
+              message="The campaign list couldn't be loaded. Check your connection and try again."
+              onRetry={() => void refetchCampaigns()}
+            />
+          ) : campaignsLoading ? (
             <div className="space-y-4">
               {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
             </div>
@@ -149,7 +156,13 @@ const AdminCampaignPayouts = () => {
           <span className="text-foreground font-display">{selectedCampaign?.name}</span>
         </div>
 
-        {participantsLoading ? (
+        {participantsError ? (
+          <ErrorState
+              title="Couldn't load participants"
+              message="This campaign's participants couldn't be loaded. Check your connection and try again."
+              onRetry={() => void refetchParticipants()}
+            />
+        ) : participantsLoading ? (
           <div className="space-y-4">
             {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
           </div>

@@ -10,9 +10,10 @@ import {
 } from "@/hooks/useAdminUsers";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { useAllPayouts } from "@/hooks/useWallet";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigured } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -68,8 +69,8 @@ const AdminUserDetail = () => {
   const [pendingRole, setPendingRole] = useState<string | null>(null);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
 
-  const { data: user, isLoading: userLoading } = useUserProfile(userId || "");
-  const { data: userRole, isLoading: roleLoading } = useUserRole(userId || "");
+  const { data: user, isLoading: userLoading, isError: userError, refetch: refetchUser } = useUserProfile(userId || "");
+  const { data: userRole, isLoading: roleLoading, isError: roleError, refetch: refetchRole } = useUserRole(userId || "");
   const { data: submissions, isLoading: submissionsLoading } =
     useUserSubmissions(userId || "", campaignId);
   const { data: campaign } = useCampaign(campaignId || "");
@@ -184,21 +185,27 @@ const AdminUserDetail = () => {
     action: "approve" | "reject" | "paid"
   ) => {
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/process-payout`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
-          },
-          body: JSON.stringify({ payout_id: payoutId, action }),
-        }
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to process payout");
+      // F-02/F-08: never raw-fetch `${VITE_SUPABASE_URL}/functions/v1/…`
+      // (undefined URL when env vars are missing; response.json() on a
+      // non-JSON body throws and masks the real error). functions.invoke
+      // handles auth + error mapping.
+      if (!supabaseConfigured) {
+        throw new Error("Payouts are not available right now — the site's database connection is not configured.");
+      }
+      const { data, error } = await supabase.functions.invoke("process-payout", {
+        body: { payout_id: payoutId, action },
+      });
+      if (error) throw new Error((data as { error?: string } | null)?.error || error.message || "Failed to process payout");
+      if ((data as { error?: string } | null)?.error) throw new Error((data as { error: string }).error);
+      // F-14: invalidate the full payout surface, not just payouts+wallet
+      // — the per-campaign participant list and final submissions would
+      // otherwise show a stale payout status until refetch.
       queryClient.invalidateQueries({ queryKey: ["payouts"] });
       queryClient.invalidateQueries({ queryKey: ["wallet"] });
+      queryClient.invalidateQueries({ queryKey: ["campaign_participants"] });
+      queryClient.invalidateQueries({ queryKey: ["final-submissions"] });
+      queryClient.invalidateQueries({ queryKey: ["final-submission"] });
+      queryClient.invalidateQueries({ queryKey: ["stats"] });
       toast({ title: `Payout ${action === "paid" ? "paid" : action + "d"}` });
     } catch (error) {
       toast({
@@ -237,6 +244,19 @@ const AdminUserDetail = () => {
     return (
       <AppLayout title="User Details">
         <Skeleton className="h-96" />
+      </AppLayout>
+    );
+  }
+
+  // F-05: a failed fetch renders an error, never a silent empty state.
+  if (userError || roleError) {
+    return (
+      <AppLayout title="User Details">
+        <ErrorState
+          title="Couldn't load this user"
+          message="This user's profile or role couldn't be loaded. Check your connection and try again."
+          onRetry={() => { void refetchUser(); void refetchRole(); }}
+        />
       </AppLayout>
     );
   }

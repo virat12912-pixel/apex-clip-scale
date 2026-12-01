@@ -4,6 +4,7 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { useUserProfile, useUserSubmissions } from "@/hooks/useAdminUsers";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,8 +24,8 @@ const AdminUserSubmissions = () => {
   const { campaignId, userId } = useParams<{ campaignId: string; userId: string }>();
   const { toast } = useToast();
   
-  const { data: user, isLoading: userLoading } = useUserProfile(userId || "");
-  const { data: submissions, isLoading: submissionsLoading, refetch } = useUserSubmissions(userId || "", campaignId);
+  const { data: user, isLoading: userLoading, isError: userError, refetch: refetchUser } = useUserProfile(userId || "");
+  const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch } = useUserSubmissions(userId || "", campaignId);
   const { data: campaign } = useCampaign(campaignId || "");
   
   const [processing, setProcessing] = useState<string | null>(null);
@@ -122,6 +123,20 @@ const AdminUserSubmissions = () => {
 
   if (userLoading) {
     return <AppLayout title="User Submissions"><Skeleton className="h-96 rounded-2xl" /></AppLayout>;
+  }
+
+  // F-05: a failed fetch renders an error — a missing user and a failed
+  // fetch are different things, and only the error gets a retry.
+  if (userError || submissionsError) {
+    return (
+      <AppLayout title="User Submissions">
+        <ErrorState
+          title="Couldn't load these submissions"
+          message="This user's profile or clips couldn't be loaded. Check your connection and try again."
+          onRetry={() => { void refetchUser(); void refetch(); }}
+        />
+      </AppLayout>
+    );
   }
 
   if (!user) {

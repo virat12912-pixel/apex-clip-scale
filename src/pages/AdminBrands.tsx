@@ -1,5 +1,6 @@
 import { AppLayout } from "@/components/app/AppLayout";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAllBrandApplications, useUpdateBrandApplication } from "@/hooks/useBrandApplications";
@@ -7,7 +8,7 @@ import { CheckCircle, XCircle, Clock, Building2, Mail } from "lucide-react";
 import { format } from "date-fns";
 
 const AdminBrands = () => {
-  const { data: applications, isLoading } = useAllBrandApplications();
+  const { data: applications, isLoading, isError, refetch } = useAllBrandApplications();
   const updateApplication = useUpdateBrandApplication();
   const { toast } = useToast();
 
@@ -63,7 +64,13 @@ const AdminBrands = () => {
         {/* Pending Applications */}
         <div className="mb-8">
           <h2 className="text-lg font-display font-bold mb-4">Pending Applications</h2>
-          {isLoading ? (
+          {isError ? (
+            <ErrorState
+              title="Couldn't load applications"
+              message="The brand applications couldn't be loaded. Check your connection and try again."
+              onRetry={() => void refetch()}
+            />
+          ) : isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
                 <Skeleton key={i} className="h-32 rounded-2xl" />
