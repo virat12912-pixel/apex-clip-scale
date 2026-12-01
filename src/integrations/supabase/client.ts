@@ -6,13 +6,33 @@ import { brokeredPreviewStorage } from './previewAuthStorage';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
+/** True when the published build actually carries the Supabase values. */
+export const supabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
+
+// NEVER let a missing env var kill the whole app at import time.
+// createClient() throws "supabaseUrl is required" when the URL is empty,
+// and because AuthProvider imports this module, that one throw blanked
+// the entire site (landing included) on the published build that shipped
+// without these values. Fall back to a placeholder client so public pages
+// always render; sign-in and data calls are skipped until the real values
+// are set in Lovable and the site is republished.
+if (!supabaseConfigured && typeof console !== 'undefined') {
+  console.warn(
+    '[Supabase] VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY are missing — running without a backend connection. Set them in Lovable and republish to restore sign-in and data.'
+  );
+}
+
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: {
-    storage: brokeredPreviewStorage(),
-    persistSession: true,
-    autoRefreshToken: true,
+export const supabase = createClient<Database>(
+  SUPABASE_URL || 'https://placeholder.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY || 'placeholder-publishable-key',
+  {
+    auth: {
+      storage: brokeredPreviewStorage(),
+      persistSession: true,
+      autoRefreshToken: true,
+    },
   }
-});
+);

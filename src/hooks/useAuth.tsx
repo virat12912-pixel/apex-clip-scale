@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigured } from "@/integrations/supabase/client";
 import { AppRole } from "@/lib/roles";
 
 interface Profile {
@@ -141,6 +141,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // No backend configured (published build shipped without the Supabase
+    // values): do not call out to a placeholder host — just render as
+    // signed out so the public pages work.
+    if (!supabaseConfigured) {
+      setIsLoading(false);
+      setRoleLoaded(true);
+      return;
+    }
+
     let cancelled = false;
 
     // Set up auth state listener FIRST
@@ -181,6 +190,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         if (!cancelled) setIsLoading(false);
       })();
+    }).catch((error) => {
+      console.error("[Auth] Error checking session:", error);
+      if (!cancelled) {
+        setRoleLoaded(true);
+        setIsLoading(false);
+      }
     });
 
     return () => {
@@ -190,6 +205,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, fullName: string, role: AppRole) => {
+    if (!supabaseConfigured) {
+      return { error: new Error("Sign-up is not available right now — the site's database connection is not configured.") };
+    }
     const redirectUrl = `${window.location.origin}/dashboard`;
 
     const { error } = await supabase.auth.signUp({
@@ -208,6 +226,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signIn = async (email: string, password: string) => {
+    if (!supabaseConfigured) {
+      return { error: new Error("Sign-in is not available right now — the site's database connection is not configured.") };
+    }
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
