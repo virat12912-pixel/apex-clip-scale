@@ -7,7 +7,7 @@ import logo from "@/assets/logo.png";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigured } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { z } from "zod";
 
@@ -288,6 +288,14 @@ const Auth = () => {
             onClick={async () => {
               setIsLoading(true);
               try {
+                // The published build ships without the Supabase values,
+                // so the OAuth return has no real client to land on.
+                // Say so plainly instead of sending the user on a
+                // round trip that can never sign them in.
+                if (!supabaseConfigured) {
+                  toast({ title: "Sign-in unavailable", description: "The site's backend connection isn't set up yet, so Google sign-in can't complete. It works once the Supabase values are set in Lovable and the site is republished.", variant: "destructive" });
+                  return;
+                }
                 // H-4: Google sign-in carries no role metadata, so
                 // remember the role the user picked here; useAuth claims
                 // it on first profile load if no role row exists yet.
@@ -313,6 +321,46 @@ const Auth = () => {
               <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
             </svg>
             Continue with Google
+          </Button>
+
+          {/* Discord Sign In — direct Supabase OAuth (the Lovable auth
+              broker only supports google/apple/microsoft, so Discord
+              cannot go through it). Needs the Discord provider enabled
+              in Supabase with a Discord app's client ID/secret, and the
+              site's Supabase values set — same as Google above. */}
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-12 rounded-xl border-border/30 bg-card/50 hover:bg-card transition-all duration-200 font-medium mt-3"
+            onClick={async () => {
+              setIsLoading(true);
+              try {
+                if (!supabaseConfigured) {
+                  toast({ title: "Sign-in unavailable", description: "The site's backend connection isn't set up yet, so Discord sign-in can't start.", variant: "destructive" });
+                  return;
+                }
+                // Same H-4 role claim as Google: useAuth claims this on
+                // first profile load if no role row exists yet.
+                try { window.localStorage.setItem("amplify_pending_oauth_role", role); } catch { /* storage unavailable — role claim skipped */ }
+                const { error } = await supabase.auth.signInWithOAuth({
+                  provider: "discord",
+                  options: { redirectTo: `${window.location.origin}/dashboard` },
+                });
+                if (error) {
+                  toast({ title: "Error", description: error.message, variant: "destructive" });
+                }
+              } catch (err: unknown) {
+                toast({ title: "Error", description: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
+              } finally {
+                setIsLoading(false);
+              }
+            }}
+            disabled={isLoading}
+          >
+            <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="#5865F2">
+              <path d="M20.317 4.37a19.791 19.791 0 00-4.885 1.515.074.074 0 00-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.475 18a.08.08 0 00.032.054 19.9 19.9 0 004.998 2.524.075.075 0 00.081-.03 13.16 13.16 0 001.082-1.633.075.075 0 00-.042-.105 13.07 13.07 0 01-1.623-.77.072.072 0 01-.008-.124 12.3 12.3 0 00.325-.253.071.071 0 01.075-.01c3.404 1.553 7.087 1.553 10.44 0a.071.071 0 01.076.01c.107.086.216.171.325.253a.072.072 0 01-.008.124 12.3 12.3 0 01-1.623.77.075.075 0 00-.041.105c.337.568.707 1.103 1.081 1.633a.075.075 0 00.081.03 19.82 19.82 0 004.998-2.524.08.08 0 00.032-.054c.612-5.092-.992-9.527-2.521-13.629a.07.07 0 00-.032-.027zM8.02 15.33c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418z"/>
+            </svg>
+            Continue with Discord
           </Button>
 
 
