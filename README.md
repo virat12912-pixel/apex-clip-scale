@@ -55,13 +55,10 @@ There is no separate build-and-upload step: the Lovable publish builds
 from the repo. If the Lovable path is ever replaced by a static host,
 the build is `npm run build` and the output is `dist/` (gitignored).
 
-> **Build-time env guard (F-02):** `npm run build` now runs
-> `scripts/check-supabase-env.mjs` first and **fails** when
-> `VITE_SUPABASE_URL` or `VITE_SUPABASE_PUBLISHABLE_KEY` is missing, so a
-> build can never again silently ship backend-less. Both vars must be set
-> in Lovable's build environment before publishing. CI also proves the
-> guard fails with the vars unset (`.github/workflows/ci.yml`, `env-guard`
-> job).
+> **Build-time env check (F-02):** `npm run build` runs
+> `scripts/check-supabase-env.mjs` first. When `VITE_SUPABASE_URL` or
+> `VITE_SUPABASE_PUBLISHABLE_KEY` is missing it prints a warning and the
+> build continues; the app then renders with the placeholder client.
 
 ## Deploying Edge Functions
 
