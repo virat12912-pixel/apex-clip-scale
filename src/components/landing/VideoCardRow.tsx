@@ -1,14 +1,21 @@
 /**
- * VideoCardRow — the hero's arched row of clip cards, borrowed from
- * the Reelmark reference (bold headline over a curved row of playing
- * video cards) and rebuilt for Amplify's dark theme.
+ * VideoCardRow — the hero's arched row of clip cards, from the Reelmark
+ * reference (bold headline over a curved row of playing video cards),
+ * rebuilt for Amplify's dark theme.
  *
- * There is no real video here: each card is a gradient tile built
- * from the campaign's own niche and name, with a play mark and the
- * campaign's live rate. The row auto-scrolls and pauses on hover.
- * Cards near the edges grow taller and lean, like the inside of a
- * cylinder, using the same curve idea as the reference.
+ * There is no real video here: each card is a gradient tile built from
+ * the campaign's own niche and name, with a play mark and the campaign's
+ * live rate.
+ *
+ * The arch is real geometry, not a zigzag: one rAF loop drives the
+ * scroll (time-based, like Reelmark's clock) and, every frame, bends
+ * each card from its distance to the centre of the row — cards near the
+ * edges grow taller, rise and lean outward, like the inside of a
+ * cylinder. The row is draggable: grab it, fling it, it coasts with
+ * momentum and the slow auto-scroll carries on. Pauses off-screen and
+ * honours prefers-reduced-motion (static flat row).
  */
+import { useEffect, useRef } from "react";
 import { Play, DollarSign } from "lucide-react";
 import { formatMoneyShort, ratePer1M } from "@/lib/payMath";
 import type { DemoCampaign } from "@/lib/demo";
@@ -27,22 +34,123 @@ interface VideoCardRowProps {
 }
 
 export function VideoCardRow({ campaigns }: VideoCardRowProps) {
-  // Duplicate the list so the marquee loops without a gap.
+  const containerRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  // Duplicate the list so the scroll loops without a gap.
   const row = [...campaigns, ...campaigns];
 
+  useEffect(() => {
+    const container = containerRef.current;
+    const track = trackRef.current;
+    if (!container || !track) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let raf = 0;
+    let last = performance.now();
+    let offset = 0;
+    let velocity = 0; // extra px/s from a fling, decays to zero
+    let dragging = false;
+    let lastPointerX = 0;
+    let lastMoveTime = 0;
+    let visible = true;
+    const BASE_SPEED = 48; // px per second, slow drift
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+      },
+      { threshold: 0 },
+    );
+    io.observe(container);
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      if (visible) {
+        if (!dragging) {
+          offset += (BASE_SPEED + velocity) * dt;
+          velocity *= Math.exp(-2.5 * dt); // coast decays to ~8% after a second
+        }
+        const half = track.scrollWidth / 2;
+        if (half > 0) offset = ((offset % half) + half) % half;
+        track.style.transform = `translate3d(${-offset}px, 0, 0)`;
+
+        // Cylinder arch: bend each card from its distance to the row centre.
+        const rect = container.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const halfSpan = rect.width / 2;
+        const cards = track.children;
+        for (let i = 0; i < cards.length; i++) {
+          const el = cards[i] as HTMLElement;
+          const r = el.getBoundingClientRect();
+          const cardCx = r.left + r.width / 2;
+          const d = Math.min(Math.abs(cardCx - cx) / halfSpan, 1.1);
+          const dir = cardCx >= cx ? 1 : -1;
+          const grow = 1 + 0.3 * Math.pow(d, 2.6); // edges up to ~30% taller
+          const lift = -Math.pow(d, 2) * 14; // edge tops rise
+          const tilt = dir * d * 4; // edges lean outward
+          el.style.transform = `translateY(${lift.toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) scale(${grow.toFixed(3)})`;
+          el.style.transformOrigin = "50% 100%";
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    const onPointerDown = (e: PointerEvent) => {
+      dragging = true;
+      lastPointerX = e.clientX;
+      lastMoveTime = performance.now();
+      velocity = 0;
+      container.setPointerCapture(e.pointerId);
+      container.style.cursor = "grabbing";
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      const now = performance.now();
+      const dx = e.clientX - lastPointerX;
+      const dt = Math.max((now - lastMoveTime) / 1000, 0.008);
+      offset -= dx;
+      velocity = (-dx / dt) * 0.55; // fling velocity, eased so it never flies off
+      lastPointerX = e.clientX;
+      lastMoveTime = now;
+    };
+    const onPointerUp = () => {
+      dragging = false;
+      container.style.cursor = "grab";
+    };
+
+    container.addEventListener("pointerdown", onPointerDown);
+    container.addEventListener("pointermove", onPointerMove);
+    container.addEventListener("pointerup", onPointerUp);
+    container.addEventListener("pointercancel", onPointerUp);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      io.disconnect();
+      container.removeEventListener("pointerdown", onPointerDown);
+      container.removeEventListener("pointermove", onPointerMove);
+      container.removeEventListener("pointerup", onPointerUp);
+      container.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, []);
+
   return (
-    <div className="relative mt-14 sm:mt-20 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
-      <div className="flex gap-4 animate-marquee hover:[animation-play-state:paused] w-max px-2 py-2">
+    <div
+      ref={containerRef}
+      className="relative mt-10 sm:mt-12 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)] cursor-grab touch-pan-y select-none"
+      role="region"
+      aria-label="Campaign clips, drag to browse"
+    >
+      <div ref={trackRef} className="flex gap-4 w-max px-2 py-3 will-change-transform">
         {row.map((campaign, i) => {
           const center = i % campaigns.length;
-          const tall = center % 2 === 0;
           const gradient = TILE_GRADIENTS[center % TILE_GRADIENTS.length];
           return (
             <div
               key={`${campaign.id}-${i}`}
-              className={`relative w-[150px] sm:w-[180px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-secondary/40 ${
-                tall ? "h-[220px] sm:h-[260px] -rotate-1" : "h-[190px] sm:h-[224px] mt-4 rotate-1"
-              }`}
+              className="relative w-[148px] sm:w-[178px] h-[232px] sm:h-[292px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-secondary/40"
             >
               <div className={`absolute inset-0 bg-gradient-to-br ${gradient}`} />
               <div className="absolute inset-0 dot-grid opacity-20" />
