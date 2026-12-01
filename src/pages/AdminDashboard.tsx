@@ -1,6 +1,5 @@
 import { AppLayout } from "@/components/app/AppLayout";
 import { useAdminStats } from "@/hooks/useStats";
-import { approvedOnlyTotals } from "@/lib/earnings";
 import { useAllSubmissions } from "@/hooks/useSubmissions";
 import { useAllBrandApplications } from "@/hooks/useBrandApplications";
 import { usePlatformAnalytics } from "@/hooks/useCampaignAnalytics";
@@ -95,12 +94,8 @@ const AdminDashboard = () => {
 
   const pendingSubmissions = submissions?.filter(s => s.status === "pending") || [];
   const approvedSubmissions = submissions?.filter(s => s.status === "approved" || s.status === "paid") || [];
-  // H-3: headline totals count approved|paid only (shared helper with
-  // useStats/Earnings) — pending estimates and rejected clips no longer
-  // inflate the Platform Overview figures.
-  const { totalViews, totalEarnings: totalEarningsGenerated } = approvedOnlyTotals(
-    (submissions || []).map((s) => ({ status: s.status, views: s.views, earnings: s.earnings })),
-  );
+  const totalEarningsGenerated = submissions?.reduce((sum, s) => sum + Number(s.earnings), 0) || 0;
+  const totalViews = submissions?.reduce((sum, s) => sum + (s.views || 0), 0) || 0;
 
   const pendingBrandApps = brandApps?.filter(a => a.status === "pending") || [];
 

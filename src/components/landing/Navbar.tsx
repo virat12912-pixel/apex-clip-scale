@@ -1,7 +1,11 @@
+/**
+ * Navbar — v3. Black glass bar, hairline white border, white
+ * gradient hairline on top. No floating pill, no glow, no purple.
+ */
 import { Menu, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import logo from "@/assets/logo.png";
+import { WordmarkLink } from "@/components/Wordmark";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -15,72 +19,78 @@ const Navbar = () => {
   }, []);
 
   const links = [
-    { label: "Campaigns", href: "/campaigns" },
-    { label: "How It Works", href: "#how-it-works" },
-    { label: "How We Verify", href: "#how-we-verify" },
-    { label: "FAQ", href: "#faq" },
+    { label: "Discover", href: "/#feed" },
+    { label: "How it works", href: "/#how-it-works" },
+    { label: "How we verify", href: "/#how-we-verify" },
+    { label: "For brands", href: "/brand-application" },
+    { label: "FAQ", href: "/#faq" },
   ];
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-50 border-b backdrop-blur-xl transition-all duration-300 ${
-        scrolled
-          ? "bg-background/90 border-border/30 shadow-[0_1px_20px_hsl(var(--primary)/0.1)]"
-          : "bg-background/70 border-border/20"
+      className={`fixed top-0 left-0 right-0 z-50 border-b border-white/10 backdrop-blur-xl transition-all duration-300 ${
+        scrolled ? "bg-black/90" : "bg-black/70"
       }`}
     >
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
-      <div className="container flex items-center justify-between h-16 px-4">
-        <a href="/" className="flex items-center gap-2.5 group">
-          <img src={logo} alt="Amplify" className="w-9 h-9 rounded-lg transition-transform group-hover:scale-105" />
-          <span className="font-display font-bold text-xl">Amplify</span>
-        </a>
+      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+        <WordmarkLink />
 
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden items-center gap-8 md:flex">
           {links.map((item) => (
             <a
               key={item.label}
               href={item.href}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className="text-sm text-white/60 transition-colors hover:text-white"
             >
               {item.label}
             </a>
           ))}
         </div>
 
-        <div className="hidden md:flex items-center">
+        <div className="hidden items-center gap-3 md:flex">
           <button
             onClick={() => navigate("/auth")}
-            className="btn-shimmer text-sm font-medium px-6 py-2.5 rounded-full bg-primary text-primary-foreground transition-all duration-300 hover:scale-105 shadow-[0_0_15px_hsl(var(--primary)/0.3)] hover:shadow-[0_0_25px_hsl(var(--primary)/0.5)]"
+            className="px-4 py-2 text-sm font-medium text-white/70 transition-colors hover:text-white"
           >
-            Get Started
+            Sign in
+          </button>
+          <button
+            onClick={() => navigate("/auth")}
+            className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black transition-all duration-200 hover:bg-white/85"
+          >
+            Start clipping
           </button>
         </div>
 
-        <button className="md:hidden p-2 text-muted-foreground hover:text-foreground" onClick={() => setIsOpen(!isOpen)}>
+        <button
+          className="p-2 text-white/70 hover:text-white md:hidden"
+          onClick={() => setIsOpen(!isOpen)}
+          aria-label={isOpen ? "Close menu" : "Open menu"}
+        >
           {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {isOpen && (
-        <div className="md:hidden border-t border-border/20 bg-background/95 backdrop-blur-xl">
-          <div className="container px-4 py-4 space-y-3">
+        <div className="border-t border-white/10 bg-black/95 backdrop-blur-xl md:hidden">
+          <div className="space-y-3 px-4 py-4">
             {links.map((item) => (
               <a
                 key={item.label}
                 href={item.href}
-                className="block text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
+                className="block py-1 text-sm text-white/70 hover:text-white"
                 onClick={() => setIsOpen(false)}
               >
                 {item.label}
               </a>
             ))}
-            <div className="pt-3 border-t border-border/20">
+            <div className="border-t border-white/10 pt-3">
               <button
                 onClick={() => navigate("/auth")}
-                className="w-full text-sm font-medium px-5 py-2.5 rounded-full bg-primary text-primary-foreground"
+                className="w-full rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black"
               >
-                Get Started
+                Start clipping
               </button>
             </div>
           </div>

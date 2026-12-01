@@ -13,11 +13,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Eye, ExternalLink, CheckCircle, XCircle, Users, BarChart3, Globe, ChevronDown, ChevronUp, Image, DollarSign } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/ErrorState";
 
 const isVideoUrl = (url: string) => /\.(mp4|mov|webm|m4v|avi|mkv|quicktime)(\?|$)/i.test(url);
 
-function ScreenshotGallery({ urls, labels, onImageError }: { urls: (string | null)[]; labels: string[]; onImageError?: () => void }) {
+function ScreenshotGallery({ urls, labels }: { urls: (string | null)[]; labels: string[] }) {
   return (
     <div className="grid grid-cols-3 gap-2">
       {urls.map((url, i) => url ? (
@@ -29,7 +28,7 @@ function ScreenshotGallery({ urls, labels, onImageError }: { urls: (string | nul
         <Dialog key={i}>
           <DialogTrigger asChild>
             <button className="relative group rounded-lg overflow-hidden border border-border/30 aspect-video">
-              <img src={url} alt={labels[i]} className="w-full h-full object-cover" onError={onImageError} />
+              <img src={url} alt={labels[i]} className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                 <Eye className="h-5 w-5 text-white" />
               </div>
@@ -37,7 +36,7 @@ function ScreenshotGallery({ urls, labels, onImageError }: { urls: (string | nul
           </DialogTrigger>
           <DialogContent className="max-w-3xl p-2 bg-card">
             <DialogTitle className="sr-only">{labels[i]}</DialogTitle>
-            <img src={url} alt={labels[i]} className="w-full rounded-lg" onError={onImageError} />
+            <img src={url} alt={labels[i]} className="w-full rounded-lg" />
             <p className="text-xs text-muted-foreground text-center mt-1">{labels[i]}</p>
           </DialogContent>
         </Dialog>
@@ -92,27 +91,6 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
     queryClient.invalidateQueries({ queryKey: ["campaign"] });
     queryClient.invalidateQueries({ queryKey: ["submissions"] });
     queryClient.invalidateQueries({ queryKey: ["final-submissions"] });
-    // F-13: the clipper-side key is SINGULAR ["final-submission",
-    // campaignId, userId] — prefix-matching on the plural key never
-    // matches it, so the clipper's locked view went stale.
-    queryClient.invalidateQueries({ queryKey: ["final-submission"] });
-  };
-
-  // L-5: notify best-effort and CHECK the result — a failed
-  // notification must never look like a failed review, but the admin
-  // must still see a warning so the creator can be told another way.
-  const notifyClipper = async (type: string, title: string, message: string) => {
-    const { error } = await supabase.functions.invoke("create-notification", {
-      body: { user_id: submission.user_id, type, title, message, related_id: submission.id },
-    });
-    if (error) {
-      console.warn("create-notification failed after a successful review:", error);
-      toast({
-        title: "Review saved, but the creator was not notified",
-        description: "The notification failed to send — tell the creator directly.",
-        variant: "destructive",
-      });
-    }
   };
 
   const handleApprove = async () => {
@@ -120,26 +98,25 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
       toast({ title: "Set verified views first", variant: "destructive" });
       return;
     }
-    // F-04: the notification call is OUTSIDE the review try — if it
-    // fails after a successful review, the admin must NOT be told the
-    // review failed (and must not retry an already-reviewed submission).
-    let result: { earnings?: number } | null;
     try {
-      result = await runReview("approve", Number(verifiedViews));
+      const result = await runReview("approve", Number(verifiedViews));
+      const earnings = Number(result?.earnings ?? estimatedEarnings);
+
+      // Send notification to clipper
+      await supabase.functions.invoke("create-notification", {
+        body: {
+          user_id: submission.user_id,
+          type: "final_submission_approved",
+          title: "Final Submission Approved!",
+          message: `Your final submission for "${submission.campaign?.name}" has been approved. You earned $${earnings.toFixed(2)} and are eligible for payouts.`,
+          related_id: submission.id,
+        },
+      });
+      invalidateReviewQueries();
+      toast({ title: "Submission approved" });
     } catch (err: unknown) {
       toast({ title: "Error", description: err instanceof Error ? err.message : "Review failed", variant: "destructive" });
-      return;
     }
-    // F-04: toast the SERVER-credited earnings, not the client estimate
-    // (caps / remaining budget can make them differ).
-    const earnings = Number(result?.earnings ?? 0);
-    invalidateReviewQueries();
-    toast({ title: "Submission approved", description: earnings > 0 ? `Credited $${earnings.toFixed(2)} to the creator.` : undefined });
-    await notifyClipper(
-      "final_submission_approved",
-      "Final Submission Approved!",
-      `Your final submission for "${submission.campaign?.name}" has been approved. You earned $${earnings.toFixed(2)} and are eligible for payouts.`,
-    );
   };
 
   const handleReject = async () => {
@@ -151,44 +128,38 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
     }
     try {
       await runReview("reject");
+      // Send notification to clipper
+      await supabase.functions.invoke("create-notification", {
+        body: {
+          user_id: submission.user_id,
+          type: "final_submission_rejected",
+          title: "Final Submission Rejected",
+          message: `Your final submission for "${submission.campaign?.name}" has been rejected.${notes ? ` Reason: ${notes}` : ""}`,
+          related_id: submission.id,
+        },
+      });
+      invalidateReviewQueries();
+      toast({ title: "Submission rejected" });
     } catch (err: unknown) {
       toast({ title: "Error", description: err instanceof Error ? err.message : "Review failed", variant: "destructive" });
-      return;
     }
-    invalidateReviewQueries();
-    toast({ title: "Submission rejected" });
-    await notifyClipper(
-      "final_submission_rejected",
-      "Final Submission Rejected",
-      `Your final submission for "${submission.campaign?.name}" has been rejected.${notes ? ` Reason: ${notes}` : ""}`,
-    );
   };
   const [recordingUrls, setRecordingUrls] = useState<(string | null)[]>([null, null, null]);
   const [accountRecordingUrl, setAccountRecordingUrl] = useState<string | null>(null);
-  // F-09: the demographics screenshot — the artifact payouts are verified
-  // against — was never shown to the reviewer.
-  const [demographicsUrl, setDemographicsUrl] = useState<string | null>(null);
-  const [screenshotUrlsVersion, setScreenshotUrlsVersion] = useState(0);
 
-  // F-27: signed URLs used to expire after 5 minutes with no refresh.
-  // TTL is now 1 hour, URLs regenerate whenever the card expands (the
-  // reviewer may sit on a card for a while), and a failed image load
-  // regenerates them on demand.
   useEffect(() => {
-    if (!expanded) return;
     let cancelled = false;
     const signedUrl = async (publicUrl: string | null) => {
       const path = getFinalSubmissionFilePath(publicUrl);
       if (!path) return null;
-      const { data, error } = await supabase.storage.from("final-submissions").createSignedUrl(path, 3600);
+      const { data, error } = await supabase.storage.from("final-submissions").createSignedUrl(path, 300);
       return error ? null : data.signedUrl;
     };
     Promise.all([submission.video_screenshot_1, submission.video_screenshot_2, submission.video_screenshot_3].map(signedUrl))
       .then((urls) => { if (!cancelled) setRecordingUrls(urls); });
     signedUrl(submission.account_analytics_screenshot).then((url) => { if (!cancelled) setAccountRecordingUrl(url); });
-    signedUrl(submission.demographics_screenshot).then((url) => { if (!cancelled) setDemographicsUrl(url); });
     return () => { cancelled = true; };
-  }, [expanded, screenshotUrlsVersion, submission.video_screenshot_1, submission.video_screenshot_2, submission.video_screenshot_3, submission.account_analytics_screenshot, submission.demographics_screenshot]);
+  }, [submission.video_screenshot_1, submission.video_screenshot_2, submission.video_screenshot_3, submission.account_analytics_screenshot]);
 
   const rate = submission.campaign?.rate_value || 0;
   const rateUnit = submission.campaign?.rate_unit || 1000;
@@ -265,15 +236,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
           {/* Account Analytics */}
           <div>
             <Label className="text-xs text-muted-foreground/50 flex items-center gap-1 mb-2"><Users className="h-3 w-3" /> Account Analytics Recording</Label>
-            <ScreenshotGallery urls={[accountRecordingUrl]} labels={["Account Analytics"]} onImageError={() => setScreenshotUrlsVersion((v) => v + 1)} />
-          </div>
-
-          {/* Demographics (F-09) — required by the final-submission form;
-              payouts are verified against this artifact, so the reviewer
-              must see it before approving. */}
-          <div>
-            <Label className="text-xs text-muted-foreground/50 flex items-center gap-1 mb-2"><Globe className="h-3 w-3" /> Demographics Screenshot</Label>
-            <ScreenshotGallery urls={[demographicsUrl]} labels={["Demographics"]} onImageError={() => setScreenshotUrlsVersion((v) => v + 1)} />
+            <ScreenshotGallery urls={[accountRecordingUrl]} labels={["Account Analytics"]} />
           </div>
 
 
@@ -333,7 +296,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 }
 
 const AdminFinalReviews = () => {
-  const { data: submissions, isLoading, isError, refetch } = useAllFinalSubmissions();
+  const { data: submissions, isLoading } = useAllFinalSubmissions();
   const [filter, setFilter] = useState<string>("all");
 
   const filtered = submissions?.filter(s => filter === "all" || s.status === filter) || [];
@@ -359,13 +322,7 @@ const AdminFinalReviews = () => {
           ))}
         </div>
 
-        {isError ? (
-          <ErrorState
-            title="Couldn't load final reviews"
-            message="The final submissions couldn't be loaded. Check your connection and try again."
-            onRetry={() => void refetch()}
-          />
-        ) : isLoading ? (
+        {isLoading ? (
           <div className="space-y-4">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
         ) : filtered.length === 0 ? (
           <EmptyState icon={Eye} title="No submissions found" description="No final submissions match the selected filter" />

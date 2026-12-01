@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import logo from "@/assets/logo.png";
+import { Mark } from "@/components/Wordmark";
 
 const Privacy = () => {
   return (
@@ -12,7 +12,7 @@ const Privacy = () => {
         </Link>
 
         <div className="flex items-center gap-3 mb-8">
-          <img src={logo} alt="Amplify" className="w-8 h-8 rounded-md" />
+          <Mark size="sm" />
           <h1 className="text-2xl sm:text-3xl font-display font-bold">Privacy Policy</h1>
         </div>
 

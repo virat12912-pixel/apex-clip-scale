@@ -26,13 +26,9 @@ const PREF_COLUMNS: Record<PrefKey, PrefColumn> = {
   payouts: "payout_notifications",
 };
 
-// M-1: the preference columns are now in the generated types, so this is
-// a direct typed read (the old Reflect.get workaround is gone).
-const readPreference = (
-  profile: { email_notifications?: boolean; submission_notifications?: boolean; payout_notifications?: boolean } | null | undefined,
-  column: PrefColumn,
-): boolean | undefined => {
-  const value = profile?.[column];
+const readPreference = (profile: unknown, column: PrefColumn): boolean | undefined => {
+  if (typeof profile !== "object" || profile === null) return undefined;
+  const value = Reflect.get(profile, column);
   return typeof value === "boolean" ? value : undefined;
 };
 
@@ -125,26 +121,7 @@ const Settings = () => {
   // user is signed out as part of requesting it. Nothing here claims the
   // account was already deleted.
   const handleDeleteAccount = async () => {
-    if (!user) {
-      toast({ title: "Not signed in", variant: "destructive" });
-      return;
-    }
-    const { error } = await supabase
-      .from("account_deletion_requests")
-      .insert({
-        user_id: user.id,
-        email: user.email || "",
-        status: "pending",
-      });
-    if (error) {
-      toast({
-        title: "Deletion request failed",
-        description: "Your request could not be recorded. Please try again or contact support — you are still signed in.",
-        variant: "destructive",
-      });
-      return;
-    }
-    toast({ title: "Account deletion requested", description: "Your request has been recorded. You've been signed out — support will delete your account and data and confirm once it's done." });
+    toast({ title: "Account deletion requested", description: "You've been signed out. Support will delete your account and data and confirm once it's done." });
     await signOut();
   };
 

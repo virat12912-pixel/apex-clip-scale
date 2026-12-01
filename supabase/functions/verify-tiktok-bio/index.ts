@@ -1,6 +1,10 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, getOwnedSocialAccount, jsonResponse } from "../_shared/security.ts";
-import { corsHeadersForRequest } from "../_shared/cors.ts";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+};
 
 // Fetch TikTok bio using Scrape Creators API
 async function fetchTikTokBio(username: string): Promise<string | null> {
@@ -42,7 +46,6 @@ async function fetchTikTokBio(username: string): Promise<string | null> {
 }
 
 serve(async (req) => {
-  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -72,8 +75,7 @@ serve(async (req) => {
       );
     }
 
-    // B-25: case-insensitive includes, matching verify-instagram-bio.
-    const isVerified = bio.toLocaleLowerCase().includes(account.verification_code.toLocaleLowerCase());
+    const isVerified = bio.includes(account.verification_code);
 
     // C-02: the verdict is written server-side, only on success, via the
     // service-role client. The frontend must no longer write `verified`

@@ -5,7 +5,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
-import { SmoothScroll } from "@/components/SmoothScroll";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { LAUNCH_ROLES, ADMIN_ROLES, CLIENT_ROLES } from "@/lib/roles";
 import Index from "./pages/Index";
@@ -53,7 +52,6 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <SmoothScroll />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/index" element={<Navigate to="/" replace />} />

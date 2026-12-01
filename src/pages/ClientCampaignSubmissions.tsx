@@ -3,7 +3,6 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { useClientCampaignParticipants } from "@/hooks/useClientSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorState } from "@/components/ui/ErrorState";
 import {
   ChevronRight,
   Users,
@@ -16,8 +15,8 @@ import {
 
 const ClientCampaignSubmissions = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
-  const { data: campaign, isLoading: campaignLoading, isError: campaignError, refetch: refetchCampaign } = useCampaign(campaignId || "");
-  const { data: participants, isLoading: participantsLoading, isError: participantsError, refetch: refetchParticipants } = useClientCampaignParticipants(campaignId || "");
+  const { data: campaign, isLoading: campaignLoading } = useCampaign(campaignId || "");
+  const { data: participants, isLoading: participantsLoading } = useClientCampaignParticipants(campaignId || "");
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
@@ -29,19 +28,6 @@ const ClientCampaignSubmissions = () => {
     return (
       <AppLayout title="Campaign Submissions">
         <Skeleton className="h-96 rounded-2xl" />
-      </AppLayout>
-    );
-  }
-
-  // F-05: a failed fetch renders an error, never a silent empty state.
-  if (campaignError || participantsError) {
-    return (
-      <AppLayout title="Campaign Submissions">
-        <ErrorState
-          title="Couldn't load this campaign"
-          message="The campaign or its participants couldn't be loaded. Check your connection and try again."
-          onRetry={() => { void refetchCampaign(); void refetchParticipants(); }}
-        />
       </AppLayout>
     );
   }

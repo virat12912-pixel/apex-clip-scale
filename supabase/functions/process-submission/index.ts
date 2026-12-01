@@ -1,10 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateRequest, hashMetricsAssertion, jsonResponse, verifyMetricsAssertion } from "../_shared/security.ts";
-import { calculateAcceptedBudgetChange } from "../_shared/accepted-budget.ts";
 import { createLogger } from "../_shared/logger.ts";
-import { corsHeadersForRequest } from "../_shared/cors.ts";
 
 const log = createLogger("process-submission");
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
 interface ProcessSubmissionRequest {
   submission_id: string;
@@ -12,7 +15,6 @@ interface ProcessSubmissionRequest {
 }
 
 Deno.serve(async (req) => {
-  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -147,13 +149,7 @@ Deno.serve(async (req) => {
 
     // Calculate earnings: (views / rate_unit) * rate_value, rounded to
     // cents (C-08) and capped at the remaining budget — the pending
-    // estimate must never exceed what approval could pay out. The cap
-    // uses the shared accepted-budget helper (B-13 / AGENTS.md): treat
-    // the estimate as the delta an approval would apply, so the
-    // accepted-only rule lives in one place instead of being reimplemented
-    // inline here, in refresh-views and in accounting_clip. Its SQL twin
-    // is public.campaign_accepted_spend in the atomic-accounting
-    // migration; keep the two in sync.
+    // estimate must never exceed what approval could pay out.
     const round2 = (n: number) => Math.round(n * 100) / 100;
     let earnings = round2((views / campaign.rate_unit) * campaign.rate_value);
 
@@ -163,18 +159,12 @@ Deno.serve(async (req) => {
       log.info("capped earnings at max_earnings_per_post", { submission_id, earnings });
     }
 
-    // Cap at remaining budget via the shared helper, then round again to
-    // keep 2 decimals.
-    const capped = calculateAcceptedBudgetChange({
-      status: "approved",
-      totalBudget: Number(campaign.total_budget),
-      spentBudget: Number(campaign.spent_budget),
-      requestedDelta: earnings,
-    });
-    if (capped.appliedDelta < earnings) {
-      log.info("capped earnings at remaining budget", { submission_id, earnings: capped.appliedDelta, remainingBudget });
+    // Cap at remaining budget, then round again to keep 2 decimals.
+    if (earnings > remainingBudget) {
+      earnings = remainingBudget;
+      log.info("capped earnings at remaining budget", { submission_id, earnings, remainingBudget });
     }
-    earnings = round2(capped.appliedDelta);
+    earnings = round2(earnings);
 
     log.info("calculated earnings", { submission_id, earnings, views });
 

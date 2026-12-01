@@ -3,12 +3,11 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useAllSubmissions } from "@/hooks/useSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorState } from "@/components/ui/ErrorState";
 import { ChevronRight, Film, Clock, CheckCircle } from "lucide-react";
 import { useMemo } from "react";
 
 const AdminSubmissions = () => {
-  const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useCampaigns();
+  const { data: campaigns, isLoading: campaignsLoading } = useCampaigns();
   const { data: submissions } = useAllSubmissions();
 
   const campaignStats = useMemo(() => {
@@ -32,13 +31,7 @@ const AdminSubmissions = () => {
       <div className="page-enter">
         <p className="text-muted-foreground mb-6">Select a campaign to review submissions</p>
         
-        {campaignsError ? (
-          <ErrorState
-              title="Couldn't load campaigns"
-              message="The campaign list couldn't be loaded. Check your connection and try again."
-              onRetry={() => void refetchCampaigns()}
-            />
-        ) : campaignsLoading ? (
+        {campaignsLoading ? (
           <div className="space-y-4">
             {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
           </div>

@@ -1,5 +1,5 @@
 import { LayoutDashboard, Search, Rocket, User, DollarSign, LogOut, Shield, Settings, Building2, FileText, Wallet, Smartphone, Users, BarChart3, Crown, CreditCard, Link2, Monitor } from "lucide-react";
-import logo from "@/assets/logo.png";
+import { Mark } from "@/components/Wordmark";
 import { NavLink } from "@/components/NavLink";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
@@ -57,22 +57,24 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar className="border-r border-border/50 bg-card/40 backdrop-blur-xl">
-      {/* Gradient top accent line */}
-      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-primary opacity-60" />
+    <Sidebar className="border-r border-white/10 bg-black/80 backdrop-blur-xl">
+      {/* White gradient top accent line */}
+      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-white/50 to-transparent" />
       
-      <SidebarHeader className="p-4 border-b border-border/50">
+      <SidebarHeader className="p-4 border-b border-white/10">
         <NavLink to={homeUrl} className="flex items-center gap-2.5 group">
-          <img src={logo} alt="Amplify" className="w-10 h-10 rounded-xl transition-all duration-300 group-hover:scale-110" />
+          <span className="transition-all duration-300 group-hover:scale-110">
+            <Mark />
+          </span>
           {!isCollapsed && (
-            <span className="font-display font-bold text-xl tracking-tight">Amplify</span>
+            <span className="font-display font-bold text-xl tracking-tight text-white">Amplify</span>
           )}
         </NavLink>
       </SidebarHeader>
 
       <SidebarContent className="px-2 py-4">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-muted-foreground/60 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
+          <SidebarGroupLabel className="text-white/40 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
             {!isCollapsed && "Main"}
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -82,10 +84,10 @@ export function AppSidebar() {
                   <SidebarMenuButton asChild>
                     <NavLink 
                       to={item.url} 
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-muted-foreground hover:bg-primary/5 hover:text-foreground transition-all duration-200 group relative" 
-                      activeClassName="bg-primary/10 text-primary border-l-2 border-primary"
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/50 hover:bg-white/5 hover:text-white transition-all duration-200 group relative" 
+                      activeClassName="bg-white/10 text-white border-l-2 border-white"
                     >
-                      <item.icon className="h-[18px] w-[18px] flex-shrink-0 transition-all duration-200 group-hover:scale-110 group-hover:text-primary" />
+                      <item.icon className="h-[18px] w-[18px] flex-shrink-0 transition-all duration-200 group-hover:scale-110 group-hover:text-white" />
                       {!isCollapsed && <span className="text-sm">{item.title}</span>}
                     </NavLink>
                   </SidebarMenuButton>
@@ -96,7 +98,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup className="mt-6">
-          <SidebarGroupLabel className="text-muted-foreground/60 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
+          <SidebarGroupLabel className="text-white/40 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
             {!isCollapsed && "Account"}
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -106,10 +108,10 @@ export function AppSidebar() {
                   <SidebarMenuButton asChild>
                     <NavLink 
                       to={item.url} 
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-muted-foreground hover:bg-primary/5 hover:text-foreground transition-all duration-200 group relative" 
-                      activeClassName="bg-primary/10 text-primary border-l-2 border-primary"
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/50 hover:bg-white/5 hover:text-white transition-all duration-200 group relative" 
+                      activeClassName="bg-white/10 text-white border-l-2 border-white"
                     >
-                      <item.icon className="h-[18px] w-[18px] flex-shrink-0 transition-all duration-200 group-hover:scale-110 group-hover:text-primary" />
+                      <item.icon className="h-[18px] w-[18px] flex-shrink-0 transition-all duration-200 group-hover:scale-110 group-hover:text-white" />
                       {!isCollapsed && <span className="text-sm">{item.title}</span>}
                     </NavLink>
                   </SidebarMenuButton>
@@ -121,7 +123,7 @@ export function AppSidebar() {
 
         {adminNavItems.length > 0 && (
           <SidebarGroup className="mt-6">
-            <SidebarGroupLabel className="text-muted-foreground/60 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
+            <SidebarGroupLabel className="text-white/40 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
               {!isCollapsed && "Admin"}
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -131,10 +133,10 @@ export function AppSidebar() {
                     <SidebarMenuButton asChild>
                       <NavLink 
                         to={item.url} 
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-muted-foreground hover:bg-primary/5 hover:text-foreground transition-all duration-200 group relative" 
-                        activeClassName="bg-primary/10 text-primary border-l-2 border-primary"
+                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/50 hover:bg-white/5 hover:text-white transition-all duration-200 group relative" 
+                        activeClassName="bg-white/10 text-white border-l-2 border-white"
                       >
-                        <item.icon className="h-[18px] w-[18px] flex-shrink-0 transition-all duration-200 group-hover:scale-110 group-hover:text-primary" />
+                        <item.icon className="h-[18px] w-[18px] flex-shrink-0 transition-all duration-200 group-hover:scale-110 group-hover:text-white" />
                         {!isCollapsed && <span className="text-sm">{item.title}</span>}
                       </NavLink>
                     </SidebarMenuButton>
@@ -146,22 +148,22 @@ export function AppSidebar() {
         )}
       </SidebarContent>
 
-      <SidebarFooter className="p-4 border-t border-border/50">
+      <SidebarFooter className="p-4 border-t border-white/10">
         {/* M-22: the profile block links to /profile instead of looking
             clickable and doing nothing. */}
-        <NavLink to="/profile" className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-primary/5 transition-all duration-200 cursor-pointer group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-primary flex items-center justify-center text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 group-hover:shadow-primary/40 group-hover:scale-105">
+        <NavLink to="/profile" className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/5 transition-all duration-200 cursor-pointer group">
+          <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-sm font-bold text-black shadow-lg shadow-white/10 transition-all duration-300 group-hover:shadow-white/25 group-hover:scale-105">
             {profile?.full_name?.charAt(0) || "U"}
           </div>
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold truncate">{profile?.full_name || "User"}</span>
+                <span className="text-sm font-semibold truncate text-white">{profile?.full_name || "User"}</span>
                 {isClipperRole(role) && (
                   <ClipperTierBadge tier={profile?.clipper_tier || "standard"} size="sm" showLabel={false} />
                 )}
               </div>
-              <div className="text-xs text-muted-foreground/60 truncate">{profile?.email}</div>
+              <div className="text-xs text-white/40 truncate">{profile?.email}</div>
             </div>
           )}
         </NavLink>
@@ -172,7 +174,7 @@ export function AppSidebar() {
             onClick={handleSignOut}
             aria-label="Sign out"
             title="Sign out"
-            className="w-full mt-2 text-muted-foreground/70 hover:text-destructive hover:bg-destructive/10 transition-all duration-200 rounded-lg"
+            className="w-full mt-2 text-white/50 hover:text-destructive hover:bg-destructive/10 transition-all duration-200 rounded-lg"
           >
             <LogOut className="h-4 w-4" />
           </Button>
@@ -181,7 +183,7 @@ export function AppSidebar() {
             variant="ghost"
             size="sm"
             onClick={handleSignOut}
-            className="w-full mt-2 justify-start text-muted-foreground/70 hover:text-destructive hover:bg-destructive/10 transition-all duration-200 rounded-lg group"
+            className="w-full mt-2 justify-start text-white/50 hover:text-destructive hover:bg-destructive/10 transition-all duration-200 rounded-lg group"
           >
             <LogOut className="h-4 w-4 mr-2 transition-transform duration-200 group-hover:scale-110" />Sign Out
           </Button>

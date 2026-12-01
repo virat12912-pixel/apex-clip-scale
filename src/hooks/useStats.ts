@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
-import { hasAdminAccess } from "@/lib/roles";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { sumApprovedSpend } from "@/hooks/useCampaigns";
 
@@ -24,14 +23,10 @@ export function useCreatorStats() {
         throw new Error(mapErrorToUserMessage(submissionsError));
       }
 
-      // Get wallet. H-5: locked_earnings is wired to the real column
-      // (written only by the atomic-accounting migration); while the
-      // migration is unapplied the column is absent, so select it
-      // explicitly and fall back to 0 — the Processing card must show the
-      // real locked figure once it lands, not a hardcoded 0.
+      // Get wallet
       const { data: wallet, error: walletError } = await supabase
         .from("wallets")
-        .select("pending_balance, paid_balance, locked_earnings")
+        .select("pending_balance, paid_balance")
         .eq("user_id", user.id)
         .maybeSingle();
 
@@ -57,7 +52,6 @@ export function useCreatorStats() {
         totalClips: submissions?.length || 0,
         pendingBalance: wallet?.pending_balance || 0,
         paidBalance: wallet?.paid_balance || 0,
-        lockedEarnings: (wallet as { locked_earnings?: number } | null)?.locked_earnings || 0,
       };
     },
     enabled: !!user,
@@ -131,7 +125,7 @@ export function useAdminStats() {
     queryFn: async () => {
       // Server-side role check is done via RLS, but we also check client-side
       // to provide better UX and avoid unnecessary API calls
-      if (!hasAdminAccess(role)) {
+      if (role !== "admin") {
         throw new Error("Unauthorized");
       }
 
@@ -188,6 +182,6 @@ export function useAdminStats() {
         totalSubmissions: submissions?.length || 0,
       };
     },
-    enabled: hasAdminAccess(role),
+    enabled: role === "admin",
   });
 }

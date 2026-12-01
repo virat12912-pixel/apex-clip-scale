@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components -- the form hooks (useFormField etc.) are part of the Form component API. */
 import * as React from "react";
 import * as LabelPrimitive from "@radix-ui/react-label";
 import { Slot } from "@radix-ui/react-slot";

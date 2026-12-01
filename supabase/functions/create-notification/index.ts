@@ -1,6 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateRequest, hasRole, jsonResponse } from "../_shared/security.ts";
-import { corsHeadersForRequest } from "../_shared/cors.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
 interface CreateNotificationRequest {
   user_id: string;
@@ -11,7 +15,6 @@ interface CreateNotificationRequest {
 }
 
 Deno.serve(async (req) => {
-  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -24,10 +27,6 @@ Deno.serve(async (req) => {
     const authorization = req.headers.get("Authorization");
     const trustedServiceCall = authorization === `Bearer ${supabaseServiceKey}`;
     if (!auth && !trustedServiceCall) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
-    // B-14: banned callers cannot create notifications as themselves.
-    // (The service-bearer path is server-to-server by design and has no
-    // user, so the check does not apply to it.)
-    if (!trustedServiceCall && auth?.banned) return jsonResponse({ error: "This account is banned" }, 403, corsHeaders);
 
     const body = await req.json() as CreateNotificationRequest;
     const { user_id, type, title, message, related_id } = body;
@@ -69,34 +68,6 @@ Deno.serve(async (req) => {
       } else {
         return jsonResponse({ error: "Forbidden" }, 403, corsHeaders);
       }
-    }
-
-    // H-2: honour the recipient's notification preferences. The toggles
-    // in Settings were saved but never read — a user who opted out of
-    // payout notifications still got them. Map the type to its column and
-    // skip disallowed types. If the preference columns do not exist yet
-    // (P0 migration 20261121020001 unapplied live), the read fails and we
-    // fall back to sending — a missing column must not silently drop
-    // notifications the user never opted out of.
-    const prefColumn = type.includes("payout")
-      ? "payout_notifications"
-      : (type.includes("submission") || type.includes("final_submission"))
-        ? "submission_notifications"
-        : "email_notifications";
-    const { data: prefRow, error: prefError } = await supabase
-      .from("profiles")
-      .select("email_notifications, submission_notifications, payout_notifications")
-      .eq("id", user_id)
-      .maybeSingle();
-    if (!prefError && prefRow && prefRow[prefColumn as keyof typeof prefRow] === false) {
-      console.log(`Skipping notification for user ${user_id}: ${type} disabled by preference (${prefColumn})`);
-      return new Response(
-        JSON.stringify({ success: true, skipped: true, reason: `Recipient disabled ${prefColumn}` }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-    if (prefError) {
-      console.warn("Could not read notification preferences (columns may be unapplied); sending anyway:", prefError.message);
     }
 
     console.log(`Creating notification for user ${user_id}: ${type} - ${title}`);

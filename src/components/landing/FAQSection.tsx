@@ -4,7 +4,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
 
 const faqs = [
   { q: "Who can sign up as a creator?", a: "Anyone with a social media presence — from micro-influencers to full-time creators — is welcome. We support TikTok, Instagram, YouTube, and more." },
@@ -18,40 +17,31 @@ const faqs = [
 ];
 
 const FAQSection = () => {
-  const headerRef = useScrollReveal();
-  const listRef = useScrollReveal();
-
   return (
-    <section id="faq" className="py-28 px-4 relative">
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-primary/5 rounded-full blur-[150px]" />
-      </div>
-
-      <div className="container max-w-3xl relative">
-        <div ref={headerRef} className="scroll-reveal text-center mb-14">
-          <span className="inline-block text-primary text-xs font-semibold tracking-[0.2em] uppercase mb-4">
+    <section id="faq" className="px-4 py-20 sm:py-24">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-10">
+          <span className="mb-4 block text-xs font-semibold uppercase tracking-[0.2em] text-white/50">
             FAQ
           </span>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-5">
-            Got Questions?
-          </h2>
-          <p className="text-muted-foreground max-w-xl mx-auto text-base">
+          <h2 className="text-gradient text-3xl font-bold sm:text-4xl md:text-5xl">Got questions?</h2>
+          <p className="mt-3 max-w-xl text-sm text-white/60 sm:text-base">
             Everything you need to know about Amplify — for creators and brands.
           </p>
         </div>
 
-        <div ref={listRef} className="scroll-reveal">
+        <div className="max-w-3xl">
           <Accordion type="single" collapsible className="space-y-3">
             {faqs.map((faq, i) => (
               <AccordionItem
                 key={i}
                 value={`item-${i}`}
-                className="faq-item border border-border/30 rounded-xl px-6 bg-card/30 hover:border-primary/20 transition-all duration-300 data-[state=open]:border-primary/30 data-[state=open]:shadow-[0_0_20px_hsl(var(--primary)/0.08)]"
+                className="faq-item rounded-xl border border-white/10 bg-white/[0.03] px-6 transition-all duration-300 hover:border-white/20 data-[state=open]:border-white/30 data-[state=open]:shadow-[0_0_20px_hsl(0_0%_100%/0.07)]"
               >
-                <AccordionTrigger className="text-left text-sm font-medium hover:no-underline py-5 hover:text-primary transition-colors">
+                <AccordionTrigger className="py-5 text-left text-sm font-medium text-white transition-colors hover:text-white hover:no-underline">
                   {faq.q}
                 </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground text-sm pb-5 leading-relaxed">
+                <AccordionContent className="pb-5 text-sm leading-relaxed text-white/50">
                   {faq.a}
                 </AccordionContent>
               </AccordionItem>

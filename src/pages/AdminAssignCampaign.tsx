@@ -6,7 +6,6 @@ import { useAssignCampaign, useUnassignCampaign } from "@/hooks/useCampaignAssig
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
-import { ErrorState } from "@/components/ui/ErrorState";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -102,7 +101,7 @@ function useClientUsers() {
 const AdminAssignCampaign = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data: assignments, isLoading, isError, refetch } = useAllAssignments();
+  const { data: assignments, isLoading } = useAllAssignments();
   const { data: campaigns } = useCampaigns();
   const { data: clientUsers } = useClientUsers();
   const assignCampaign = useAssignCampaign();
@@ -201,13 +200,7 @@ const AdminAssignCampaign = () => {
         </div>
 
         {/* List */}
-        {isError ? (
-          <ErrorState
-              title="Couldn't load assignments"
-              message="The campaign assignments couldn't be loaded. Check your connection and try again."
-              onRetry={() => void refetch()}
-            />
-        ) : isLoading ? (
+        {isLoading ? (
           <div className="space-y-3">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
           </div>

@@ -4,7 +4,7 @@ import {
   Clock, CheckCircle, AlertCircle, Activity, Target
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { isClipperRole, isClientRole, isAdminRole, isBrandRole, canLaunchCampaigns } from "@/lib/roles";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -24,7 +24,6 @@ import { SectionDivider } from "@/components/ui/section-divider";
 import { ClientBalanceSection } from "@/components/dashboard/ClientBalanceSection";
 
 const Dashboard = () => {
-  const navigate = useNavigate();
   const { profile, role, user, roleLoaded } = useAuth();
   const { data: creatorStats, isLoading: creatorLoading, isError: creatorError, refetch: refetchCreatorStats } = useCreatorStats();
   const { data: brandStats, isLoading: brandLoading, isError: brandError, refetch: refetchBrandStats } = useBrandStats();
@@ -62,11 +61,7 @@ const Dashboard = () => {
 
   const isCreatorView = isClipperRole(role);
   const isLoading = isCreatorView ? creatorLoading : brandLoading;
-  // F-11: only the ROLE-APPROPRIATE stats query may block the dashboard.
-  // The old OR of both errors meant a brand user saw a full-page error
-  // when the (never-rendered) creator-stats query failed, and vice versa.
-  const statsError = isCreatorView ? creatorError : brandError;
-  const hasLoadError = statsError || campaignsError || submissionsError;
+  const hasLoadError = creatorError || brandError || campaignsError || submissionsError;
 
   // H-29: a failed fetch renders an error state with retry — never the
   // empty state ("No active campaigns") as if there were simply no data.
@@ -77,8 +72,8 @@ const Dashboard = () => {
           title="Couldn't load your dashboard"
           message="Your stats, campaigns and activity couldn't be loaded. Check your connection and try again."
           onRetry={() => {
-            if (isCreatorView) void refetchCreatorStats();
-            else void refetchBrandStats();
+            void refetchCreatorStats();
+            void refetchBrandStats();
             void refetchCampaigns();
             void refetchSubmissions();
           }}
@@ -209,7 +204,7 @@ const Dashboard = () => {
                 ))}
               </div>
             ) : activeCampaigns.length === 0 ? (
-              <EmptyState icon={AlertCircle} title="No active campaigns" description="Check back later for new campaign opportunities" variant="gradient" action={{ label: "Browse Campaigns", onClick: () => navigate("/campaigns") }} />
+              <EmptyState icon={AlertCircle} title="No active campaigns" description="Check back later for new campaign opportunities" variant="gradient" action={{ label: "Browse Campaigns", onClick: () => window.location.href = "/campaigns" }} />
             ) : (
               <div className="space-y-3 stagger-enter">
                 {activeCampaigns.map((campaign) => (
@@ -267,7 +262,7 @@ const Dashboard = () => {
                 ))}
               </div>
             ) : recentSubmissions.length === 0 ? (
-              <EmptyState icon={Film} title="No submissions yet" description="Start by submitting your first clip to a campaign" variant="minimal" action={{ label: "Browse Campaigns", onClick: () => navigate("/campaigns") }} />
+              <EmptyState icon={Film} title="No submissions yet" description="Start by submitting your first clip to a campaign" variant="minimal" action={{ label: "Browse Campaigns", onClick: () => window.location.href = "/campaigns" }} />
             ) : (
               <div className="space-y-3 stagger-enter">
                 {recentSubmissions.map((submission) => (

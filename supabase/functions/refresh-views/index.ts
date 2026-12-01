@@ -25,9 +25,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateRequest, hasRole, jsonResponse } from "../_shared/security.ts";
 import { createLogger } from "../_shared/logger.ts";
 import { z } from "npm:zod@3";
-import { corsHeadersForRequest } from "../_shared/cors.ts";
 
 const log = createLogger("refresh-views");
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
 const bodySchema = z.object({ submission_id: z.string().uuid() });
 
@@ -38,7 +42,6 @@ const FETCH_FUNCTIONS: Record<string, string> = {
 };
 
 Deno.serve(async (req) => {
-  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, corsHeaders);
 

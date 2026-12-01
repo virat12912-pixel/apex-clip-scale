@@ -1,40 +1,36 @@
 import { useNavigate } from "react-router-dom";
 import { forwardRef } from "react";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
 
 const FinalCTASection = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
   (props, ref) => {
     const navigate = useNavigate();
-    const revealRef = useScrollReveal();
 
     return (
-      <section ref={ref} className="py-24 sm:py-32 px-4 relative overflow-hidden" {...props}>
-        <div className="container relative z-10 max-w-4xl">
-          <div
-            ref={revealRef}
-            className="scroll-reveal cta-gradient rounded-3xl p-10 sm:p-16 text-center relative overflow-hidden border border-primary/20"
-          >
+      <section ref={ref} className="px-4 py-20 sm:py-24" {...props}>
+        <div className="mx-auto max-w-7xl">
+          <div className="cta-gradient relative overflow-hidden rounded-3xl border border-white/10 p-10 text-center sm:p-16">
             {/* Dot grid overlay */}
             <div className="absolute inset-0 dot-grid opacity-30 pointer-events-none" />
 
             <div className="relative z-10">
-              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4">
-                Start Growing Today
+              <h2 className="text-gradient mb-4 text-3xl font-bold sm:text-4xl md:text-5xl">
+                Clip. Post. Get paid.
               </h2>
-              <p className="text-sm sm:text-base text-muted-foreground mb-10 max-w-md mx-auto">
-                Join thousands of creators, streamers, musicians, and brands already earning and collaborating on Amplify.
+              <p className="mx-auto mb-10 max-w-md text-sm text-white/60 sm:text-base">
+                Join creators turning views into income — and brands getting seen by the
+                audiences that matter.
               </p>
 
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <button
                   onClick={() => navigate("/auth")}
-                  className="btn-shimmer w-full sm:w-auto px-8 py-3.5 rounded-full bg-primary text-primary-foreground font-medium text-sm transition-all duration-300 hover:scale-105 active:scale-[0.98] shadow-[0_0_25px_hsl(var(--primary)/0.4)] hover:shadow-[0_0_40px_hsl(var(--primary)/0.6)] pulse-glow"
+                  className="w-full rounded-full bg-white px-8 py-3.5 text-sm font-bold text-black transition-all duration-300 hover:scale-105 hover:bg-white/90 active:scale-[0.98] sm:w-auto"
                 >
                   I'm a Creator →
                 </button>
                 <button
                   onClick={() => navigate("/brand-application")}
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-full border border-primary/40 text-foreground font-medium text-sm transition-all duration-300 hover:border-primary/70 hover:shadow-[0_0_20px_hsl(var(--primary)/0.2)] hover:scale-105 active:scale-[0.98]"
+                  className="w-full rounded-full border border-white/25 px-8 py-3.5 text-sm font-bold text-white transition-all duration-300 hover:border-white/60 hover:bg-white/5 hover:scale-105 active:scale-[0.98] sm:w-auto"
                 >
                   I'm a Brand →
                 </button>

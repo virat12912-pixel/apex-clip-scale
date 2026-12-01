@@ -3,26 +3,19 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { useMyAssignedCampaigns } from "@/hooks/useCampaignAssignments";
 import { useCampaignSubmissions } from "@/hooks/useSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorState } from "@/components/ui/ErrorState";
 import { ChevronRight, Film, Clock, CheckCircle } from "lucide-react";
 import { useMemo } from "react";
 import type { Database } from "@/integrations/supabase/types";
 
 const ClientSubmissions = () => {
-  const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useMyAssignedCampaigns();
+  const { data: campaigns, isLoading: campaignsLoading } = useMyAssignedCampaigns();
 
   return (
     <AppLayout title="Manage Submissions">
       <div className="page-enter">
         <p className="text-muted-foreground mb-6">Select a campaign to review submissions</p>
 
-        {campaignsError ? (
-          <ErrorState
-              title="Couldn't load campaigns"
-              message="Your assigned campaigns couldn't be loaded. Check your connection and try again."
-              onRetry={() => void refetchCampaigns()}
-            />
-        ) : campaignsLoading ? (
+        {campaignsLoading ? (
           <div className="space-y-4">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
           </div>

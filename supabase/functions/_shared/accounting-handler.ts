@@ -1,4 +1,4 @@
-import { corsHeadersForRequest } from "./cors.ts";
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { authenticateRequest, hasRole, jsonResponse } from './security.ts';
 import { createLogger } from './logger.ts';
 import { z } from 'npm:zod@3';
@@ -20,7 +20,6 @@ export type AccountingOperation = 'approve' | 'reject' | 'delete' | 'request' | 
 
 export function accountingHandler(operation: AccountingOperation) {
  return async (req: Request) => {
-  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return jsonResponse({error:'Method not allowed'},405,corsHeaders);
   try {
@@ -43,10 +42,9 @@ export function accountingHandler(operation: AccountingOperation) {
     const b = processSchema.parse(body);
     rpc = 'accounting_process_payout'; args = {p_actor:auth.user.id,p_payout:b.payout_id,p_action:b.action,p_notes:b.admin_notes ?? null};
    } else if (operation === 'review-final') {
-    // The RPC itself requires has_role(auth.uid(), 'admin') OR
-    // 'platform_admin' (B-15); check up front so a non-admin gets a clean
-    // 403 instead of an RPC error.
-    if (!await hasRole(auth.serviceClient, auth.user.id, 'admin') && !await hasRole(auth.serviceClient, auth.user.id, 'platform_admin')) return jsonResponse({error:'Forbidden'},403,corsHeaders);
+    // The RPC itself requires has_role(auth.uid(), 'admin'); check up front
+    // so a non-admin gets a clean 403 instead of an RPC error.
+    if (!await hasRole(auth.serviceClient, auth.user.id, 'admin')) return jsonResponse({error:'Forbidden'},403,corsHeaders);
     const b = reviewFinalSchema.parse(body);
     if (b.decision === 'approve' && b.verified_views === undefined) return jsonResponse({error:'Verified views required'},400,corsHeaders);
     rpc = 'accounting_review_final';

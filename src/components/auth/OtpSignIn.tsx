@@ -75,11 +75,11 @@ export function OtpSignIn() {
             value={email}
             onChange={(ev) => { setEmail(ev.target.value); setError(""); }}
             required
-            className="h-12 rounded-xl border-border/30 bg-card/50 focus:border-primary/40"
+            className="h-12 rounded-xl border-white/10 bg-white/[0.04] focus:border-white/40"
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
-        <Button type="submit" size="lg" className="h-12 w-full rounded-xl bg-gradient-primary font-display text-base font-bold" disabled={busy}>
+        <Button type="submit" size="lg" className="h-12 w-full rounded-xl bg-white text-black hover:bg-white/90 font-display text-base font-bold" disabled={busy}>
           {busy ? "Sending..." : (<>Send me a code <ArrowRight className="ml-2 h-5 w-5" /></>)}
         </Button>
       </form>
@@ -88,10 +88,10 @@ export function OtpSignIn() {
 
   return (
     <form onSubmit={checkCode} className="space-y-4">
-      <div className="flex items-start gap-3 rounded-xl border border-border/30 bg-secondary/20 p-4">
-        <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-        <p className="text-sm text-muted-foreground">
-          Code sent to <span className="font-semibold text-foreground">{email}</span>. It works for
+      <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4">
+        <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-white" />
+        <p className="text-sm text-white/60">
+          Code sent to <span className="font-semibold text-white">{email}</span>. It works for
           the next hour.
         </p>
       </div>
@@ -108,12 +108,12 @@ export function OtpSignIn() {
         </InputOTP>
       </div>
       {error && <p className="text-center text-xs text-destructive">{error}</p>}
-      <Button type="submit" size="lg" className="h-12 w-full rounded-xl bg-gradient-primary font-display text-base font-bold" disabled={busy || code.length !== 6}>
+      <Button type="submit" size="lg" className="h-12 w-full rounded-xl bg-white text-black hover:bg-white/90 font-display text-base font-bold" disabled={busy || code.length !== 6}>
         {busy ? "Checking..." : "Verify and sign in"}
       </Button>
       <button
         type="button"
-        className="w-full text-center text-sm text-primary/70 hover:text-primary"
+        className="w-full text-center text-sm text-white/60 hover:text-white"
         onClick={() => { setSent(false); setCode(""); setError(""); }}
       >
         Use a different email

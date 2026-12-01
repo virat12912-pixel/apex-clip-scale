@@ -18,7 +18,7 @@ import { Film, Megaphone, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import logo from "@/assets/logo.png";
+import { Wordmark } from "@/components/Wordmark";
 
 interface RolePickerProps {
   onDone: (role: "creator" | "brand") => void;
@@ -66,33 +66,32 @@ export function RolePicker({ onDone }: RolePickerProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-md animate-fade-up">
-        <div className="mb-8 flex items-center gap-2.5">
-          <img src={logo} alt="Amplify" className="h-11 w-11 rounded-xl" />
-          <span className="font-display text-2xl font-bold tracking-tight">Amplify</span>
+        <div className="mb-8">
+          <Wordmark size="lg" />
         </div>
-        <h1 className="mb-2 font-display text-3xl font-bold tracking-tight">What do you want to do here?</h1>
-        <p className="mb-8 text-muted-foreground/70">
+        <h1 className="mb-2 font-display text-3xl font-bold tracking-tight text-white">What do you want to do here?</h1>
+        <p className="mb-8 text-white/50">
           One account does both, but this picks what you see first. You can switch later.
         </p>
         <div className="space-y-3">
           <button
             onClick={chooseCreator}
-            className="w-full rounded-2xl border-2 border-border/30 p-5 text-left transition-all duration-300 hover:border-primary/50 hover:bg-primary/5"
+            className="w-full rounded-2xl border-2 border-white/15 p-5 text-left transition-all duration-300 hover:border-white/50 hover:bg-white/5"
           >
-            <Film className="mb-3 h-6 w-6 text-primary" />
-            <div className="font-display text-lg font-bold">Create clips</div>
-            <div className="text-sm text-muted-foreground/70">
+            <Film className="mb-3 h-6 w-6 text-white" />
+            <div className="font-display text-lg font-bold text-white">Create clips</div>
+            <div className="text-sm text-white/50">
               Pick paid campaigns, post clips, and earn for verified views.
             </div>
           </button>
           <button
             onClick={chooseBrand}
             disabled={busy}
-            className="w-full rounded-2xl border-2 border-border/30 p-5 text-left transition-all duration-300 hover:border-primary/50 hover:bg-primary/5 disabled:opacity-60"
+            className="w-full rounded-2xl border-2 border-white/15 p-5 text-left transition-all duration-300 hover:border-white/50 hover:bg-white/5 disabled:opacity-60"
           >
-            <Megaphone className="mb-3 h-6 w-6 text-primary" />
-            <div className="font-display text-lg font-bold">Launch campaigns</div>
-            <div className="text-sm text-muted-foreground/70">
+            <Megaphone className="mb-3 h-6 w-6 text-white" />
+            <div className="font-display text-lg font-bold text-white">Launch campaigns</div>
+            <div className="text-sm text-white/50">
               Set a budget and a rate, and let creators clip your content.
             </div>
           </button>

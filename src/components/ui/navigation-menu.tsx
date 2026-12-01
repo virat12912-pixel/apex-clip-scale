@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components -- the navigation-menu primitives are exported together by design (shadcn). */
 import * as React from "react";
 import * as NavigationMenuPrimitive from "@radix-ui/react-navigation-menu";
 import { cva } from "class-variance-authority";

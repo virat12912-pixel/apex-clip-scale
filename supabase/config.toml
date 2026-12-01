@@ -16,23 +16,6 @@ project_id = "htkcortbngtlkjkmgbca"
 #
 # request-payout keeps verify_jwt = true as defence in depth on top of
 # the same in-code check.
-#
-# B-12 — why verify_jwt is NOT flipped to true anywhere else (deliberate,
-# reviewed 2026-12-01): two callers cannot pass a gateway JWT check at
-# all — the daily cron calls update-all-views with the
-# UPDATE_VIEWS_CRON_SECRET (x-update-views-token header, not a JWT), and
-# update-all-views in turn calls fetch-instagram-views with the same
-# internal token; create-notification accepts a service-role bearer
-# from other edge functions. Flipping those functions would break the
-# cron and inter-function notifications. Flipping only the "low-risk"
-# functions was considered and rejected for the same reason: a future
-# cron/service caller on a flipped function fails silently, and there is
-# no staging environment to verify each caller live. So in-code auth
-# stays the enforcement everywhere, and scripts/check-edge-auth.mjs (run
-# in CI) fails the build if any function lacks an explicit config entry
-# or an authenticateRequest / getClaims / accountingHandler call. If a
-# function ever gains a JWT-only caller set, flip that one function and
-# record the caller audit here.
 
 [functions.calculate-earnings]
 verify_jwt = false

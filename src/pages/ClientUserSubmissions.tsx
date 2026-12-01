@@ -5,7 +5,6 @@ import { useCampaign } from "@/hooks/useCampaigns";
 import { useClientUserSubmissions } from "@/hooks/useClientSubmissions";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -44,7 +43,7 @@ const ClientUserSubmissions = () => {
   const { role } = useAuth();
   const { toast } = useToast();
   const { data: campaign } = useCampaign(campaignId || "");
-  const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch } = useClientUserSubmissions(userId || "", campaignId || "");
+  const { data: submissions, isLoading: submissionsLoading, refetch } = useClientUserSubmissions(userId || "", campaignId || "");
 
   const [processing, setProcessing] = useState<string | null>(null);
   const [rejectDialog, setRejectDialog] = useState<{ open: boolean; submissionId: string; hasEarnings: boolean }>({
@@ -181,13 +180,7 @@ const ClientUserSubmissions = () => {
         {/* Submissions List */}
         <h3 className="text-lg font-display font-bold mb-4">Clips</h3>
 
-        {submissionsError ? (
-          <ErrorState
-              title="Couldn't load clips"
-              message="This creator's clips couldn't be loaded. Check your connection and try again."
-              onRetry={() => void refetch()}
-            />
-        ) : submissionsLoading ? (
+        {submissionsLoading ? (
           <div className="space-y-4">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
           </div>

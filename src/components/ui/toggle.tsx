@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components -- toggleVariants is the Toggle component's own variant definition, consumed alongside Toggle. */
 import * as React from "react";
 import * as TogglePrimitive from "@radix-ui/react-toggle";
 import { cva, type VariantProps } from "class-variance-authority";

@@ -5,7 +5,6 @@ import { useChangeUserRole, useUpdateUserStatus } from "@/hooks/useAdminUsers";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
-import { ErrorState } from "@/components/ui/ErrorState";
 import {
   Select,
   SelectContent,
@@ -98,7 +97,7 @@ const getRoleBadgeVariant = (role: string) => {
 const AdminUsers = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data: users, isLoading, isError, refetch } = useAllUsersWithRoles();
+  const { data: users, isLoading } = useAllUsersWithRoles();
   const changeRole = useChangeUserRole();
   const updateUserStatus = useUpdateUserStatus();
 
@@ -215,13 +214,7 @@ const AdminUsers = () => {
         </div>
 
         {/* Users List */}
-        {isError ? (
-          <ErrorState
-              title="Couldn't load users"
-              message="The user list couldn't be loaded. Check your connection and try again."
-              onRetry={() => void refetch()}
-            />
-        ) : isLoading ? (
+        {isLoading ? (
           <div className="space-y-3">
             {Array(5).fill(0).map((_, i) => (
               <Skeleton key={i} className="h-16 rounded-xl" />

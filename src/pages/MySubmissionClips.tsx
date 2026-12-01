@@ -3,7 +3,6 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { useMySubmissions, useDeleteSubmission } from "@/hooks/useSubmissions";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorState } from "@/components/ui/ErrorState";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -38,8 +37,8 @@ const platformIcons: Record<string, React.ReactNode> = {
 
 const MySubmissionClips = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
-  const { data: allSubmissions, isLoading, isError, refetch } = useMySubmissions();
-  const { data: campaign, isError: campaignError, refetch: refetchCampaign } = useCampaign(campaignId || "");
+  const { data: allSubmissions, isLoading } = useMySubmissions();
+  const { data: campaign } = useCampaign(campaignId || "");
   const deleteSubmission = useDeleteSubmission();
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -90,13 +89,7 @@ const MySubmissionClips = () => {
           Clips ({submissions.length})
         </h3>
 
-        {isError || campaignError ? (
-          <ErrorState
-            title="Couldn't load your clips"
-            message="Your clips for this campaign couldn't be loaded — this may be a connection problem, not an empty campaign."
-            onRetry={() => { void refetch(); void refetchCampaign(); }}
-          />
-        ) : isLoading ? (
+        {isLoading ? (
           <div className="space-y-4">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
           </div>

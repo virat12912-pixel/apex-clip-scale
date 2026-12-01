@@ -2,7 +2,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
-import { validateImageUpload } from "@/lib/uploadValidation";
 
 export interface FinalSubmission {
   id: string;
@@ -295,18 +294,13 @@ export function useCreateFinalSubmissionReview() {
   });
 }
 
-// Upload screenshot to final-submissions bucket.
-// B-17: validate MIME type + extension + size BEFORE uploading — the
-// bucket has no server-side validation, and upsert:true lets an owner
-// overwrite their own files, so the check must happen here.
+// Upload screenshot to final-submissions bucket
 export async function uploadFinalSubmissionScreenshot(
   userId: string,
   campaignId: string,
   file: File,
   label: string
 ): Promise<string> {
-  const validationError = validateImageUpload(file);
-  if (validationError) throw new Error(validationError);
   const ext = file.name.split(".").pop() || "png";
   const path = `${userId}/${campaignId}/${label}-${Date.now()}.${ext}`;
 
