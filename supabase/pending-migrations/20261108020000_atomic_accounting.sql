@@ -25,6 +25,39 @@ $$;
 REVOKE ALL ON FUNCTION public.accounting_reviewer(uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.accounting_reviewer(uuid,uuid) TO service_role;
 
+-- Accepted-only campaign spend (B-05 / AGENTS.md house rule): the SINGLE
+-- source of truth for "how much of a campaign's budget is spent", used by
+-- accounting_clip, accounting_review_final and accounting_process_payout.
+-- Rule: sum over creators of ACCEPTED (approved/paid) clip earnings only —
+-- EXCEPT a creator whose final analytics were approved/paid counts at
+-- final_earnings instead of the clip sum (final review re-bases the
+-- creator's campaign earnings from the clip baseline to the reviewed
+-- figure, and can only lower it). Before this helper, review_final set
+-- spent_budget = campaign_spent - baseline + earned while accounting_clip
+-- recomputed it from the raw submissions sum, so the next clip action
+-- silently restored the pre-review figure and re-opened budget headroom
+-- the review had closed. All three RPCs now read spend through here.
+-- TypeScript twin: supabase/functions/_shared/accepted-budget.ts
+-- (calculateAcceptedBudgetChange), used by process-submission for the same
+-- accepted-only cap — keep the two in sync.
+CREATE OR REPLACE FUNCTION public.campaign_accepted_spend(p_campaign uuid) RETURNS numeric
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+ SELECT coalesce(sum(
+   CASE WHEN fs.status IN ('approved','paid') THEN coalesce(fs.final_earnings, 0)
+   ELSE coalesce(cs.creator_approved_sum, 0) END), 0)
+ FROM (SELECT DISTINCT creator_id FROM public.submissions WHERE campaign_id = p_campaign) creators
+ LEFT JOIN public.final_submissions fs
+   ON fs.campaign_id = p_campaign AND fs.user_id = creators.creator_id
+ LEFT JOIN (
+   SELECT creator_id, coalesce(sum(earnings), 0) AS creator_approved_sum
+   FROM public.submissions
+   WHERE campaign_id = p_campaign AND status IN ('approved','paid')
+   GROUP BY creator_id
+ ) cs ON cs.creator_id = creators.creator_id
+$$;
+REVOKE ALL ON FUNCTION public.campaign_accepted_spend(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.campaign_accepted_spend(uuid) TO service_role;
+
 -- All accounting mutations use campaign -> wallet -> submission/final/payout lock order.
 CREATE FUNCTION public.accounting_clip(p_actor uuid, p_submission uuid, p_action text,
  p_views bigint DEFAULT NULL, p_reason text DEFAULT NULL, p_likes bigint DEFAULT NULL, p_comments bigint DEFAULT NULL)
@@ -46,7 +79,9 @@ BEGIN
   RAISE EXCEPTION 'Forbidden';
  END IF;
  SELECT * INTO f FROM public.final_submissions WHERE user_id=s.creator_id AND campaign_id=c.id FOR UPDATE;
- SELECT coalesce(sum(earnings),0) INTO spent FROM public.submissions WHERE campaign_id=c.id AND status IN ('approved','paid');
+ -- Accepted-only spend (B-05): read through the shared helper so a final
+ -- review that lowered earnings is honoured here too.
+ SELECT public.campaign_accepted_spend(c.id) INTO spent;
  PERFORM set_config('app.accounting_rpc','on',true);
  IF p_action='approve' THEN
   IF s.status<>'pending' THEN RAISE EXCEPTION 'Only pending clips can be approved'; END IF;
@@ -107,7 +142,10 @@ BEGIN
  END IF;
  IF w.pending_balance+delta<0 THEN RAISE EXCEPTION 'Insufficient available wallet funds to reverse; reconcile this campaign first'; END IF;
  UPDATE public.wallets SET pending_balance=pending_balance+delta WHERE id=w.id;
- SELECT coalesce(sum(earnings),0) INTO resulting FROM public.submissions WHERE campaign_id=c.id AND status IN ('approved','paid');
+ -- Accepted-only spend (B-05): recompute through the shared helper, so a
+ -- reviewed final keeps its reviewed figure instead of being restored to
+ -- the raw clip sum by the next clip action.
+ SELECT public.campaign_accepted_spend(c.id) INTO resulting;
  UPDATE public.campaigns SET spent_budget=resulting,
  status=CASE WHEN resulting>=total_budget THEN 'completed'::public.campaign_status ELSE status END WHERE id=c.id;
  RETURN jsonb_build_object('success',true,'submission_id',s.id,'earnings',coalesce(earned,0),'verified_views',p_views,
@@ -205,7 +243,9 @@ BEGIN
    UPDATE public.wallets SET locked_earnings=locked_earnings-p.amount,pending_balance=pending_balance-(entitlement-p.amount) WHERE id=w.id;
    UPDATE public.submissions SET status='rejected',earnings=0,rejection_reason=coalesce(p_notes,'Campaign payout rejected: disqualified') WHERE creator_id=p.user_id AND campaign_id=p.campaign_id AND status IN ('approved','pending');
    UPDATE public.final_submissions SET status='rejected',final_earnings=0,verified_views=0,admin_notes=coalesce(p_notes,'Campaign payout rejected: disqualified'),reviewed_at=now(),approved_at=NULL WHERE user_id=p.user_id AND campaign_id=p.campaign_id;
-   UPDATE public.campaigns SET spent_budget=(SELECT coalesce(sum(earnings),0) FROM public.submissions WHERE campaign_id=p.campaign_id AND status IN ('approved','paid')) WHERE id=p.campaign_id;
+   -- Accepted-only spend (B-05): recompute through the shared helper so a
+   -- reviewed final for another creator keeps its reviewed figure.
+   UPDATE public.campaigns SET spent_budget=public.campaign_accepted_spend(p.campaign_id) WHERE id=p.campaign_id;
   END IF;
   UPDATE public.payouts SET status='rejected',reserved_amount=0,processed_at=NULL,admin_notes=p_notes WHERE id=p.id;
  END IF;
@@ -222,9 +262,12 @@ GRANT EXECUTE ON FUNCTION public.accounting_process_payout(uuid,uuid,text,text) 
 CREATE FUNCTION public.accounting_review_final(p_final uuid,p_action text,p_views bigint DEFAULT NULL,p_notes text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE f public.final_submissions; c public.campaigns; w public.wallets; baseline numeric; earned numeric:=0; delta numeric:=0;
- raw_earned numeric:=0; campaign_spent numeric;
+ raw_earned numeric:=0;
 BEGIN
- IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(),'admin') THEN RAISE EXCEPTION 'Forbidden'; END IF;
+ -- B-15: accept admin OR platform_admin, consistent with the other admin
+ -- paths (admin-change-role, admin-update-user, refresh-views,
+ -- update-all-views) and the accounting-handler pre-check.
+ IF auth.uid() IS NULL OR NOT (public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'platform_admin')) THEN RAISE EXCEPTION 'Forbidden'; END IF;
  SELECT * INTO f FROM public.final_submissions WHERE id=p_final;
  IF NOT FOUND THEN RAISE EXCEPTION 'Final submission not found'; END IF;
  SELECT * INTO c FROM public.campaigns WHERE id=f.campaign_id FOR UPDATE;
@@ -259,21 +302,17 @@ BEGIN
  IF w.pending_balance+delta<0 THEN RAISE EXCEPTION 'Insufficient available funds for analytics reconciliation'; END IF;
  PERFORM set_config('app.accounting_rpc','on',true);
  UPDATE public.wallets SET pending_balance=pending_balance+delta WHERE id=w.id;
- -- Keep campaigns.spent_budget in the same transaction (H-14): replace this
- -- creator's baseline contribution to campaign spend with the reviewed
- -- earnings (on reject the baseline is removed entirely). NOTE: this
- -- intentionally diverges from the submissions-sum formula accounting_clip
- -- uses to recompute spent_budget; a later accounting_clip call for another
- -- clip in this campaign will recompute spent from submissions and restore
- -- the pre-review figure. Reconciling the two formulas (e.g. making
- -- accounting_clip account for reviewed finals) is a follow-up, not done
- -- here — do not assume spent_budget stays at the reviewed figure.
- SELECT coalesce(sum(earnings),0) INTO campaign_spent FROM public.submissions WHERE campaign_id=c.id AND status IN ('approved','paid');
- UPDATE public.campaigns SET spent_budget=campaign_spent-baseline+earned WHERE id=c.id;
  INSERT INTO public.final_submission_reviews(final_submission_id,reviewer_id,action,previous_verified_views,new_verified_views,previous_earnings,new_earnings,notes)
  VALUES(f.id,auth.uid(),CASE p_action WHEN 'approve' THEN 'approved' ELSE 'rejected' END,f.verified_views,p_views,f.final_earnings,earned,p_notes);
  UPDATE public.final_submissions SET status=CASE p_action WHEN 'approve' THEN 'approved'::public.final_submission_status ELSE 'rejected'::public.final_submission_status END,
  verified_views=CASE WHEN p_action='approve' THEN p_views ELSE verified_views END,final_earnings=earned,admin_notes=p_notes,reviewed_at=now(),approved_at=CASE WHEN p_action='approve' THEN now() ELSE NULL END WHERE id=f.id;
+ -- Keep campaigns.spent_budget in the same transaction (H-14, reconciled
+ -- B-05): the final row is updated FIRST, then spend is recomputed through
+ -- the shared campaign_accepted_spend helper, so the reviewed figure
+ -- (earned, or 0 on reject) replaces this creator's baseline contribution
+ -- and later accounting_clip calls keep it instead of restoring the
+ -- pre-review clip sum.
+ UPDATE public.campaigns SET spent_budget=public.campaign_accepted_spend(c.id) WHERE id=c.id;
  RETURN jsonb_build_object('success',true,'earnings',earned,'baseline',baseline,'capped_to_baseline',raw_earned>baseline);
 END $$;
 REVOKE ALL ON FUNCTION public.accounting_review_final(uuid,text,bigint,text) FROM PUBLIC,anon;

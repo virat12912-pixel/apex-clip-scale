@@ -1,10 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, getOwnedSocialAccount, jsonResponse } from "../_shared/security.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { corsHeadersForRequest } from "../_shared/cors.ts";
 
 // Fetch YouTube channel description using Scrape Creators API
 async function fetchYouTubeDescription(username: string): Promise<string | null> {
@@ -58,6 +54,7 @@ async function fetchYouTubeDescription(username: string): Promise<string | null>
 }
 
 serve(async (req) => {
+  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -87,8 +84,9 @@ serve(async (req) => {
       );
     }
 
-    // Check if verification code is in description
-    const isVerified = description.includes(account.verification_code);
+    // Check if verification code is in description.
+    // B-25: case-insensitive includes, matching verify-instagram-bio.
+    const isVerified = description.toLocaleLowerCase().includes(account.verification_code.toLocaleLowerCase());
 
     // C-02: the verdict is written server-side, only on success, via the
     // service-role client. The frontend must no longer write `verified`
