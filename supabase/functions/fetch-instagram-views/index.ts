@@ -1,10 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, jsonResponse, signMetricsAssertion, timingSafeEqualString, type AuthContext } from "../_shared/security.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { corsHeadersForRequest } from "../_shared/cors.ts";
+import { checkRateLimit } from "../_shared/rate-limit.ts";
 
 interface InstagramRequest {
   video_url: string;
@@ -631,6 +628,7 @@ async function fetchOEmbed(url: string): Promise<{ author: string | null; descri
 
 // ─── Main handler ────────────────────────────────────────────────────────
 serve(async (req) => {
+  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -645,6 +643,15 @@ serve(async (req) => {
     // M-27: banned callers cannot fetch metrics (the trusted internal /
     // cron path has no user and is unaffected).
     if (!trustedInternal && auth?.banned) return jsonResponse({ success: false, error: "This account is banned" }, 403, corsHeaders);
+    // B-11: per-user rate limit BEFORE any paid scraper call. The trusted
+    // internal / cron path is exempt — the daily refresh legitimately
+    // fetches every submission in one run.
+    if (!trustedInternal && auth) {
+      const rateLimit = checkRateLimit(`fetch-instagram-views:${auth.user.id}`);
+      if (!rateLimit.allowed) {
+        return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait a moment and try again." }, 429, { ...corsHeaders, "Retry-After": String(rateLimit.retryAfterSeconds) });
+      }
+    }
     const { video_url, submission_id } = (await req.json()) as InstagramRequest;
 
     if (!video_url) {

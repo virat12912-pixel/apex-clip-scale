@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, hasRole, jsonResponse, timingSafeEqualString } from "../_shared/security.ts";
 import { createLogger } from "../_shared/logger.ts";
+import { classifyRefreshResult, tallyRefreshOutcomes, refreshRunFailed } from "../_shared/refresh-counting.ts";
 
 const log = createLogger("update-all-views");
 
@@ -348,22 +349,45 @@ serve(async (req) => {
 
     log.info("submissions to update", { total: submissions?.length || 0 });
 
+    // H-1: classify each submission instead of counting every non-positive
+    // result as an error. A genuine 0-view fetch (a new clip nobody has
+    // watched yet) and a missing platform key are NOT failures — only real
+    // fetch/RPC failures count toward errorCount. Skipped rows are reported
+    // as warnings, so one 0-view clip can no longer poison every run.
+    // L-06: overall timeout guard + shorter inter-call sleep (500 -> 250ms).
+    const runStartedAt = Date.now();
+    const RUN_TIMEOUT_MS = 8 * 60 * 1000;
     const results: ViewFetchResult[] = [];
-    let successCount = 0;
-    let errorCount = 0;
+    const outcomes: { submissionId: string; outcome: ReturnType<typeof classifyRefreshResult> }[] = [];
 
     for (const sub of submissions || []) {
-      let result: { views: number; likes: number; comments: number } | null = null;
-
-      if (sub.platform === "tiktok" && tiktokApiKey) {
-        result = await fetchTikTokViews(sub.clip_url, tiktokApiKey);
-      } else if (sub.platform === "instagram" && instagramApiKey) {
-        result = await fetchInstagramViews(sub.clip_url, instagramApiKey, trustedCron ? (cronSecret ?? "") : (auth?.authorization ?? ""), trustedCron);
-      } else if (sub.platform === "youtube" && youtubeApiKey) {
-        result = await fetchYouTubeViews(sub.clip_url, youtubeApiKey);
+      if (Date.now() - runStartedAt > RUN_TIMEOUT_MS) {
+        log.error("view update hit overall timeout guard; remaining submissions skipped", { submission_id: sub.id });
+        outcomes.push({ submissionId: sub.id, outcome: { kind: "skipped", reason: "Overall timeout guard hit — rerun to refresh remaining clips" } });
+        results.push({ submission_id: sub.id, success: false, error: "Skipped: overall timeout guard" });
+        continue;
       }
 
-      if (result && result.views > 0) {
+      const apiKeyConfigured = sub.platform === "tiktok" ? !!tiktokApiKey
+        : sub.platform === "instagram" ? !!instagramApiKey
+        : sub.platform === "youtube" ? !!youtubeApiKey : false;
+
+      let result: { views: number; likes: number; comments: number } | null = null;
+      try {
+        if (sub.platform === "tiktok" && tiktokApiKey) {
+          result = await fetchTikTokViews(sub.clip_url, tiktokApiKey);
+        } else if (sub.platform === "instagram" && instagramApiKey) {
+          result = await fetchInstagramViews(sub.clip_url, instagramApiKey, trustedCron ? (cronSecret ?? "") : (auth?.authorization ?? ""), trustedCron);
+        } else if (sub.platform === "youtube" && youtubeApiKey) {
+          result = await fetchYouTubeViews(sub.clip_url, youtubeApiKey);
+        }
+      } catch (fetchErr) {
+        log.error("view fetch threw", { submission_id: sub.id, detail: fetchErr instanceof Error ? fetchErr.message : "unknown" });
+        result = null;
+      }
+
+      let outcome = classifyRefreshResult(sub.id, sub.platform, apiKeyConfigured, result, false);
+      if (outcome.kind === "success" && result) {
         const { error: updateError } = await supabase.rpc("accounting_clip", {
           p_actor: trustedCron ? null : auth?.user.id,
           p_submission: sub.id, p_action: "refresh", p_views: result.views,
@@ -373,20 +397,31 @@ serve(async (req) => {
         // log the detail server-side, return a generic reason.
         if (updateError) {
           log.error("accounting_clip refresh failed", { submission_id: sub.id, detail: updateError.message });
-          results.push({submission_id:sub.id,success:false,error:"View refresh failed"}); errorCount++;
-        } else {
-          results.push({submission_id:sub.id,success:true,...result}); successCount++;
+          outcome = classifyRefreshResult(sub.id, sub.platform, apiKeyConfigured, result, true);
         }
-      } else {
-        results.push({ submission_id: sub.id, success: false, error: "Could not fetch views" });
-        errorCount++;
       }
 
-      // Rate limiting - wait between API calls
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      outcomes.push({ submissionId: sub.id, outcome });
+      if (outcome.kind === "success") {
+        results.push({ submission_id: sub.id, success: true, views: outcome.views, likes: outcome.likes, comments: outcome.comments });
+      } else if (outcome.kind === "zero_views") {
+        // Genuine 0 views: a successful fetch, nothing to refresh.
+        results.push({ submission_id: sub.id, success: true, views: 0, likes: 0, comments: 0 });
+      } else if (outcome.kind === "skipped") {
+        results.push({ submission_id: sub.id, success: false, error: `Skipped: ${outcome.reason}` });
+      } else {
+        results.push({ submission_id: sub.id, success: false, error: outcome.reason });
+      }
+
+      // Rate limiting - wait between API calls (L-06: 500 -> 250ms; the
+      // per-platform fetchers still apply their own backoff on 429s).
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
 
-    log.info("view update complete", { success: successCount, errors: errorCount });
+    const counts = tallyRefreshOutcomes(outcomes);
+    const successCount = counts.success;
+    const errorCount = counts.errors;
+    log.info("view update complete", { success: successCount, skipped: counts.skipped, errors: errorCount });
 
     // === Campaign-end cleanup ===
     // For ended/completed campaigns, reverse earnings on submissions below min_payout_views
@@ -435,16 +470,19 @@ serve(async (req) => {
 
     log.info("daily update complete", { success: successCount, errors: errorCount, reversals: reversedCount });
 
-    // C-09: any failure makes the run a failure. The cron workflow exits 1
-    // on non-200, so a total (or partial) failure is now visible instead
-    // of being reported as success. Counts stay in the body.
-    const failed = errorCount > 0;
+    // C-09 (as corrected by H-1): the run fails only when a REAL error
+    // occurred. 0-view clips and unconfigured platform keys are warnings,
+    // not failures — the response stays 200 with a warnings list so the
+    // cron stops crying wolf while real outages still fail loudly.
+    const failed = refreshRunFailed(counts);
     return new Response(
       JSON.stringify({
         success: !failed,
         total: submissions?.length || 0,
         updated: successCount,
+        skipped: counts.skipped,
         errors: errorCount,
+        warnings: counts.warnings,
         results,
       }),
       { status: failed ? 500 : 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },

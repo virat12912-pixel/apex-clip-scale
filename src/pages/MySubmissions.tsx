@@ -1,8 +1,9 @@
 import { AppLayout } from "@/components/app/AppLayout";
 import { useMySubmissions, useReprocessSubmission, type Submission } from "@/hooks/useSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -39,7 +40,8 @@ interface CampaignGroup {
 }
 
 const MySubmissions = () => {
-  const { data: submissions, isLoading } = useMySubmissions();
+  const navigate = useNavigate();
+  const { data: submissions, isLoading, isError, refetch } = useMySubmissions();
   const reprocess = useReprocessSubmission();
   const { toast } = useToast();
   const [reprocessingCampaign, setReprocessingCampaign] = useState<string | null>(null);
@@ -130,7 +132,13 @@ const MySubmissions = () => {
           Campaigns ({campaignGroups.length})
         </h3>
 
-        {isLoading ? (
+        {isError ? (
+          <ErrorState
+            title="Couldn't load your submissions"
+            message="Your clips couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetch()}
+          />
+        ) : isLoading ? (
           <div className="space-y-4">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
           </div>
@@ -140,7 +148,7 @@ const MySubmissions = () => {
             title="No submissions yet"
             description="Submit clips to campaigns to see them here"
             variant="gradient"
-            action={{ label: "Browse Campaigns", onClick: () => window.location.href = "/campaigns" }}
+            action={{ label: "Browse Campaigns", onClick: () => navigate("/campaigns") }}
           />
         ) : (
           <div className="space-y-3 stagger-enter">

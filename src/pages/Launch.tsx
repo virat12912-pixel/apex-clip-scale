@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { AppLayout } from "@/components/app/AppLayout";
 import { 
   DollarSign, 
@@ -51,9 +51,23 @@ const platforms: { id: PlatformType; label: string; icon: React.ReactNode }[] = 
 ];
 
 const Launch = () => {
-  const [step, setStep] = useState(1);
+  // F-21: the wizard persists to localStorage so a refresh or
+  // accidental navigation no longer loses all three steps. Cleared on
+  // successful launch.
+  const DRAFT_KEY = "amplify_launch_draft";
+  const loadDraft = (): { step: number; imageUrl: string | null; imagePath: string | null; formData: Record<string, unknown> } | null => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+  const [draft] = useState(loadDraft);
+  const [step, setStep] = useState(draft?.step && draft.step >= 1 && draft.step <= 3 ? draft.step : 1);
   const [uploading, setUploading] = useState(false);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(draft?.imageUrl || null);
+  const [imagePath, setImagePath] = useState<string | null>(draft?.imagePath || null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { user } = useAuth();
   const { data: clientBalance } = useClientBalance();
@@ -73,6 +87,21 @@ const Launch = () => {
     required_hashtags: "",
     required_links: "",
   });
+  // Overlay the saved draft (if any) on first render, then persist the
+  // draft on every change.
+  const [draftApplied, setDraftApplied] = useState(false);
+  useEffect(() => {
+    if (!draftApplied && draft?.formData) {
+      setDraftApplied(true);
+      setFormData((prev) => ({ ...prev, ...(draft.formData as Partial<typeof prev>) }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ step, imageUrl, imagePath, formData }));
+    } catch { /* storage full/unavailable — wizard still works in-memory */ }
+  }, [step, imageUrl, imagePath, formData]);
   const { toast } = useToast();
   const navigate = useNavigate();
   const createCampaign = useCreateCampaign();
@@ -223,9 +252,11 @@ const Launch = () => {
     setStep(step + 1);
   };
 
-  // NaN-safe display rate for the "How payouts work" info box.
+  // F-21: no example RPM until a real one is entered — the old code
+  // silently fell back to $75 and showed "$75 RPM → $7,500 per 100K
+  // views" as if it were real while the RPM field was blank.
   const infoRate = Number(formData.rate_value);
-  const displayRate = Number.isFinite(infoRate) && infoRate > 0 ? infoRate : 75;
+  const displayRate = Number.isFinite(infoRate) && infoRate > 0 ? infoRate : null;
 
   const togglePlatform = (platform: PlatformType) => {
     const current = formData.platforms;
@@ -266,6 +297,7 @@ const Launch = () => {
         .getPublicUrl(filePath);
 
       setImageUrl(publicUrl);
+      setImagePath(filePath);
       toast({ title: "Image uploaded!" });
     } catch (error: unknown) {
       logError("Launch:handleImageUpload", error);
@@ -275,8 +307,21 @@ const Launch = () => {
     }
   };
 
-  const removeImage = () => {
+  // F-21: removing the image also deletes the object from the
+  // campaign-images bucket — the old version only cleared local state and
+  // left an orphaned file behind on every remove/replace.
+  const removeImage = async () => {
+    const path = imagePath || (imageUrl?.includes("/campaign-images/")
+      ? imageUrl.split("/campaign-images/")[1]?.split("?")[0]
+      : null);
     setImageUrl(null);
+    setImagePath(null);
+    if (!path) return;
+    const { error } = await supabase.storage.from("campaign-images").remove([decodeURIComponent(path)]);
+    if (error) {
+      console.warn("Launch: could not delete removed campaign image:", error.message);
+      toast({ title: "Image removed", description: "The preview was cleared, but the uploaded file could not be deleted from storage." });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -366,6 +411,7 @@ const Launch = () => {
         image_url: validated.data.image_url,
       });
 
+      try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
       toast({
         title: "Campaign created!",
         description: "Your campaign is now live and visible to clippers.",
@@ -766,8 +812,11 @@ const Launch = () => {
                   <div className="text-sm">
                     <p className="font-medium mb-1">How payouts work</p>
                     <p className="text-muted-foreground">
-                      Clippers earn based on the views their clips generate. At an RPM of ${displayRate},
-                      a clip with 100K views would earn ${((displayRate / 1000) * 100000).toFixed(2)}.
+                      {displayRate === null ? (
+                        "Clippers earn based on the views their clips generate. Enter an RPM above to see an example payout."
+                      ) : (
+                        <>Clippers earn based on the views their clips generate. At an RPM of ${displayRate}, a clip with 100K views would earn ${((displayRate / 1000) * 100000).toFixed(2)}.</>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -855,7 +904,7 @@ const Launch = () => {
                   <div className="p-4 rounded-lg bg-secondary/50">
                     <div className="text-sm text-muted-foreground mb-1">RPM</div>
                     <div className="font-medium">
-                      ${formData.rate_value || "75"} / 1K views
+                      ${formData.rate_value || "—"} / 1K views
                     </div>
                   </div>
                   <div className="p-4 rounded-lg bg-secondary/50">

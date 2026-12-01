@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { z } from "npm:zod@3.25.76";
 
 const ProfileRequest = z.object({
@@ -145,6 +145,7 @@ function respond(body: JsonObject, status = 200): Response {
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ success: false, error: "Method not allowed" }, 405);
 

@@ -1,10 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, jsonResponse, signMetricsAssertion, type AuthContext } from "../_shared/security.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { corsHeadersForRequest } from "../_shared/cors.ts";
+import { checkRateLimit } from "../_shared/rate-limit.ts";
 
 interface YouTubeRequest {
   video_url: string;
@@ -118,6 +115,7 @@ async function fetchViaYouTubeApi(videoId: string): Promise<{ views: number; lik
 }
 
 serve(async (req) => {
+  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -127,6 +125,12 @@ serve(async (req) => {
     if (!auth) return jsonResponse({ success: false, error: "Unauthorized" }, 401, corsHeaders);
     // M-27: banned callers cannot fetch metrics.
     if (auth.banned) return jsonResponse({ success: false, error: "This account is banned" }, 403, corsHeaders);
+    // B-11: per-user rate limit BEFORE any paid scraper call, so one
+    // account cannot burn the Scrape Creators quota in a burst.
+    const rateLimit = checkRateLimit(`fetch-youtube-views:${auth.user.id}`);
+    if (!rateLimit.allowed) {
+      return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait a moment and try again." }, 429, { ...corsHeaders, "Retry-After": String(rateLimit.retryAfterSeconds) });
+    }
     const { video_url, submission_id } = (await req.json()) as YouTubeRequest;
 
     if (!video_url) {
