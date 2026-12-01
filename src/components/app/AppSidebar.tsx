@@ -1,5 +1,4 @@
 import { LayoutDashboard, Search, Rocket, User, DollarSign, LogOut, Shield, Settings, Building2, FileText, Wallet, Smartphone, Users, BarChart3, Crown, CreditCard, Link2, Monitor } from "lucide-react";
-import logo from "@/assets/logo.png";
 import { NavLink } from "@/components/NavLink";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
@@ -58,14 +57,14 @@ export function AppSidebar() {
 
   return (
     <Sidebar className="border-r border-border/50 bg-card/40 backdrop-blur-xl">
-      {/* Gradient top accent line */}
-      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-primary opacity-60" />
+      {/* Lime top hairline */}
+      <div className="absolute top-0 left-0 right-0 h-[2px] bg-primary" />
       
       <SidebarHeader className="p-4 border-b border-border/50">
         <NavLink to={homeUrl} className="flex items-center gap-2.5 group">
-          <img src={logo} alt="Amplify" className="w-10 h-10 rounded-xl transition-all duration-300 group-hover:scale-110" />
+          <span className="inline-block h-3 w-3 shrink-0 bg-primary transition-all duration-300 group-hover:scale-110" aria-hidden />
           {!isCollapsed && (
-            <span className="font-display font-bold text-xl tracking-tight">Amplify</span>
+            <span className="font-display font-semibold text-xl uppercase tracking-[0.08em]">Amplify</span>
           )}
         </NavLink>
       </SidebarHeader>
@@ -150,7 +149,7 @@ export function AppSidebar() {
         {/* M-22: the profile block links to /profile instead of looking
             clickable and doing nothing. */}
         <NavLink to="/profile" className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-primary/5 transition-all duration-200 cursor-pointer group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-primary flex items-center justify-center text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 group-hover:shadow-primary/40 group-hover:scale-105">
+          <div className="w-10 h-10 rounded-sm bg-primary flex items-center justify-center text-sm font-bold text-primary-foreground transition-all duration-300 group-hover:scale-105">
             {profile?.full_name?.charAt(0) || "U"}
           </div>
           {!isCollapsed && (

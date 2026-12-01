@@ -33,6 +33,12 @@ interface AuthContextType {
   roleError: string | null;
   signUp: (email: string, password: string, fullName: string, role: AppRole) => Promise<{ error: Error | null; needsEmailConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  /** Passwordless email code (OTP). Step 1: send the 6-digit code. */
+  sendEmailCode: (email: string) => Promise<{ error: Error | null }>;
+  /** Passwordless email code. Step 2: verify the code and sign in. */
+  verifyEmailCode: (email: string, code: string) => Promise<{ error: Error | null }>;
+  /** OAuth sign-in (google / apple via Lovable, discord via Supabase). */
+  signInWithProvider: (provider: "google" | "apple" | "discord") => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -267,6 +273,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error as Error | null };
   };
 
+  const sendEmailCode = async (email: string) => {
+    if (!supabaseConfigured) {
+      return { error: new Error("Sign-in is not available right now — the site's database connection is not configured.") };
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true },
+    });
+    return { error: error as Error | null };
+  };
+
+  const verifyEmailCode = async (email: string, code: string) => {
+    if (!supabaseConfigured) {
+      return { error: new Error("Sign-in is not available right now — the site's database connection is not configured.") };
+    }
+    const { error } = await supabase.auth.verifyOtp({
+      email,
+      token: code.trim(),
+      type: "email",
+    });
+    return { error: error as Error | null };
+  };
+
+  const signInWithProvider = async (provider: "google" | "apple" | "discord") => {
+    if (!supabaseConfigured) {
+      return { error: new Error("Sign-in is not available right now — the site's database connection is not configured.") };
+    }
+    const redirectTo = `${window.location.origin}/dashboard`;
+    try {
+      if (provider === "discord") {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "discord",
+          options: { redirectTo },
+        });
+        return { error: error as Error | null };
+      }
+      // Google / Apple go through the Lovable auth bridge (same as before).
+      const { lovable } = await import("@/integrations/lovable/index");
+      const { error } = await lovable.auth.signInWithOAuth(provider, {
+        redirect_uri: redirectTo,
+      });
+      return { error: (error as Error | null) ?? null };
+    } catch (err: unknown) {
+      return { error: err instanceof Error ? err : new Error("Sign-in failed") };
+    }
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setUser(null);
@@ -288,6 +341,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       roleError,
       signUp,
       signIn,
+      sendEmailCode,
+      verifyEmailCode,
+      signInWithProvider,
       signOut,
       refreshProfile,
     }}>

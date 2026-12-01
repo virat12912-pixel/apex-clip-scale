@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { AppLayout } from "@/components/app/AppLayout";
+import { useEntrance } from "@/lib/motion";
 import { 
   DollarSign, Eye, Film, TrendingUp, ArrowUpRight, ArrowRight,
   Clock, CheckCircle, AlertCircle, Activity, Target
@@ -36,6 +38,10 @@ const Dashboard = () => {
   });
   const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch: refetchSubmissions } = useMySubmissions();
   const { data: analyticsData } = useCreatorAnalytics(30);
+
+  // v4: staggered blur-rise entrance on the dashboard content.
+  const dashRef = useRef<HTMLDivElement>(null);
+  useEntrance(dashRef, [creatorLoading, brandLoading]);
 
   // H-21: never render KPIs until the role is resolved — otherwise the
   // first frame flashes the wrong (brand) KPIs to creators/clippers.
@@ -102,8 +108,10 @@ const Dashboard = () => {
 
   return (
     <AppLayout title="Dashboard">
-      {/* Welcome banner - Premium glass with animated glow */}
-      <div className="relative mb-8 p-5 sm:p-8 rounded-2xl bg-card/50 backdrop-blur-sm border border-primary/10 overflow-hidden">
+      <div ref={dashRef}>
+      {/* Welcome banner */}
+      <div data-enter className="relative mb-8 p-5 sm:p-8 rounded-sm bg-card/50 backdrop-blur-sm border border-border/60 overflow-hidden">
+
         {/* Animated background blobs */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-primary/8 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 animate-pulse-glow" />
         <div className="absolute bottom-0 left-0 w-60 h-60 bg-primary/5 rounded-full blur-[80px] translate-y-1/2 -translate-x-1/4" />
@@ -112,7 +120,7 @@ const Dashboard = () => {
         <div className="relative">
           <div className="flex items-center gap-3 mb-3 flex-wrap">
             <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight">
-              Welcome back, <span className="text-gradient">{profile?.full_name?.split(" ")[0] || "there"}</span>
+              Welcome back, <span className="text-primary">{profile?.full_name?.split(" ")[0] || "there"}</span>
             </h2>
             {isCreatorView && (
               <ClipperTierBadge tier={profile?.clipper_tier || "standard"} size="sm" />
@@ -125,7 +133,7 @@ const Dashboard = () => {
             }
           </p>
           <div className="flex flex-wrap gap-3">
-            <Button asChild className="bg-gradient-primary hover:opacity-90 glow-primary-sm btn-shimmer h-10 sm:h-11 px-4 sm:px-6 rounded-xl text-sm">
+            <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground h-10 sm:h-11 px-4 sm:px-6 rounded-sm text-sm font-mono uppercase tracking-[0.14em]">
               <Link to="/campaigns">
                 Browse Campaigns
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -307,6 +315,7 @@ const Dashboard = () => {
             )}
           </ElevatedCardContent>
         </ElevatedCard>
+      </div>
       </div>
     </AppLayout>
   );

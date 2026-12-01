@@ -50,8 +50,8 @@ class ErrorBoundary extends React.Component<
               padding: "10px 20px",
               borderRadius: 999,
               border: "none",
-              background: "#7c3aed",
-              color: "#fff",
+              background: "#c8ff00",
+              color: "#09090b",
               fontWeight: 600,
               cursor: "pointer",
             }}

@@ -1,12 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
-
-@font-face {
-  font-family: 'Coolvetica';
-  src: url('https://db.onlinewebfonts.com/t/3a52a2812849a2e0a3dbd36198baaabe.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -14,64 +6,64 @@
 
 @layer base {
   :root {
-    --background: 0 0% 3%;
+    --background: 0 0% 4%;
     --foreground: 0 0% 98%;
-    --card: 0 0% 6%;
+    --card: 0 0% 7%;
     --card-foreground: 0 0% 98%;
     --popover: 0 0% 6%;
     --popover-foreground: 0 0% 98%;
-    --primary: 267 89% 59%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 76 100% 50%;
+    --primary-foreground: 0 0% 4%;
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 98%;
     --muted: 0 0% 15%;
     --muted-foreground: 0 0% 65%;
-    --accent: 267 89% 59%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 76 100% 50%;
+    --accent-foreground: 0 0% 4%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 15%;
     --input: 0 0% 15%;
-    --ring: 267 89% 59%;
+    --ring: 76 100% 50%;
     --radius: 0.75rem;
     --sidebar-background: 0 0% 5%;
     --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 267 89% 59%;
-    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-primary: 76 100% 50%;
+    --sidebar-primary-foreground: 0 0% 4%;
     --sidebar-accent: 0 0% 12%;
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 0 0% 15%;
-    --sidebar-ring: 267 89% 59%;
+    --sidebar-ring: 76 100% 50%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(267 89% 59%), hsl(280 90% 65%));
+    --gradient-primary: linear-gradient(135deg, hsl(76 100% 50%), hsl(96 100% 45%));
     --gradient-dark: linear-gradient(180deg, hsl(0 0% 6%) 0%, hsl(0 0% 3%) 100%);
-    --gradient-glow: radial-gradient(ellipse at center, hsl(267 89% 59% / 0.15) 0%, transparent 70%);
-    --shadow-glow: 0 0 60px hsl(267 89% 59% / 0.3);
+    --gradient-glow: radial-gradient(ellipse at center, hsl(76 100% 50% / 0.15) 0%, transparent 70%);
+    --shadow-glow: 0 0 60px hsl(76 100% 50% / 0.3);
     --shadow-card: 0 4px 24px hsl(0 0% 0% / 0.4);
-    --shadow-glow-sm: 0 0 20px hsl(267 89% 59% / 0.2);
-    --shadow-glow-lg: 0 0 80px hsl(267 89% 59% / 0.4);
+    --shadow-glow-sm: 0 0 20px hsl(76 100% 50% / 0.2);
+    --shadow-glow-lg: 0 0 80px hsl(76 100% 50% / 0.4);
   }
 
   .dark {
-    --background: 0 0% 3%;
+    --background: 0 0% 4%;
     --foreground: 0 0% 98%;
-    --card: 0 0% 6%;
+    --card: 0 0% 7%;
     --card-foreground: 0 0% 98%;
     --popover: 0 0% 6%;
     --popover-foreground: 0 0% 98%;
-    --primary: 267 89% 59%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 76 100% 50%;
+    --primary-foreground: 0 0% 4%;
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 98%;
     --muted: 0 0% 15%;
     --muted-foreground: 0 0% 65%;
-    --accent: 267 89% 59%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 76 100% 50%;
+    --accent-foreground: 0 0% 4%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 15%;
     --input: 0 0% 15%;
-    --ring: 267 89% 59%;
+    --ring: 76 100% 50%;
   }
 }
 
@@ -83,7 +75,7 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Coolvetica', 'Space Grotesk', system-ui, sans-serif;
+    font-family: 'Oswald', 'Arial Narrow', system-ui, sans-serif;
   }
 }
 
@@ -150,7 +142,7 @@
   .btn-glow::before {
     content: '';
     @apply absolute inset-0 opacity-0 transition-opacity duration-300;
-    background: linear-gradient(135deg, hsl(267 89% 59% / 0.3), transparent);
+    background: linear-gradient(135deg, hsl(76 100% 50% / 0.3), transparent);
   }
   
   .btn-glow:hover::before {
@@ -178,7 +170,7 @@
   
   .card-hover:hover {
     @apply border-primary/30;
-    box-shadow: 0 8px 32px hsl(0 0% 0% / 0.3), 0 0 20px hsl(267 89% 59% / 0.1);
+    box-shadow: 0 8px 32px hsl(0 0% 0% / 0.3), 0 0 20px hsl(76 100% 50% / 0.1);
     transform: translateY(-2px);
   }
 
@@ -294,8 +286,8 @@
   }
   
   @keyframes pulseGlow {
-    0%, 100% { box-shadow: 0 0 20px hsl(267 89% 59% / 0.2); }
-    50% { box-shadow: 0 0 40px hsl(267 89% 59% / 0.4); }
+    0%, 100% { box-shadow: 0 0 20px hsl(76 100% 50% / 0.2); }
+    50% { box-shadow: 0 0 40px hsl(76 100% 50% / 0.4); }
   }
 
   /* Badge enterprise */
@@ -434,7 +426,7 @@
   /* Gradient text animated */
   .text-gradient-animated {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(90deg, hsl(var(--primary)) 0%, hsl(280 90% 65%) 50%, hsl(var(--primary)) 100%);
+    background-image: linear-gradient(90deg, hsl(var(--primary)) 0%, hsl(96 100% 45%) 50%, hsl(var(--primary)) 100%);
     background-size: 200% 100%;
     animation: gradientFlow 3s ease infinite;
   }
@@ -447,7 +439,7 @@
   /* Gradient word morph */
   .gradient-word {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, hsl(267 89% 65%), hsl(300 80% 70%), hsl(220 90% 65%));
+    background-image: linear-gradient(135deg, hsl(76 100% 55%), hsl(96 100% 60%), hsl(60 100% 55%));
     background-size: 300% 300%;
     animation: gradientShift 4s ease infinite;
   }
@@ -479,7 +471,7 @@
     height: 600px;
     top: -20%;
     left: 30%;
-    background: hsl(267 89% 59% / 0.12);
+    background: hsl(76 100% 50% / 0.12);
   }
 
   .mesh-bg::after {
@@ -487,7 +479,7 @@
     height: 500px;
     bottom: -10%;
     right: 20%;
-    background: hsl(220 90% 60% / 0.08);
+    background: hsl(76 100% 50% / 0.08);
     animation-delay: -4s;
     animation-direction: alternate-reverse;
   }
@@ -507,7 +499,7 @@
     left: 10%;
     border-radius: 50%;
     filter: blur(140px);
-    background: hsl(220 80% 55% / 0.08);
+    background: hsl(96 100% 45% / 0.08);
     animation: meshMove 10s ease-in-out infinite alternate-reverse;
     pointer-events: none;
   }
@@ -532,12 +524,12 @@
 
   /* Timeline line gradient */
   .timeline-line {
-    background: linear-gradient(180deg, hsl(267 89% 59% / 0.6), hsl(267 89% 59% / 0.1));
+    background: linear-gradient(180deg, hsl(76 100% 50% / 0.6), hsl(76 100% 50% / 0.1));
   }
 
   /* Timeline dot glow */
   .timeline-dot {
-    box-shadow: 0 0 20px hsl(267 89% 59% / 0.5), 0 0 40px hsl(267 89% 59% / 0.2);
+    box-shadow: 0 0 20px hsl(76 100% 50% / 0.5), 0 0 40px hsl(76 100% 50% / 0.2);
   }
 
   /* Stat value */
@@ -586,7 +578,7 @@
 
   /* CTA gradient banner */
   .cta-gradient {
-    background: linear-gradient(135deg, hsl(267 89% 20% / 0.8), hsl(220 60% 15% / 0.6), hsl(267 89% 25% / 0.5));
+    background: linear-gradient(135deg, hsl(76 100% 20% / 0.8), hsl(60 60% 15% / 0.6), hsl(76 100% 25% / 0.5));
     animation: ctaShift 6s ease infinite;
     background-size: 200% 200%;
   }
@@ -596,3 +588,61 @@
     50% { background-position: 100% 50%; }
   }
 }
+
+/* ============ AMPLIFY v4 — LIVE MARKET system ============ */
+
+/* Seamless rates ticker (technique: infinite marquee, duplicated track) */
+@keyframes v4-ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.v4-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: v4-ticker-scroll 36s linear infinite;
+}
+.v4-ticker-track:hover { animation-play-state: paused; }
+
+/* Live dot — the market's heartbeat */
+@keyframes v4-live-ping {
+  0% { transform: scale(1); opacity: 0.9; }
+  80%, 100% { transform: scale(2.6); opacity: 0; }
+}
+.v4-live-dot { position: relative; }
+.v4-live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: hsl(76 100% 50%);
+  animation: v4-live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Rate flash when a tick moves */
+@keyframes v4-tick-up {
+  0% { color: hsl(76 100% 50%); }
+  100% { color: inherit; }
+}
+.v4-tick-up { animation: v4-tick-up 0.9s ease-out; }
+
+/* Thin lime scanline that sweeps the market header */
+@keyframes v4-scan {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(400%); }
+}
+.v4-scanline {
+  animation: v4-scan 5s linear infinite;
+}
+
+/* Ticker numbers and display numerals: tabular, no jitter */
+.v4-nums { font-variant-numeric: tabular-nums; }
+
+/* Market row hover: the row itself slides, the rate nudges */
+.v4-row { transition: background-color 0.25s ease, border-color 0.25s ease; }
+.v4-row:hover { background-color: hsl(0 0% 9%); }
+.v4-row .v4-row-rate { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.v4-row:hover .v4-row-rate { transform: translateX(4px); }
+
+/* Fail-safe: if GSAP never runs, [data-reveal] content is visible.
+   GSAP sets the hidden state itself (gsap.set), never CSS. */
+[data-reveal] { will-change: transform, opacity; }

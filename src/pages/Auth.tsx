@@ -1,37 +1,57 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowRight, Eye, EyeOff, ArrowLeft, Shield, TrendingUp } from "lucide-react";
-import logo from "@/assets/logo.png";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Mail, ShieldCheck } from "lucide-react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
+import { MarketNav } from "@/components/market/MarketNav";
+import { useEntrance, useMarketMotion } from "@/lib/motion";
 import { z } from "zod";
 
 const emailSchema = z.string().email("Invalid email address");
 const passwordSchema = z.string().min(6, "Password must be at least 6 characters");
 
 type RoleType = "creator" | "brand";
+type Step = "email" | "code" | "password";
 
+/**
+ * v4 auth — one centred terminal panel, no split screen, no marketing
+ * column. Passwordless email code first; Google / Apple / Discord below;
+ * password kept as a fallback for existing accounts. The role picker
+ * sits up front so a new account never lands in a dead end with no role.
+ */
 const Auth = () => {
-  const [isLogin, setIsLogin] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
+  const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [isSignup, setIsSignup] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<RoleType>("creator");
   const [isLoading, setIsLoading] = useState(false);
-  // F-19: shown instead of navigating when sign-up succeeded but no
-  // session exists yet (email confirmation enabled).
-  const [emailConfirmationSent, setEmailConfirmationSent] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
-  const { signIn, signUp, user, isLoading: authLoading } = useAuth();
+  const {
+    signIn,
+    signUp,
+    sendEmailCode,
+    verifyEmailCode,
+    signInWithProvider,
+    user,
+    isLoading: authLoading,
+  } = useAuth();
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  useMarketMotion(false);
+  useEntrance(rootRef);
 
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || "/dashboard";
 
@@ -43,20 +63,114 @@ const Auth = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
       </div>
     );
   }
 
   if (user) return null;
 
-  const validateForm = () => {
-    const newErrors: { email?: string; password?: string } = {};
-    try { emailSchema.parse(email); } catch { newErrors.email = "Invalid email address"; }
-    try { passwordSchema.parse(password); } catch { newErrors.password = "Password must be at least 6 characters"; }
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  const rememberRole = () => {
+    try {
+      window.localStorage.setItem("amplify_pending_oauth_role", role);
+    } catch {
+      /* storage unavailable — role claim skipped */
+    }
+  };
+
+  const handleSendCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      emailSchema.parse(email);
+    } catch {
+      setErrors({ email: "Enter a valid email address" });
+      return;
+    }
+    setErrors({});
+    setIsLoading(true);
+    try {
+      rememberRole();
+      const { error } = await sendEmailCode(email);
+      if (error) {
+        toast({ title: "Couldn't send the code", description: error.message, variant: "destructive" });
+        return;
+      }
+      setCodeSent(true);
+      setStep("code");
+      toast({ title: "Code sent", description: `Check ${email} for your 6-digit code.` });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (code.length !== 6) {
+      toast({ title: "Enter the full code", description: "The code is 6 digits.", variant: "destructive" });
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const { error } = await verifyEmailCode(email, code);
+      if (error) {
+        toast({ title: "That code didn't work", description: error.message, variant: "destructive" });
+        return;
+      }
+      toast({ title: "You're in", description: "Welcome to the market." });
+      navigate(from, { replace: true });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const next: { email?: string; password?: string } = {};
+    try { emailSchema.parse(email); } catch { next.email = "Invalid email address"; }
+    try { passwordSchema.parse(password); } catch { next.password = "Password must be at least 6 characters"; }
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    setIsLoading(true);
+    try {
+      if (!isSignup) {
+        const { error } = await signIn(email, password);
+        if (error) {
+          toast({ title: "Error signing in", description: error.message, variant: "destructive" });
+          return;
+        }
+        toast({ title: "Welcome back!" });
+        navigate(from, { replace: true });
+      } else {
+        const { error, needsEmailConfirmation } = await signUp(email, password, name, role);
+        if (error) {
+          toast({ title: "Error creating account", description: error.message, variant: "destructive" });
+          return;
+        }
+        if (needsEmailConfirmation) {
+          toast({ title: "Check your email", description: "Confirm your email, then sign in." });
+          setIsSignup(false);
+          return;
+        }
+        toast({ title: "Account created!" });
+        navigate(role === "brand" ? "/brand-application" : "/dashboard", { replace: true });
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleProvider = async (provider: "google" | "apple" | "discord") => {
+    setIsLoading(true);
+    try {
+      rememberRole();
+      const { error } = await signInWithProvider(provider);
+      if (error) {
+        toast({ title: "Couldn't sign in", description: error.message, variant: "destructive" });
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleForgotPassword = async () => {
@@ -75,320 +189,290 @@ const Auth = () => {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-    setIsLoading(true);
-    try {
-      if (isLogin) {
-        const { error } = await signIn(email, password);
-        if (error) {
-          toast({ title: "Error signing in", description: error.message === "Invalid login credentials" ? "Invalid email or password. Please try again." : error.message, variant: "destructive" });
-          return;
-        }
-        toast({ title: "Welcome back!", description: "Redirecting to dashboard..." });
-        navigate(from, { replace: true });
-      } else {
-        const { error, needsEmailConfirmation } = await signUp(email, password, name, role);
-        if (error) {
-          toast({ title: "Error creating account", description: error.message.includes("already registered") ? "This email is already registered. Please sign in instead." : error.message, variant: "destructive" });
-          return;
-        }
-        // F-19: no session yet — email confirmation is on. Do NOT navigate
-        // (ProtectedRoute would just bounce back to /auth); show the
-        // "check your email" state instead.
-        if (needsEmailConfirmation) {
-          setEmailConfirmationSent(true);
-          return;
-        }
-        toast({ title: "Account created!", description: role === "brand" ? "Redirecting to brand application..." : "Redirecting to dashboard..." });
-        navigate(role === "brand" ? "/brand-application" : "/dashboard", { replace: true });
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Left side - Form */}
-      <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-20 xl:px-24">
-        <div className="mx-auto w-full max-w-sm animate-fade-up">
-          {/* Back to home */}
-          <Link 
-            to="/" 
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground/60 hover:text-foreground transition-colors duration-200 mb-8 group"
+    <div ref={rootRef} className="min-h-screen bg-background text-foreground">
+      <MarketNav />
+      <main className="mx-auto flex max-w-md flex-col px-4 pb-16 pt-10 sm:pt-16">
+        <Link
+          to="/"
+          className="mb-8 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
+          data-enter
+        >
+          <ArrowLeft className="h-4 w-4" /> Back to the market
+        </Link>
+
+        <div data-enter>
+          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.24em] text-primary">
+            <span className="v4-live-dot inline-block h-2 w-2 rounded-full bg-primary" />
+            Sign in
+          </p>
+          <h1 className="mt-3 font-display text-4xl font-semibold uppercase leading-[0.95] tracking-wide sm:text-5xl">
+            Enter the<br />market<span className="text-primary">.</span>
+          </h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+            No password needed — we email you a code. One account, two doors:
+            clip and earn, or launch campaigns.
+          </p>
+        </div>
+
+        {/* Role picker — decides what the new account becomes. */}
+        <div className="mt-8 grid grid-cols-2 gap-2" data-enter role="group" aria-label="I want to">
+          {(
+            [
+              ["creator", "Clip & earn", "Post clips, get paid per view"],
+              ["brand", "Launch campaigns", "Fund it, set the rate"],
+            ] as [RoleType, string, string][]
+          ).map(([value, title, sub]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setRole(value)}
+              aria-pressed={role === value}
+              className={`rounded-sm border p-4 text-left transition-all ${
+                role === value
+                  ? "border-primary bg-primary/10"
+                  : "border-border bg-white/[0.02] hover:border-primary/40"
+              }`}
+            >
+              <span className="block font-display text-lg font-semibold uppercase tracking-wide text-foreground">
+                {title}
+              </span>
+              <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{sub}</span>
+            </button>
+          ))}
+        </div>
+        {role === "brand" && (
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Choosing “brand” starts an application — after you sign in you
+            submit the brand application and an admin approves it before you
+            can launch campaigns.
+          </p>
+        )}
+
+        {/* Email code flow */}
+        {step !== "password" && (
+          <form
+            onSubmit={step === "email" ? handleSendCode : handleVerifyCode}
+            className="mt-6 space-y-4"
+            data-enter
           >
-            <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
-            Back to home
-          </Link>
-
-          {/* Logo */}
-          <div className="flex items-center gap-2.5 mb-10">
-            <img src={logo} alt="Amplify" className="w-11 h-11 rounded-xl" />
-            <span className="font-display font-bold text-2xl tracking-tight">Amplify</span>
-          </div>
-
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-display font-bold mb-2 tracking-tight">
-              {isLogin ? "Welcome back" : "Create your account"}
-            </h1>
-            <p className="text-muted-foreground/60">
-              {isLogin 
-                ? "Enter your credentials to access your account" 
-                : "Start earning or scaling your content today"
-              }
-            </p>
-          </div>
-
-          {/* F-19: email-confirmation state — replaces the form until
-              the user confirms and signs in. */}
-          {emailConfirmationSent ? (
-            <div className="p-6 rounded-2xl bg-card/50 border border-border/30 text-center space-y-3">
-              <Shield className="h-10 w-10 mx-auto text-primary" />
-              <h2 className="text-xl font-display font-bold">Check your email</h2>
-              <p className="text-sm text-muted-foreground">
-                We sent a confirmation link to <span className="text-foreground font-medium">{email}</span>.
-                Click it, then sign in — your account is ready after that.
-              </p>
-              {role === "brand" && (
-                <p className="text-sm text-muted-foreground">
-                  Choosing “brand” starts an application: after you sign in,
-                  submit the brand application and an admin will approve it
-                  before you can launch campaigns.
-                </p>
-              )}
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => { setEmailConfirmationSent(false); setIsLogin(true); }}
-              >
-                Back to sign in
-              </Button>
-            </div>
-          ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {!isLogin && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="text-sm text-muted-foreground">Full Name</Label>
-                  <Input id="name" type="text" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} required={!isLogin} className="h-12 bg-card/50 border-border/30 rounded-xl focus:border-primary/40 focus:bg-card transition-all duration-200" />
-                </div>
-
-                <div className="space-y-2">
-                  <Label className="text-sm text-muted-foreground">I want to...</Label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setRole("creator")}
-                      className={`p-4 rounded-xl border-2 text-left transition-all duration-300 ${
-                        role === "creator"
-                          ? "border-primary bg-primary/10 shadow-[0_0_20px_hsl(267_89%_59%/0.15)]"
-                          : "border-border/30 hover:border-primary/30 hover:bg-primary/5"
-                      }`}
-                    >
-                      <div className="font-display font-bold mb-1">Create Clips</div>
-                      <div className="text-xs text-muted-foreground/60">Earn money by clipping content</div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRole("brand")}
-                      className={`p-4 rounded-xl border-2 text-left transition-all duration-300 ${
-                        role === "brand"
-                          ? "border-primary bg-primary/10 shadow-[0_0_20px_hsl(267_89%_59%/0.15)]"
-                          : "border-border/30 hover:border-primary/30 hover:bg-primary/5"
-                      }`}
-                    >
-                      <div className="font-display font-bold mb-1">Launch Campaigns</div>
-                      <div className="text-xs text-muted-foreground/60">Scale your content reach</div>
-                    </button>
-                  </div>
-                  {/* F-19: the "brand" choice is an application, not an
-                      instant role — say so here, before signup. */}
-                  {role === "brand" && (
-                    <p className="text-xs text-muted-foreground/70">
-                      Choosing “brand” starts an application. After you sign in you’ll
-                      submit a brand application and an admin approves it — only then
-                      can you launch campaigns.
-                    </p>
-                  )}
-                </div>
-              </>
+            {step === "email" ? (
+              <div className="space-y-2">
+                <Label htmlFor="email" className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+                  Email
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setErrors((p) => ({ ...p, email: undefined })); }}
+                  required
+                  className={`h-12 rounded-sm border-border bg-white/[0.03] text-base ${errors.email ? "border-destructive" : "focus:border-primary/60"}`}
+                />
+                {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+                  6-digit code — sent to {email}
+                </Label>
+                <InputOTP maxLength={6} value={code} onChange={setCode}>
+                  <InputOTPGroup>
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <InputOTPSlot key={i} index={i} className="h-12 w-11 rounded-sm border-border bg-white/[0.03] text-lg" />
+                    ))}
+                  </InputOTPGroup>
+                </InputOTP>
+                <button
+                  type="button"
+                  onClick={() => setStep("email")}
+                  className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  Use a different email
+                </button>
+              </div>
             )}
+            <Button
+              type="submit"
+              size="lg"
+              disabled={isLoading}
+              className="h-12 w-full rounded-sm bg-primary font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground hover:bg-primary/90"
+            >
+              {isLoading ? (
+                <span className="flex items-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
+                  {step === "email" ? "Sending code…" : "Checking code…"}
+                </span>
+              ) : (
+                <>
+                  {step === "email" ? (
+                    <>
+                      <Mail className="mr-2 h-4 w-4" /> Email me a code
+                    </>
+                  ) : (
+                    <>
+                      Verify & enter <ArrowRight className="ml-2 h-4 w-4" />
+                    </>
+                  )}
+                </>
+              )}
+            </Button>
+            {codeSent && step === "email" && (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                Code sent — it expires in 60 minutes.
+              </p>
+            )}
+          </form>
+        )}
 
+        {/* Password fallback for existing accounts */}
+        {step === "password" && (
+          <form onSubmit={handlePasswordSubmit} className="mt-6 space-y-4" data-enter>
+            {isSignup && (
+              <div className="space-y-2">
+                <Label htmlFor="name" className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+                  Full name
+                </Label>
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="John Doe"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  className="h-12 rounded-sm border-border bg-white/[0.03]"
+                />
+              </div>
+            )}
             <div className="space-y-2">
-              <Label htmlFor="email" className="text-sm text-muted-foreground">Email</Label>
+              <Label htmlFor="pw-email" className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+                Email
+              </Label>
               <Input
-                id="email" type="email" placeholder="you@example.com" value={email}
-                onChange={(e) => { setEmail(e.target.value); setErrors(prev => ({ ...prev, email: undefined })); }}
+                id="pw-email"
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
-                className={`h-12 bg-card/50 border-border/30 rounded-xl focus:border-primary/40 focus:bg-card transition-all duration-200 ${errors.email ? "border-destructive" : ""}`}
+                className="h-12 rounded-sm border-border bg-white/[0.03]"
               />
               {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-sm text-muted-foreground">Password</Label>
+              <Label htmlFor="pw" className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+                Password
+              </Label>
               <div className="relative">
                 <Input
-                  id="password" type={showPassword ? "text" : "password"} placeholder="••••••••" value={password}
-                  onChange={(e) => { setPassword(e.target.value); setErrors(prev => ({ ...prev, password: undefined })); }}
+                  id="pw"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   required
-                  className={`h-12 bg-card/50 border-border/30 rounded-xl pr-12 focus:border-primary/40 focus:bg-card transition-all duration-200 ${errors.password ? "border-destructive" : ""}`}
+                  className="h-12 rounded-sm border-border bg-white/[0.03] pr-12"
                 />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 hover:text-foreground transition-colors duration-200">
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
               {errors.password && <p className="text-xs text-destructive">{errors.password}</p>}
             </div>
-
-            {isLogin && (
+            {!isSignup && (
               <div className="flex justify-end">
-                <button type="button" onClick={handleForgotPassword} className="text-sm text-primary/70 hover:text-primary transition-colors duration-200">
+                <button type="button" onClick={handleForgotPassword} className="text-xs text-primary hover:underline">
                   Forgot password?
                 </button>
               </div>
             )}
-
             <Button
-              type="submit" size="lg"
-              className="w-full h-12 bg-gradient-primary hover:opacity-90 transition-all duration-300 glow-primary-sm btn-shimmer rounded-xl font-display font-bold text-base"
+              type="submit"
+              size="lg"
               disabled={isLoading}
+              className="h-12 w-full rounded-sm bg-primary font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground hover:bg-primary/90"
             >
-              {isLoading ? (
-                <span className="flex items-center gap-2">
-                  <span className="h-4 w-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                  {isLogin ? "Signing in..." : "Creating account..."}
-                </span>
-              ) : (
-                <>
-                  {isLogin ? "Sign In" : "Create Account"}
-                  <ArrowRight className="ml-2 h-5 w-5" />
-                </>
-              )}
+              {isSignup ? "Create account" : "Sign in"} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
+            <p className="text-center text-sm text-muted-foreground">
+              {isSignup ? "Already have an account?" : "No account yet?"}{" "}
+              <button
+                type="button"
+                onClick={() => setIsSignup((v) => !v)}
+                className="font-semibold text-primary hover:underline"
+              >
+                {isSignup ? "Sign in" : "Create one"}
+              </button>
+            </p>
           </form>
-          )}
+        )}
 
-          {/* Divider */}
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border/30" />
-            </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="bg-background px-3 text-muted-foreground/50">or continue with</span>
-            </div>
+        {/* Switch between code and password */}
+        <button
+          type="button"
+          onClick={() => setStep(step === "password" ? "email" : "password")}
+          className="mt-5 text-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          data-enter
+        >
+          {step === "password" ? "Use an email code instead" : "Use a password instead"}
+        </button>
+
+        {/* OAuth */}
+        <div className="relative my-6" data-enter>
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-border/60" />
           </div>
+          <div className="relative flex justify-center text-xs">
+            <span className="bg-background px-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              or continue with
+            </span>
+          </div>
+        </div>
 
-          {/* Google Sign In */}
+        <div className="grid grid-cols-3 gap-2" data-enter>
           <Button
             type="button"
             variant="outline"
-            className="w-full h-12 rounded-xl border-border/30 bg-card/50 hover:bg-card transition-all duration-200 font-medium"
-            onClick={async () => {
-              setIsLoading(true);
-              try {
-                // H-4: Google sign-in carries no role metadata, so
-                // remember the role the user picked here; useAuth claims
-                // it on first profile load if no role row exists yet.
-                try { window.localStorage.setItem("amplify_pending_oauth_role", role); } catch { /* storage unavailable — role claim skipped */ }
-                const { error } = await lovable.auth.signInWithOAuth("google", {
-                  redirect_uri: `${window.location.origin}/dashboard`,
-                });
-                if (error) {
-                  toast({ title: "Error", description: error.message, variant: "destructive" });
-                }
-              } catch (err: unknown) {
-                toast({ title: "Error", description: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
-              } finally {
-                setIsLoading(false);
-              }
-            }}
             disabled={isLoading}
+            onClick={() => void handleProvider("google")}
+            className="h-11 rounded-sm border-border bg-white/[0.03] font-mono text-[11px] uppercase tracking-wide hover:border-primary/50 hover:bg-white/[0.06]"
           >
-            <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
-              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
-              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-            </svg>
-            Continue with Google
+            Google
           </Button>
-
-
-          <p className="mt-8 text-center text-muted-foreground/60">
-            {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
-            <button
-              type="button"
-              onClick={() => { setIsLogin(!isLogin); setErrors({}); }}
-              className="text-primary hover:underline font-semibold"
-            >
-              {isLogin ? "Sign up" : "Sign in"}
-            </button>
-          </p>
-        </div>
-      </div>
-
-      {/* Right side - Visual */}
-      <div className="hidden lg:flex flex-1 relative overflow-hidden">
-        {/* Animated mesh background */}
-        <div className="absolute inset-0 mesh-bg" />
-        
-        {/* Background glow */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-[600px] h-[600px] rounded-full bg-primary/15 blur-[150px] animate-pulse-glow" />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isLoading}
+            onClick={() => void handleProvider("apple")}
+            className="h-11 rounded-sm border-border bg-white/[0.03] font-mono text-[11px] uppercase tracking-wide hover:border-primary/50 hover:bg-white/[0.06]"
+          >
+            Apple
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isLoading}
+            onClick={() => void handleProvider("discord")}
+            className="h-11 rounded-sm border-border bg-white/[0.03] font-mono text-[11px] uppercase tracking-wide hover:border-primary/50 hover:bg-white/[0.06]"
+          >
+            Discord
+          </Button>
         </div>
 
-        {/* Dot grid overlay */}
-        <div className="absolute inset-0 dot-grid opacity-30" />
-
-        {/* Content */}
-        <div className="relative z-10 flex flex-col justify-center px-16">
-          <h2 className="text-5xl font-display font-bold mb-5 leading-tight">
-            <span className="text-gradient">Enterprise-Grade</span><br />
-            Content Scaling
-          </h2>
-          <p className="text-lg text-muted-foreground/60 mb-10 max-w-md">
-            Connect with vetted clippers, scale content professionally, and track everything with enterprise analytics.
-          </p>
-
-          {/* Trust signals */}
-          <div className="space-y-5 mb-10">
-            <div className="flex items-center gap-4 group">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110">
-                <Shield className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <div className="font-display font-bold">Full Approval Control</div>
-                <div className="text-sm text-muted-foreground/50">Review every clip before it goes live</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 group">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110">
-                <TrendingUp className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <div className="font-display font-bold">Real-Time Analytics</div>
-                <div className="text-sm text-muted-foreground/50">Track performance across all platforms</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-card/30 border border-border/20 backdrop-blur-sm transition-all duration-300 hover:border-primary/20 hover:bg-card/50">
-              <div className="text-3xl font-display font-bold text-primary mb-1">—</div>
-              <div className="text-sm text-muted-foreground/50">Vetted Clippers</div>
-            </div>
-            <div className="p-5 rounded-2xl bg-card/30 border border-border/20 backdrop-blur-sm transition-all duration-300 hover:border-primary/20 hover:bg-card/50">
-              <div className="text-3xl font-display font-bold text-primary mb-1">—</div>
-              <div className="text-sm text-muted-foreground/50">Paid to Clippers</div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <p className="mt-8 text-center text-xs leading-relaxed text-muted-foreground/70" data-enter>
+          By signing in you agree to the{" "}
+          <Link to="/terms" className="text-foreground hover:underline">Terms</Link> and{" "}
+          <Link to="/privacy" className="text-foreground hover:underline">Privacy Policy</Link>.
+          Your role is set from the picker above — it can be changed later by an admin.
+        </p>
+      </main>
     </div>
   );
 };
