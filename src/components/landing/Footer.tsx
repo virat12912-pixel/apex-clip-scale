@@ -106,11 +106,11 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
                 Get Started
               </h4>
               <p className="text-sm text-muted-foreground/60 leading-relaxed">
-                Ready to scale your brand with short-form content? Launch your first campaign today.
+                Ready to scale your brand with short-form content? Apply today and we will set up your campaign.
               </p>
               <Link to="/brand-application">
                 <Button className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium w-full sm:w-auto">
-                  Launch a Campaign
+                  Apply as a Brand
                 </Button>
               </Link>
             </div>

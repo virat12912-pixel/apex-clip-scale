@@ -8,10 +8,13 @@
  * section, and both bounced to /dashboard on every click).
  *
  * Route-guard truth (must stay in sync with src/App.tsx):
- *   /launch  -> admin, brand            (LAUNCH_ROLES)
  *   /admin*  -> admin, platform_admin   (ADMIN_ROLES)
  *   /client* -> client_admin, client_manager, client_viewer (CLIENT_ROLES)
  * Everything else is open to any authenticated role.
+ *
+ * Campaign setup lives at /admin/create-campaign (admin only). Brands
+ * never create campaigns — they apply via /brand-application and an
+ * admin sets the campaign up. There is no /launch route anymore.
  */
 
 export type AppRole =
@@ -64,9 +67,6 @@ export function pickPrimaryRole(roles: readonly string[]): AppRole | null {
  * It now shares the admin routes and the admin dashboard. */
 export const ADMIN_ROLES: AppRole[] = ["admin", "platform_admin"];
 
-/** Roles allowed on /launch. */
-export const LAUNCH_ROLES: AppRole[] = ["admin", "brand"];
-
 export function isClipperRole(role: AppRole | null | undefined): role is "creator" | "clipper" {
   return role === "creator" || role === "clipper";
 }
@@ -87,11 +87,6 @@ export function isPlatformAdminRole(role: AppRole | null | undefined): role is "
 
 export function isBrandRole(role: AppRole | null | undefined): role is "brand" {
   return role === "brand";
-}
-
-/** Sidebar "Launch Campaign" visibility — must match the /launch guard. */
-export function canLaunchCampaigns(role: AppRole | null | undefined): boolean {
-  return role === "admin" || role === "brand";
 }
 
 /** Sidebar "Admin" section visibility — must match the /admin* guards. */

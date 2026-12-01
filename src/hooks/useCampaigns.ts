@@ -162,11 +162,12 @@ export function useCreateCampaign() {
     }) => {
       if (!user) throw new Error("Not authenticated");
 
-      // C-05: campaign creation goes through the create-campaign Edge
-      // Function, which validates the fields server-side and enforces the
-      // funding gate (budget <= available_balance, including a $0 balance)
-      // and reserves the budget. No direct `campaigns` insert from the
-      // browser — a direct insert could launch an unfunded campaign.
+      // Campaign creation goes through the create-campaign Edge Function,
+      // which validates the fields server-side. Admin-only: the function
+      // rejects non-admin callers, and the setup page lives behind the
+      // admin route guard. There is no funding gate — money is handled
+      // off-site, and the function never touches any balance. No direct
+      // `campaigns` insert from the browser.
       const { data, error } = await supabase.functions.invoke("create-campaign", {
         body: {
           name: campaign.name,
@@ -192,14 +193,13 @@ export function useCreateCampaign() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["campaigns"] });
-      queryClient.invalidateQueries({ queryKey: ["client-balance"] });
     },
   });
 }
 
 // H-09: money fields (rate_value, rate_unit, max_earnings_per_post,
 // total_budget, spent_budget) are NOT client-writable — they are
-// server-managed (create-campaign reserves the budget; the accounting
+// server-managed (create-campaign inserts them; the accounting
 // RPCs move spent_budget). `status` stays: CampaignDetail's pause /
 // resume / complete flow uses this hook for status only.
 export function useUpdateCampaign() {

@@ -1,29 +1,16 @@
-// Audit C-05 — Server-side campaign creation with a funding gate.
+// Admin-only server-side campaign creation.
 //
-// Replaces the direct `campaigns` insert from the frontend. The old flow
-// only warned when `availableBalance > 0 && budget > availableBalance`,
-// so a $0-balance brand could launch any budget, and nothing ever reserved
-// funds (client_balances.pending_spend was never written anywhere).
+// Replaces the direct `campaigns` insert from the frontend. There is no
+// brand funding flow on the site: brands reach out, money is handled
+// off-site in the backend, and an admin sets the campaign up here. So
+// this function never checks or touches any balance — no funding gate,
+// no reservation, no ledger row. It only:
 //
-// This function:
-//   1. Authenticates the caller and requires the brand or admin role.
+//   1. Authenticates the caller and requires the admin or platform_admin
+//      role (brands cannot create campaigns).
 //   2. Validates input with Zod, mirroring src/lib/validation.ts
 //      campaignSchema (positive budget, RPM >= 0.01, positive min_views…).
-//   3. Enforces the funding gate server-side: budget must be
-//      <= available_balance, INCLUDING when available is 0.
-//   4. Reserves the funds first (available_balance -= budget,
-//      pending_spend += budget, conditional on the balance value read —
-//      a concurrent reservation changing the balance fails the update and
-//      the request is rejected instead of over-reserving), then inserts
-//      the campaign with created_by = caller. There is no single
-//      campaign-creation RPC in the pending accounting migration, so this
-//      is sequential service-role writes with a compensating rollback: if
-//      the campaign insert fails, the reservation is restored before the
-//      error is returned, so a campaign is never left without a reservation
-//      and a reservation is never left without a campaign.
-//   5. Writes a `campaign_spend` ledger row (best effort; a ledger failure
-//      is logged but does not fail the request — the balance state above
-//      is the source of truth).
+//   3. Inserts the campaign with created_by = caller.
 //
 // Body: { name, description?, requirements?, niche?, platforms[],
 //         rate_value, rate_unit?, min_views?, min_payout_views?,
@@ -66,7 +53,6 @@ Deno.serve(async (req) => {
     if (!auth) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
     if (auth.banned) return jsonResponse({ error: "This account is banned" }, 403, corsHeaders);
     if (
-      !await hasRole(auth.serviceClient, auth.user.id, "brand") &&
       !await hasRole(auth.serviceClient, auth.user.id, "admin") &&
       !await hasRole(auth.serviceClient, auth.user.id, "platform_admin")
     ) {
@@ -83,42 +69,7 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // ── Funding gate (C-05): budget <= available_balance, including 0. ──
-    const { data: balance, error: balanceError } = await supabase
-      .from("client_balances")
-      .select("available_balance, pending_spend")
-      .eq("user_id", auth.user.id)
-      .maybeSingle();
-    if (balanceError || !balance) {
-      log.error("client balance lookup failed", { user_id: auth.user.id, detail: balanceError?.message });
-      return jsonResponse({ error: "No client balance found. Top up before launching a campaign." }, 409, corsHeaders);
-    }
-    const available = Number(balance.available_balance);
-    const pendingSpend = Number(balance.pending_spend ?? 0);
-    if (!Number.isFinite(available) || b.total_budget > available) {
-      log.info("campaign rejected: insufficient balance", { user_id: auth.user.id, budget: b.total_budget, available });
-      return jsonResponse({ error: "Insufficient balance for this campaign budget" }, 409, corsHeaders);
-    }
-
-    // ── Reserve first, conditional on the balance just read. ─────────────
-    // If another reservation landed in between, the equality guard matches
-    // zero rows and we reject instead of over-reserving.
-    const { data: reserved, error: reserveError } = await supabase
-      .from("client_balances")
-      .update({
-        available_balance: available - b.total_budget,
-        pending_spend: pendingSpend + b.total_budget,
-      })
-      .eq("user_id", auth.user.id)
-      .eq("available_balance", available)
-      .select("available_balance, pending_spend")
-      .maybeSingle();
-    if (reserveError || !reserved) {
-      log.warn("campaign reservation lost race or failed", { user_id: auth.user.id, detail: reserveError?.message });
-      return jsonResponse({ error: "Insufficient balance for this campaign budget" }, 409, corsHeaders);
-    }
-
-    // ── Insert the campaign. On failure, roll the reservation back. ──────
+    // ── Insert the campaign. ──────────────────────────────────────────
     const endDate = b.duration_days
       ? new Date(Date.now() + b.duration_days * 24 * 60 * 60 * 1000).toISOString()
       : null;
@@ -148,49 +99,18 @@ Deno.serve(async (req) => {
       .single();
 
     if (insertError || !campaign) {
-      log.error("campaign insert failed; rolling back reservation", {
+      log.error("campaign insert failed", {
         user_id: auth.user.id,
         budget: b.total_budget,
         detail: insertError?.message,
       });
-      const { error: rollbackError } = await supabase
-        .from("client_balances")
-        .update({
-          available_balance: available,
-          pending_spend: pendingSpend,
-        })
-        .eq("user_id", auth.user.id)
-        .eq("available_balance", available - b.total_budget);
-      if (rollbackError) {
-        // Money state is now inconsistent (reservation without a campaign).
-        // Surface loudly in logs so an admin can reconcile; the caller still
-        // gets a generic failure, not a silent success.
-        log.error("RESERVATION ROLLBACK FAILED — manual reconciliation required", {
-          user_id: auth.user.id,
-          budget: b.total_budget,
-          detail: rollbackError.message,
-        });
-      }
       return jsonResponse({ error: "Campaign creation failed" }, 500, corsHeaders);
     }
 
-    // ── Ledger row (audit only; never blocks the created campaign). ──────
-    const { error: ledgerError } = await supabase.from("balance_transactions").insert({
-      user_id: auth.user.id,
-      type: "campaign_spend",
-      amount: b.total_budget,
-      description: `Budget reserved for campaign "${b.name}"`,
-      related_campaign_id: campaign.id,
-    });
-    if (ledgerError) {
-      log.error("campaign_spend ledger write failed", { user_id: auth.user.id, campaign_id: campaign.id, detail: ledgerError.message });
-    }
-
-    log.info("campaign created with reserved budget", {
+    log.info("campaign created", {
       user_id: auth.user.id,
       campaign_id: campaign.id,
       budget: b.total_budget,
-      available_after: available - b.total_budget,
     });
     return jsonResponse({ success: true, campaign }, 201, corsHeaders);
   } catch (error) {

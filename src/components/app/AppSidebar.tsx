@@ -1,4 +1,4 @@
-import { LayoutDashboard, Search, Rocket, User, DollarSign, LogOut, Shield, Settings, Building2, FileText, Wallet, Smartphone, Users, BarChart3, Crown, CreditCard, Link2, Monitor } from "lucide-react";
+import { LayoutDashboard, Search, Rocket, User, DollarSign, LogOut, Shield, Settings, Building2, FileText, Wallet, Smartphone, Users, BarChart3, Crown, Link2, Monitor } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { NavLink } from "@/components/NavLink";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar } from "@/components/ui/sidebar";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { ClipperTierBadge } from "@/components/dashboard/ClipperTierBadge";
-import { isClipperRole, isClientRole, canLaunchCampaigns, hasAdminAccess } from "@/lib/roles";
+import { isClipperRole, isClientRole, hasAdminAccess } from "@/lib/roles";
 
 export function AppSidebar() {
   const { state } = useSidebar();
@@ -25,7 +25,6 @@ export function AppSidebar() {
   ] : [
     { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
     { title: "Browse Campaigns", url: "/campaigns", icon: Search },
-    ...(canLaunchCampaigns(role) ? [{ title: "Launch Campaign", url: "/launch", icon: Rocket }] : []),
   ];
 
   const accountNavItems = isClient ? [
@@ -41,13 +40,13 @@ export function AppSidebar() {
 
   const adminNavItems = hasAdminAccess(role) ? [
     { title: "Admin Panel", url: "/admin", icon: Shield },
+    { title: "Create Campaign", url: "/admin/create-campaign", icon: Rocket },
     { title: "Submissions", url: "/admin/submissions", icon: FileText },
     { title: "Final Reviews", url: "/admin/final-reviews", icon: FileText },
     { title: "Payouts", url: "/admin/payouts", icon: Wallet },
     { title: "Brand Applications", url: "/admin/brands", icon: Building2 },
     { title: "Verify Accounts", url: "/admin/social-accounts", icon: Users },
     { title: "Manage Users", url: "/admin/users", icon: Crown },
-    { title: "Client Balances", url: "/admin/balances", icon: CreditCard },
     { title: "Assign Campaigns", url: "/admin/assign-campaigns", icon: Link2 },
   ] : [];
 

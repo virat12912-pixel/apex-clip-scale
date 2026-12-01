@@ -34,8 +34,8 @@ const brandSteps = [
   },
   {
     icon: Megaphone,
-    title: "Launch a Campaign",
-    description: "Set your budget, target audience, and creative direction. We handle the rest.",
+    title: "We Set Up Your Campaign",
+    description: "Once approved, we set your budget, target audience, and creative direction with you.",
   },
   {
     icon: Users,
@@ -167,7 +167,7 @@ const HowItWorksSection = () => {
             onClick={() => navigate(activeTab === "creators" ? "/auth" : "/brand-application")}
             className="btn-shimmer px-10 py-4 rounded-full bg-gradient-to-r from-primary to-[hsl(280_90%_65%)] text-primary-foreground font-semibold text-sm tracking-wide transition-all duration-300 hover:scale-105 active:scale-[0.98] shadow-[0_0_30px_hsl(var(--primary)/0.4)]"
           >
-            {activeTab === "creators" ? "Start Clipping" : "Launch a Campaign"}
+            {activeTab === "creators" ? "Start Clipping" : "Apply as a Brand"}
           </button>
         </div>
       </div>

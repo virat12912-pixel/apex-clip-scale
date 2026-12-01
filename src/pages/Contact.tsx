@@ -18,15 +18,15 @@ const Contact = () => {
         </div>
 
         <div className="space-y-8">
-          {/* Launch CTA */}
+          {/* Brand CTA */}
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-6 space-y-3">
-            <h2 className="text-lg font-display font-semibold text-foreground">Want to launch a campaign?</h2>
+            <h2 className="text-lg font-display font-semibold text-foreground">Want to work with us?</h2>
             <p className="text-sm text-muted-foreground/70 leading-relaxed">
               Click below to fill out our onboarding form. Our team will review your application and get back to you within 24–48 hours.
             </p>
             <Link to="/brand-application">
               <Button className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium mt-2">
-                Launch a Campaign
+                Apply as a Brand
               </Button>
             </Link>
           </div>

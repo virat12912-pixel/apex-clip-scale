@@ -120,7 +120,7 @@ const HeroSection = () => {
             onClick={() => navigate("/brand-application")}
             className="group w-full sm:w-auto px-10 py-4 rounded-full bg-secondary/50 border border-primary/20 text-foreground font-semibold text-sm tracking-wide transition-all duration-300 hover:bg-secondary/80 hover:border-primary/50 hover:shadow-[0_0_25px_hsl(var(--primary)/0.15)] hover:scale-105 active:scale-[0.98] backdrop-blur-sm"
           >
-            Launch a Campaign
+            Apply as a Brand
           </button>
         </div>
 

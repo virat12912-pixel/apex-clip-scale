@@ -101,7 +101,7 @@ const BrandApplication = () => {
 
           <p className="text-muted-foreground mb-6">
             {existingApplication.status === "approved"
-              ? "Congratulations! You can now launch campaigns."
+              ? "Congratulations! Your application is approved. We'll set up your campaign and be in touch."
               : existingApplication.status === "rejected"
               ? "Unfortunately, your application was not approved at this time."
               : "Thanks for applying! Our team will review your application within 24-48 hours."}
@@ -109,7 +109,7 @@ const BrandApplication = () => {
 
           {existingApplication.status === "approved" ? (
             <Button asChild className="bg-gradient-primary rounded-xl font-display font-bold btn-shimmer">
-              <Link to="/launch">Launch Your First Campaign</Link>
+              <Link to="/dashboard">Go to Dashboard</Link>
             </Button>
           ) : (
             <Button asChild variant="outline" className="rounded-xl border-border/30">
@@ -139,7 +139,7 @@ const BrandApplication = () => {
           </div>
           <div>
             <h1 className="text-2xl font-display font-bold">Brand Application</h1>
-            <p className="text-muted-foreground">Apply to launch campaigns</p>
+            <p className="text-muted-foreground">Apply to partner with Amplify</p>
           </div>
         </div>
 
@@ -193,7 +193,7 @@ const BrandApplication = () => {
                 <strong className="text-foreground">What happens next?</strong>
                 <br />
                 Our team will review your application and reach out within 24-48 hours. Once
-                approved, you'll be able to launch campaigns immediately.
+                approved, we'll set up your campaign with you.
               </p>
             </div>
 

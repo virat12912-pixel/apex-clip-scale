@@ -155,8 +155,7 @@ const Auth = () => {
               {role === "brand" && (
                 <p className="text-sm text-muted-foreground">
                   Choosing “brand” starts an application: after you sign in,
-                  submit the brand application and an admin will approve it
-                  before you can launch campaigns.
+                  submit the brand application and an admin will approve it.
                 </p>
               )}
               <Button
@@ -200,8 +199,8 @@ const Auth = () => {
                           : "border-border/30 hover:border-primary/30 hover:bg-primary/5"
                       }`}
                     >
-                      <div className="font-display font-bold mb-1">Launch Campaigns</div>
-                      <div className="text-xs text-muted-foreground/60">Scale your content reach</div>
+                      <div className="font-display font-bold mb-1">Partner as a Brand</div>
+                      <div className="text-xs text-muted-foreground/60">Get your brand in front of creators</div>
                     </button>
                   </div>
                   {/* F-19: the "brand" choice is an application, not an
@@ -209,8 +208,7 @@ const Auth = () => {
                   {role === "brand" && (
                     <p className="text-xs text-muted-foreground/70">
                       Choosing “brand” starts an application. After you sign in you’ll
-                      submit a brand application and an admin approves it — only then
-                      can you launch campaigns.
+                      submit a brand application and an admin approves it.
                     </p>
                   )}
                 </div>

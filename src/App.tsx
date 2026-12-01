@@ -6,13 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import { LAUNCH_ROLES, ADMIN_ROLES, CLIENT_ROLES } from "@/lib/roles";
+import { ADMIN_ROLES, CLIENT_ROLES } from "@/lib/roles";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Campaigns from "./pages/Campaigns";
 import CampaignDetail from "./pages/CampaignDetail";
-import Launch from "./pages/Launch";
 import Profile from "./pages/Profile";
 import Earnings from "./pages/Earnings";
 import MySubmissions from "./pages/MySubmissions";
@@ -38,7 +37,7 @@ const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
 const AdminBrands = lazy(() => import("./pages/AdminBrands"));
 const AdminSocialAccounts = lazy(() => import("./pages/AdminSocialAccounts"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
-const AdminBalances = lazy(() => import("./pages/AdminBalances"));
+const AdminCreateCampaign = lazy(() => import("./pages/AdminCreateCampaign"));
 const AdminAssignCampaign = lazy(() => import("./pages/AdminAssignCampaign"));
 const AdminFinalReviews = lazy(() => import("./pages/AdminFinalReviews"));
 import Terms from "./pages/Terms";
@@ -93,11 +92,6 @@ const App = () => (
             <Route path="/campaigns/:id" element={
               <ProtectedRoute>
                 <CampaignDetail />
-              </ProtectedRoute>
-            } />
-            <Route path="/launch" element={
-              <ProtectedRoute allowedRoles={LAUNCH_ROLES}>
-                <Launch />
               </ProtectedRoute>
             } />
             <Route path="/profile" element={
@@ -180,9 +174,9 @@ const App = () => (
                 <AdminUsers />
               </ProtectedRoute>
             } />
-            <Route path="/admin/balances" element={
+            <Route path="/admin/create-campaign" element={
               <ProtectedRoute allowedRoles={ADMIN_ROLES}>
-                <AdminBalances />
+                <AdminCreateCampaign />
               </ProtectedRoute>
             } />
             <Route path="/admin/assign-campaigns" element={
