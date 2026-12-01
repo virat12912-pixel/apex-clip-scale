@@ -1,4 +1,4 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -18,18 +18,6 @@ import Earnings from "./pages/Earnings";
 import MySubmissions from "./pages/MySubmissions";
 import MySubmissionClips from "./pages/MySubmissionClips";
 import SocialAccounts from "./pages/SocialAccounts";
-import AdminDashboard from "./pages/AdminDashboard";
-import AdminSubmissions from "./pages/AdminSubmissions";
-import AdminCampaignSubmissions from "./pages/AdminCampaignSubmissions";
-import AdminUserSubmissions from "./pages/AdminUserSubmissions";
-import AdminPayouts from "./pages/AdminPayouts";
-import AdminCampaignPayouts from "./pages/AdminCampaignPayouts";
-import AdminUserDetail from "./pages/AdminUserDetail";
-import AdminBrands from "./pages/AdminBrands";
-import AdminSocialAccounts from "./pages/AdminSocialAccounts";
-import AdminUsers from "./pages/AdminUsers";
-import AdminBalances from "./pages/AdminBalances";
-import AdminAssignCampaign from "./pages/AdminAssignCampaign";
 import ClientDashboard from "./pages/ClientDashboard";
 import ClientSubmissions from "./pages/ClientSubmissions";
 import ClientCampaignSubmissions from "./pages/ClientCampaignSubmissions";
@@ -37,13 +25,39 @@ import ClientUserSubmissions from "./pages/ClientUserSubmissions";
 import BrandApplication from "./pages/BrandApplication";
 import ResetPassword from "./pages/ResetPassword";
 import Settings from "./pages/Settings";
-import AdminFinalReviews from "./pages/AdminFinalReviews";
 import NotFound from "./pages/NotFound";
+
+// L-3: code-split the admin routes (React.lazy) — the admin pages are a
+// large share of the bundle and only admins ever visit them.
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AdminSubmissions = lazy(() => import("./pages/AdminSubmissions"));
+const AdminCampaignSubmissions = lazy(() => import("./pages/AdminCampaignSubmissions"));
+const AdminUserSubmissions = lazy(() => import("./pages/AdminUserSubmissions"));
+const AdminCampaignPayouts = lazy(() => import("./pages/AdminCampaignPayouts"));
+const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
+const AdminBrands = lazy(() => import("./pages/AdminBrands"));
+const AdminSocialAccounts = lazy(() => import("./pages/AdminSocialAccounts"));
+const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+const AdminBalances = lazy(() => import("./pages/AdminBalances"));
+const AdminAssignCampaign = lazy(() => import("./pages/AdminAssignCampaign"));
+const AdminFinalReviews = lazy(() => import("./pages/AdminFinalReviews"));
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Contact from "./pages/Contact";
 
-const queryClient = new QueryClient();
+// F-26/L-4: sensible defaults — data stays fresh for 30s instead of
+// refetching on every mount, failed queries retry twice with backoff
+// (not 3x hammering), and refetch-on-window-focus is off so switching
+// tabs does not re-fire every query.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: 2,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -52,6 +66,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/index" element={<Navigate to="/" replace />} />
@@ -202,6 +217,7 @@ const App = () => (
             } />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </TooltipProvider>
     </AuthProvider>

@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "prebuild": "node scripts/check-supabase-env.mjs",
+    "check:env": "node scripts/check-supabase-env.mjs"
   },
   "engines": {
     "node": ">=24"

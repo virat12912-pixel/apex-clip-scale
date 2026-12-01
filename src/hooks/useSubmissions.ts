@@ -183,7 +183,11 @@ async function fetchViewsForPlatform(
   clipUrl: string,
   platform: string,
   maxRetries = 3,
-  retryDelayMs = 1500
+  retryDelayMs = 1500,
+  // B-10: when the caller already inserted the pending row, pass its id
+  // so the minted metrics assertion is bound to that submission (H-04)
+  // and cannot be replayed across duplicate rows.
+  submissionId?: string
 ): Promise<ViewData> {
   if (platform !== "tiktok" && platform !== "instagram" && platform !== "youtube") {
     return { views: 0, likes: 0, comments: 0, description: null };
@@ -202,7 +206,10 @@ async function fetchViewsForPlatform(
       console.log(`[${platform}] Fetching views, attempt ${attempt}/${maxRetries}...`);
       
       const { data, error } = await supabase.functions.invoke(functionName, {
-        body: { video_url: clipUrl },
+        body: {
+          video_url: clipUrl,
+          ...(submissionId ? { submission_id: submissionId } : {}),
+        },
       });
 
       if (error) {
@@ -268,6 +275,18 @@ async function fetchViewsForPlatform(
 }
 
 
+export interface ClipSubmitResult {
+  clip_url: string;
+  status: "submitted" | "processing_failed" | "failed";
+  error?: string;
+}
+
+export interface BatchSubmitResult {
+  inserted: unknown[];
+  /** One entry per clip the user submitted — never aborts the batch. */
+  results: ClipSubmitResult[];
+}
+
 export function useCreateSubmission() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -280,9 +299,29 @@ export function useCreateSubmission() {
         platform: "tiktok" | "instagram" | "youtube";
       }[];
       verifiedAccounts: VerifiedAccount[];
-    }) => {
-      const { submissions, verifiedAccounts } = params;
+      /** F-20: called after each clip is checked (done, total, clipUrl). */
+      onProgress?: (done: number, total: number, clipUrl: string) => void;
+    }): Promise<BatchSubmitResult> => {
+      const { submissions: rawSubmissions, verifiedAccounts, onProgress } = params;
       if (!user) throw new Error("Not authenticated");
+
+      // F-20: client-side dedup — the same URL twice in one batch (or the
+      // same URL pasted into two inputs) is rejected up front with a
+      // per-clip error instead of a late server duplicate error.
+      const seenUrls = new Set<string>();
+      const clipFailures: ClipSubmitResult[] = [];
+      const submissions = rawSubmissions.filter((s) => {
+        const key = s.clip_url.trim().toLowerCase();
+        if (seenUrls.has(key)) {
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: "Duplicate URL in this batch — submitted once." });
+          return false;
+        }
+        seenUrls.add(key);
+        return true;
+      });
+      if (submissions.length === 0) {
+        throw new Error(clipFailures.map((f) => `${f.clip_url}: ${f.error}`).join("\n"));
+      }
 
       // Fetch campaign requirements once (for validation)
       const campaignIds = [...new Set(submissions.map((s) => s.campaign_id))];
@@ -344,7 +383,17 @@ export function useCreateSubmission() {
         if (!campaignMap.get(s.campaign_id)) throw new Error("Campaign not found for submission.");
       }
 
-      // Fetch views SEQUENTIALLY to avoid API rate-limiting returning wrong data
+      // B-10 (insert-first): insert the zeroed pending row BEFORE fetching
+      // metrics, so the fetch can mint a submission-bound assertion
+      // (H-04) and the assertion cannot be replayed across duplicate rows.
+      // The old fetch-first flow left assertions unbound; single-use then
+      // rested on process-submission's pre-checks + the partial unique
+      // index. If the fetch or the checks below fail, the zeroed pending
+      // row stays and the clip can be retried in place via
+      // useReprocessSubmission — it is never re-inserted (no duplicates).
+      // Clips are processed one at a time in order; a failure on clip N
+      // leaves clips 1..N-1 submitted and processed, which the error
+      // message says plainly.
       interface SubmissionInsertRow {
         campaign_id: string;
         clip_url: string;
@@ -357,32 +406,71 @@ export function useCreateSubmission() {
         comments: number;
         status: "pending";
       }
-      const toInsert: SubmissionInsertRow[] = [];
-      const fetchedMetrics: Array<{ views: number; likes: number; comments: number; assertion?: string }> = [];
+      const insertedSubmissions: { id: string }[] = [];
+      // F-20: per-clip outcomes in loop order (submitted / failed /
+      // processing_failed); merged with clipFailures at the end so the
+      // caller gets one entry per clip and the batch never aborts.
+      const clipResults: ClipSubmitResult[] = [];
       const profileCache = new Map<string, ProfileLinkData>();
-      for (const s of submissions) {
+      for (let clipIndex = 0; clipIndex < submissions.length; clipIndex++) {
+        const s = submissions[clipIndex];
         const campaignReq = campaignMap.get(s.campaign_id);
         if (!campaignReq) throw new Error("Campaign not found for submission.");
 
         // Add a small delay between API calls to avoid rate limits
-        if (toInsert.length > 0) {
+        if (clipIndex > 0) {
           await sleep(1000);
         }
 
         const clipUrl = s.clip_url.trim();
-        const viewData = await fetchViewsForPlatform(clipUrl, s.platform, 3, 2000);
+        const failPrefix =
+          insertedSubmissions.length > 0
+            ? `Clip ${clipIndex + 1} of ${submissions.length} failed after ${insertedSubmissions.length} clip(s) were already submitted. `
+            : "";
+
+        // Insert first: the pending row exists before any metrics are
+        // fetched, so the assertion below is bound to it.
+        const insertRow: SubmissionInsertRow = {
+          ...s,
+          clip_url: clipUrl,
+          creator_id: user.id,
+          submitted_views: 0,
+          views: 0,
+          earnings: 0,
+          likes: 0,
+          comments: 0,
+          status: "pending" as const,
+        };
+        const { data: inserted, error: insertError } = await supabase
+          .from("submissions")
+          .insert(insertRow)
+          .select("id")
+          .single();
+        if (insertError || !inserted) {
+          throw new Error(
+            `${failPrefix}Could not save ${s.clip_url}: ${insertError?.message || "insert failed"}. Please try again — do not resubmit the clips that already went through.`
+          );
+        }
+        const submissionId = (inserted as { id: string }).id;
+        insertedSubmissions.push({ id: submissionId });
+
+        const viewData = await fetchViewsForPlatform(clipUrl, s.platform, 3, 2000, submissionId);
 
         if (viewData.views <= 0) {
-          throw new Error(`Could not fetch views for ${s.clip_url}. Please double-check the URL and try again.`);
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not fetch views for this clip. Your clip was saved as pending — please double-check the URL and reprocess it from My Submissions instead of submitting it again.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
         if (!viewData.metricsAssertion) {
-          throw new Error("Could not securely verify clip metrics. Please retry the submission.");
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not securely verify clip metrics for this clip. Your clip was saved as pending — please reprocess it from My Submissions.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
 
         if (viewData.views < campaignReq.min_views) {
-          throw new Error(
-            `This campaign requires at least ${campaignReq.min_views.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views.`
-          );
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}This campaign requires at least ${campaignReq.min_views.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views. Your clip was saved as pending.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
 
         if (viewData.author) {
@@ -396,19 +484,21 @@ export function useCreateSubmission() {
 
           if (!hasVerifiedAccount) {
             const platformName = s.platform.charAt(0).toUpperCase() + s.platform.slice(1);
-            throw new Error(
-              `The clip is from @${viewData.author}, but you haven't verified this account. Go to Social Accounts to add and verify @${viewData.author} on ${platformName}.`
-            );
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}The clip is from @${viewData.author}, but you haven't verified this account. Go to Social Accounts to add and verify @${viewData.author} on ${platformName}. Your clip was saved as pending.` });
+            onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+            continue;
           }
         } else {
-          throw new Error(
-            `Could not verify the clip author. Please ensure the video is public and try again.`
-          );
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not verify the clip author. Please ensure the video is public and reprocess the saved pending clip from My Submissions.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
 
         const missingCaption = getMissingCaptionRequirements(viewData.description, campaignReq.required_hashtags);
         if (missingCaption.length) {
-          throw new Error(`Missing caption: ${missingCaption.join(", ")}`);
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Missing caption: ${missingCaption.join(", ")}. Your clip was saved as pending.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
 
         if (campaignReq.required_links?.length && (s.platform === "tiktok" || s.platform === "instagram")) {
@@ -416,7 +506,11 @@ export function useCreateSubmission() {
             (account) => account.platform === s.platform && account.verified === true &&
               account.username.toLowerCase().replace(/^@/, "") === viewData.author?.toLowerCase().replace(/^@/, ""),
           );
-          if (!linkedAccount) throw new Error("Verify the account that posted this clip before submitting.");
+          if (!linkedAccount) {
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Verify the account that posted this clip before submitting.` });
+            onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+            continue;
+          }
 
           const cacheKey = `${s.platform}:${linkedAccount.username.toLowerCase()}`;
           let profile = profileCache.get(cacheKey);
@@ -424,8 +518,11 @@ export function useCreateSubmission() {
             const { data, error } = await supabase.functions.invoke("fetch-social-profile", {
               body: { platform: s.platform, username: linkedAccount.username },
             });
-            if (error) throw error;
-            if (!data?.success) throw new Error(data?.error || "Could not check the account's profile link.");
+            if (error || !data?.success) {
+              clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not check the account's profile link: ${error?.message || data?.error || "unknown error"}. Your clip was saved as pending.` });
+              onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+              continue;
+            }
             profile = {
               followersCount: typeof data.followers_count === "number" ? data.followers_count : null,
               bioLinks: Array.isArray(data.bio_links) ? data.bio_links.filter((link: unknown): link is string => typeof link === "string") : [],
@@ -434,66 +531,40 @@ export function useCreateSubmission() {
           }
 
           if (!isBioLinkRequirementSatisfied(s.platform, campaignReq.required_links, profile)) {
-            throw new Error(`Missing bio link: add ${campaignReq.required_links.join(", ")} to your clickable profile link area.`);
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Missing bio link: add ${campaignReq.required_links.join(", ")} to your clickable profile link area. Your clip was saved as pending.` });
+            onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+            continue;
           }
         }
 
-        // The INSERT policy only permits creator-owned, zeroed pending rows.
-        // Trusted metrics and earnings are applied immediately afterward by
-        // process-submission using its server-side credentials.
-        toInsert.push({
-          ...s,
-          clip_url: clipUrl,
-          creator_id: user.id,
-          submitted_views: 0,
-          views: 0,
-          earnings: 0,
-          likes: 0,
-          comments: 0,
-          status: "pending" as const,
-        });
-        fetchedMetrics.push({
-          views: viewData.views,
-          likes: viewData.likes,
-          comments: viewData.comments,
-          assertion: viewData.metricsAssertion,
-        });
+        // Process this clip now, with the submission-bound assertion.
+        // The duplicate-URL + assertion-hash checks in process-submission
+        // stay as the backstop for unbound (legacy) assertions.
+        // F-20: a processing failure records a per-clip outcome instead of
+        // aborting the batch — the clip stays pending for reprocessing.
+        try {
+          const { data: processed, error: processError } = await supabase.functions.invoke("process-submission", {
+            body: {
+              submission_id: submissionId,
+              metrics_assertion: viewData.metricsAssertion,
+            },
+          });
+          if (processError || !processed?.success) {
+            throw processError || new Error(processed?.error || "Submission processing failed");
+          }
+          clipResults.push({ clip_url: s.clip_url, status: "submitted" });
+        } catch (processError) {
+          console.error("Failed to process submission:", processError);
+          clipResults.push({
+            clip_url: s.clip_url,
+            status: "processing_failed",
+            error: `${failPrefix}Your clip was saved but could not be processed. Please reprocess it from My Submissions before submitting it again.`,
+          });
+        }
+        onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
       }
 
-      const { data: insertedSubmissions, error } = await supabase
-        .from("submissions")
-        .insert(toInsert)
-        .select();
-
-      if (error) throw error;
-
-      // Process all submissions in parallel for speed
-      await Promise.all(
-        insertedSubmissions.map(async (sub, index) => {
-          const metrics = fetchedMetrics[index];
-          if (!metrics) {
-            console.error("Missing fetched metrics for submission:", sub.id);
-            return;
-          }
-
-          try {
-            const { data: processed, error: processError } = await supabase.functions.invoke("process-submission", {
-              body: {
-                submission_id: sub.id,
-                metrics_assertion: metrics.assertion,
-              },
-            });
-            if (processError || !processed?.success) {
-              throw processError || new Error(processed?.error || "Submission processing failed");
-            }
-          } catch (processError) {
-            console.error("Failed to process submission:", processError);
-            throw new Error("Your clip was saved but could not be processed. Please contact support before submitting it again.");
-          }
-        })
-      );
-
-      return insertedSubmissions;
+      return { inserted: insertedSubmissions, results: [...clipFailures, ...clipResults] };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["submissions"] });
@@ -526,12 +597,34 @@ export function useReprocessSubmission() {
       clip_url: string;
       platform: "tiktok" | "instagram" | "youtube";
     }) => {
-      const viewData = await fetchViewsForPlatform(params.clip_url.trim(), params.platform, 3, 2000);
+      const viewData = await fetchViewsForPlatform(params.clip_url.trim(), params.platform, 3, 2000, params.submission_id);
       if (viewData.views <= 0) {
         throw new Error("Could not fetch views for this clip. Please double-check the URL is still public and try again.");
       }
       if (!viewData.metricsAssertion) {
         throw new Error("Could not securely verify clip metrics. Please retry.");
+      }
+      // B-10: the insert-first flow can leave a pending row for a clip
+      // that is below the campaign's min_views (the check runs after the
+      // insert). Reprocessing must enforce min_views too, or the retry
+      // path would process a clip the first submit rightly refused.
+      const { data: submissionRow } = await supabase
+        .from("submissions")
+        .select("campaign_id")
+        .eq("id", params.submission_id)
+        .maybeSingle();
+      if (submissionRow?.campaign_id) {
+        const { data: campaignRow } = await supabase
+          .from("campaigns")
+          .select("min_views")
+          .eq("id", submissionRow.campaign_id)
+          .maybeSingle();
+        const minViews = Number((campaignRow as { min_views?: number | null } | null)?.min_views ?? 0);
+        if (viewData.views < minViews) {
+          throw new Error(
+            `This campaign requires at least ${minViews.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views.`
+          );
+        }
       }
       const { data, error } = await supabase.functions.invoke("process-submission", {
         body: {

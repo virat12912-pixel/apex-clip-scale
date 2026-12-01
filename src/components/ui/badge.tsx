@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- badgeVariants is the Badge component's own variant definition, consumed alongside Badge. */
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 

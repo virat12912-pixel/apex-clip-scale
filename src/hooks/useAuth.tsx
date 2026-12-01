@@ -1,7 +1,8 @@
+/* eslint-disable react-refresh/only-export-components -- useAuth is the AuthProvider's hook; the provider and its hook belong in one module. */
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase, supabaseConfigured } from "@/integrations/supabase/client";
-import { AppRole } from "@/lib/roles";
+import { AppRole, pickPrimaryRole } from "@/lib/roles";
 
 interface Profile {
   id: string;
@@ -30,7 +31,7 @@ interface AuthContextType {
   roleLoaded: boolean;
   /** Non-null when the profile/role load failed. */
   roleError: string | null;
-  signUp: (email: string, password: string, fullName: string, role: AppRole) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName: string, role: AppRole) => Promise<{ error: Error | null; needsEmailConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -74,9 +75,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         // Fetch profile and role in parallel for faster loading.
-        // The role query uses limit(1) with an explicit order instead of
-        // maybeSingle(): user_roles allows multiple rows per user, and
-        // maybeSingle() errors on 2+ rows, which used to wipe the role (L-03).
+        // All role rows are fetched (no limit(1)): user_roles allows
+        // multiple rows per user, and maybeSingle() errors on 2+ rows,
+        // which used to wipe the role (L-03). The primary role is then
+        // picked by priority (B-22), not alphabetically.
         const [profileResult, roleResult] = await Promise.all([
           supabase
             .from("profiles")
@@ -86,9 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           supabase
             .from("user_roles")
             .select("role")
-            .eq("user_id", userId)
-            .order("role")
-            .limit(1),
+            .eq("user_id", userId),
         ]);
 
         if (profileResult.error) {
@@ -105,14 +105,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setRole(null);
           setRoleError(roleResult.error.message);
         } else if (roleResult.data && roleResult.data.length > 0) {
-          setRole(roleResult.data[0].role as AppRole);
+          // B-22: pick by priority (admin > platform_admin > brand > ...),
+          // mirroring public.get_user_role — not alphabetically.
+          setRole(pickPrimaryRole(roleResult.data.map((r) => r.role)));
           setRoleError(null);
         } else {
-          // Loaded successfully, but the user has no role row. That is a
-          // real state (not "still loading") — callers must show an error
-          // with retry/sign-out instead of spinning forever (C-07).
-          setRole(null);
-          setRoleError(null);
+          // H-4: no role row yet — try the role the user picked before a
+          // Google sign-in (stored in localStorage by Auth.tsx; email
+          // sign-up passes the role as metadata instead).
+          const pendingRole = typeof window !== "undefined"
+            ? window.localStorage.getItem("amplify_pending_oauth_role")
+            : null;
+          if (pendingRole === "creator" || pendingRole === "brand" || pendingRole === "clipper") {
+            const { error: claimError } = await supabase
+              .from("user_roles")
+              .insert({ user_id: userId, role: pendingRole });
+            if (!claimError) {
+              window.localStorage.removeItem("amplify_pending_oauth_role");
+              setRole(pendingRole);
+              setRoleError(null);
+            } else {
+              console.warn("[Auth] Could not claim pending OAuth role:", claimError.message);
+              setRole(null);
+              setRoleError(null);
+            }
+          } else {
+            // Loaded successfully, but the user has no role row. That is a
+            // real state (not "still loading") — callers must show an error
+            // with retry/sign-out instead of spinning forever (C-07).
+            setRole(null);
+            setRoleError(null);
+          }
         }
       } catch (error) {
         console.error("[Auth] Error in fetchProfile:", error);
@@ -206,11 +229,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName: string, role: AppRole) => {
     if (!supabaseConfigured) {
-      return { error: new Error("Sign-up is not available right now — the site's database connection is not configured.") };
+      return { error: new Error("Sign-up is not available right now — the site's database connection is not configured."), needsEmailConfirmation: false };
     }
     const redirectUrl = `${window.location.origin}/dashboard`;
 
-    const { error } = await supabase.auth.signUp({
+    // F-19: return whether a session was established. With email
+    // confirmation on, signUp succeeds but there is NO session — the
+    // caller must show "check your email" instead of navigating to a
+    // protected route that will only bounce back to /auth.
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -222,7 +249,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
 
-    return { error: error as Error | null };
+    return {
+      error: error as Error | null,
+      needsEmailConfirmation: !error && !data.session && !!data.user,
+    };
   };
 
   const signIn = async (email: string, password: string) => {

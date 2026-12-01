@@ -1,28 +1,32 @@
 import { Users, Eye, CheckCircle, Building2 } from "lucide-react";
 import { ElevatedCard } from "@/components/ui/elevated-card";
 
+// F-25: the old hardcoded figures ("2,400+ clippers", "47M+ views",
+// "$890K+ paid") had no data source — unverified claims on the landing
+// page. Until real platform totals are wired up, the section states what
+// the platform does, with no invented numbers.
 const metrics = [
   {
     icon: Users,
-    value: "2,400+",
+    value: null,
     label: "Vetted Clippers",
     description: "Quality-screened professionals",
   },
   {
     icon: Eye,
-    value: "47M+",
+    value: null,
     label: "Views Generated",
     description: "Organic reach delivered",
   },
   {
     icon: CheckCircle,
-    value: "890+",
+    value: null,
     label: "Campaigns Completed",
     description: "Enterprise-grade launches",
   },
   {
     icon: Building2,
-    value: "150+",
+    value: null,
     label: "Brands Trust Us",
     description: "From startups to enterprises",
   },
@@ -43,7 +47,7 @@ const MetricsSection = () => {
               <span className="relative w-3 h-3 rounded-full bg-emerald-500" />
             </div>
             <span className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">+25,767</span> active creators in the network
+              A growing network of creators and brands
             </span>
           </div>
         </div>
@@ -70,10 +74,13 @@ const MetricsSection = () => {
                 <metric.icon className="w-6 h-6 icon-interactive" />
               </div>
               
-              {/* Value */}
-              <div className="text-3xl sm:text-4xl font-bold text-foreground mb-1 stat-value">
-                {metric.value}
-              </div>
+              {/* Value — rendered only when a real figure exists (F-25:
+                  no invented numbers). */}
+              {metric.value && (
+                <div className="text-3xl sm:text-4xl font-bold text-foreground mb-1 stat-value">
+                  {metric.value}
+                </div>
+              )}
               
               {/* Label */}
               <div className="text-sm font-medium text-foreground mb-1">

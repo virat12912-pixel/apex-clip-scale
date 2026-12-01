@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- toast is the Toaster component's own API, consumed alongside it. */
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, toast } from "sonner";
 
