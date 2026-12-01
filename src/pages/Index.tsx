@@ -1,5 +1,7 @@
 import Navbar from "@/components/landing/Navbar";
 import HeroSection from "@/components/landing/HeroSection";
+import { TrustPipeline } from "@/components/landing/TrustPipeline";
+import CampaignsPreviewSection from "@/components/landing/CampaignsPreviewSection";
 import HowItWorksSection from "@/components/landing/HowItWorksSection";
 import WhoItsForSection from "@/components/landing/WhoItsForSection";
 import DashboardPreviewSection from "@/components/landing/DashboardPreviewSection";
@@ -14,6 +16,8 @@ const Index = () => {
       <Navbar />
       <main className="pt-16">
         <HeroSection />
+        <TrustPipeline />
+        <CampaignsPreviewSection />
         <HowItWorksSection />
         <WhoItsForSection />
         <DashboardPreviewSection />

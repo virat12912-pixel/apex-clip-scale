@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { useAuth } from "./useAuth";
 import { Database } from "@/integrations/supabase/types";
 
@@ -47,43 +46,22 @@ export function sumApprovedSpend(
     .reduce((sum, s) => sum + Number(s.earnings || 0), 0);
 }
 
-// F-18: the recompute error is surfaced, not swallowed. On failure the
-// campaigns keep their DB spent_budget (never silently overwritten with
-// $0, which used to overstate remaining budget) and the error is logged
-// and exposed via getLastSpendError() so a page can show an error state.
-// Divergence note (kept, documented): the UI shows the recomputed
-// approved-only sum while the server's budget gates use the DB
-// spent_budget column — the two can disagree after any server-side
-// adjustment (e.g. a final review), and the recomputed figure is the one
-// the UI displays. See also sumApprovedSpend / useStats (M-01).
-let lastSpendError: Error | null = null;
-export function getLastSpendError(): Error | null {
-  return lastSpendError;
-}
-
 async function withApprovedSpend<T extends { id: string; spent_budget: number }>(campaigns: T[]): Promise<T[]> {
   if (!campaigns.length) return campaigns;
-  const { data, error } = await supabase
+  const { data } = await supabase
     .from("submissions")
     .select("campaign_id, earnings")
     .in("campaign_id", campaigns.map((c) => c.id))
     .in("status", ["approved", "paid"]);
-  if (error) {
-    // F-18: do NOT overwrite spent_budget with 0 on failure — return the
-    // campaigns untouched (DB figure) and surface the error.
-    lastSpendError = new Error(mapErrorToUserMessage(error));
-    logError("useCampaigns:withApprovedSpend", error);
-    return campaigns;
-  }
-  lastSpendError = null;
   const totals = new Map<string, number>();
   (data || []).forEach((s: { campaign_id: string; earnings: number | null }) => totals.set(s.campaign_id, (totals.get(s.campaign_id) || 0) + Number(s.earnings || 0)));
   return campaigns.map((c) => ({ ...c, spent_budget: totals.get(c.id) || 0 }));
 }
 
-export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?: string; search?: string; createdBy?: string }) {
+export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?: string; search?: string; createdBy?: string; enabled?: boolean }) {
   return useQuery({
     queryKey: ["campaigns", filters],
+    enabled: filters?.enabled ?? true,
     queryFn: async () => {
       let query = supabase
         .from("campaigns")

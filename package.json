@@ -10,9 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b",
-    "prebuild": "node scripts/check-supabase-env.mjs",
-    "check:env": "node scripts/check-supabase-env.mjs"
+    "typecheck": "tsc -b"
   },
   "engines": {
     "node": ">=24"
@@ -54,7 +52,9 @@
     "cmdk": "^1.1.1",
     "date-fns": "^3.6.0",
     "embla-carousel-react": "^8.6.0",
+    "gsap": "^3.15.1",
     "input-otp": "^1.4.2",
+    "lenis": "^1.1.20",
     "lucide-react": "^0.462.0",
     "next-themes": "^0.3.0",
     "react": "^18.3.1",

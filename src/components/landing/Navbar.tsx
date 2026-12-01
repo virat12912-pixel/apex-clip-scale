@@ -14,7 +14,12 @@ const Navbar = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const links = ["Features", "How It Works", "FAQ"];
+  const links = [
+    { label: "Campaigns", href: "/campaigns" },
+    { label: "How It Works", href: "#how-it-works" },
+    { label: "How We Verify", href: "#how-we-verify" },
+    { label: "FAQ", href: "#faq" },
+  ];
 
   return (
     <nav
@@ -34,11 +39,11 @@ const Navbar = () => {
         <div className="hidden md:flex items-center gap-8">
           {links.map((item) => (
             <a
-              key={item}
-              href={`#${item.toLowerCase().replace(/\s+/g, "-")}`}
+              key={item.label}
+              href={item.href}
               className="text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
-              {item}
+              {item.label}
             </a>
           ))}
         </div>
@@ -62,12 +67,12 @@ const Navbar = () => {
           <div className="container px-4 py-4 space-y-3">
             {links.map((item) => (
               <a
-                key={item}
-                href={`#${item.toLowerCase().replace(/\s+/g, "-")}`}
+                key={item.label}
+                href={item.href}
                 className="block text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
                 onClick={() => setIsOpen(false)}
               >
-                {item}
+                {item.label}
               </a>
             ))}
             <div className="pt-3 border-t border-border/20">

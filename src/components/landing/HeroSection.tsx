@@ -1,6 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Eye, Users, TrendingUp } from "lucide-react";
+import gsap from "gsap";
+import { useCampaigns } from "@/hooks/useCampaigns";
+import { supabaseConfigured } from "@/integrations/supabase/client";
+import { VideoCardRow } from "./VideoCardRow";
+import { SpotlightCard } from "./SpotlightCard";
+import { DEMO_CAMPAIGNS, DEMO_MODE } from "@/lib/demo";
+import type { DemoCampaign } from "@/lib/demo";
 
 const words = ["Revenue", "Growth", "Impact"];
 
@@ -41,6 +48,14 @@ const HeroSection = () => {
   const heroRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
+  // Live campaigns for the card row. The landing page is public, so when
+  // the query has nothing (signed out, or no backend in the preview),
+  // demo campaigns fill the row — clearly labelled as examples.
+  const { data: liveCampaigns } = useCampaigns({ status: "active", enabled: supabaseConfigured });
+  const rowCampaigns: DemoCampaign[] =
+    liveCampaigns && liveCampaigns.length > 0 ? (liveCampaigns as DemoCampaign[]) : DEMO_CAMPAIGNS;
+  const showingDemoRow = !(liveCampaigns && liveCampaigns.length > 0);
+
   useEffect(() => {
     const interval = setInterval(() => {
       setIsVisible(false);
@@ -50,6 +65,29 @@ const HeroSection = () => {
       }, 400);
     }, 3000);
     return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = gsap.context(() => {
+      gsap.from(".hero-anim", {
+        y: 28,
+        opacity: 0,
+        duration: 0.9,
+        ease: "power3.out",
+        stagger: 0.12,
+        clearProps: "all",
+      });
+      gsap.from(".hero-row", {
+        y: 40,
+        opacity: 0,
+        duration: 1,
+        delay: 0.5,
+        ease: "power3.out",
+        clearProps: "all",
+      });
+    }, heroRef);
+    return () => ctx.revert();
   }, []);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
@@ -65,17 +103,11 @@ const HeroSection = () => {
     <section
       ref={heroRef}
       onMouseMove={handleMouseMove}
-      className="relative min-h-[80vh] flex flex-col items-center justify-center overflow-hidden px-4 pt-20 pb-16"
+      className="relative flex flex-col items-center justify-center overflow-hidden px-4 pb-16 pt-28 sm:pt-32"
     >
-      {/* Animated mesh background */}
       <div className="mesh-bg" />
-      {/* Extra mesh blob for depth */}
       <div className="mesh-bg-extra" />
-
-      {/* Dot grid overlay */}
       <div className="absolute inset-0 dot-grid opacity-20 pointer-events-none" />
-
-      {/* Cursor glow */}
       <div
         className="absolute inset-0 pointer-events-none opacity-30 transition-opacity duration-500"
         style={{
@@ -84,8 +116,11 @@ const HeroSection = () => {
       />
 
       <div className="container relative z-10 text-center max-w-4xl">
-        {/* Headline */}
-        <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight mb-6 leading-[1.05] opacity-0 animate-fade-up">
+        <p className="hero-anim mb-6 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
+          Free to join · No follower count needed
+        </p>
+
+        <h1 className="hero-anim text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight mb-6 leading-[1.05]">
           Turn Views Into
           <br />
           <span
@@ -97,19 +132,12 @@ const HeroSection = () => {
           </span>
         </h1>
 
-        {/* Subtitle */}
-        <p
-          className="text-base sm:text-lg text-muted-foreground mb-12 max-w-lg mx-auto opacity-0 animate-fade-up"
-          style={{ animationDelay: "150ms" }}
-        >
-          The platform where creators, streamers, musicians, and brands grow together.
+        <p className="hero-anim text-base sm:text-lg text-muted-foreground mb-10 max-w-xl mx-auto">
+          Clip content people already love. Get paid for every verified view. Brands launch a
+          campaign in minutes, no minimum budget, no sales call.
         </p>
 
-        {/* CTAs */}
-        <div
-          className="flex flex-col sm:flex-row items-center justify-center gap-4 opacity-0 animate-fade-up"
-          style={{ animationDelay: "300ms" }}
-        >
+        <div className="hero-anim flex flex-col sm:flex-row items-center justify-center gap-4">
           <button
             onClick={() => navigate("/auth")}
             className="btn-shimmer group w-full sm:w-auto px-10 py-4 rounded-full bg-gradient-to-r from-primary to-[hsl(280_90%_65%)] text-primary-foreground font-semibold text-sm tracking-wide transition-all duration-300 hover:scale-105 active:scale-[0.98] shadow-[0_0_30px_hsl(var(--primary)/0.4),_inset_0_1px_0_hsl(0_0%_100%/0.15)] hover:shadow-[0_0_50px_hsl(var(--primary)/0.6),_inset_0_1px_0_hsl(0_0%_100%/0.2)]"
@@ -124,32 +152,17 @@ const HeroSection = () => {
           </button>
         </div>
 
-
-
-        {/* Floating stat cards */}
-        <div
-          className="mt-16 sm:mt-24 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 max-w-2xl mx-auto opacity-0 animate-fade-up"
-          style={{ animationDelay: "500ms" }}
-        >
-          {stats.map((stat, i) => (
-            <div
-              key={stat.label}
-              className={`glass-card rounded-2xl p-6 text-center transition-all duration-300 hover:scale-105 hover:shadow-[0_0_30px_hsl(var(--primary)/0.15)] ${
-                i === 0 ? "float" : i === 1 ? "float-delayed" : "float-delayed-2"
-              }`}
-            >
+        <div className="hero-anim mt-14 sm:mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 max-w-2xl mx-auto">
+          {stats.map((stat) => (
+            <SpotlightCard key={stat.label} className="p-6 text-center">
               <stat.icon className="w-5 h-5 text-primary mx-auto mb-3" />
               <p className="text-2xl sm:text-3xl font-bold text-foreground mb-1">{stat.value}</p>
               <p className="text-xs text-muted-foreground">{stat.label}</p>
-            </div>
+            </SpotlightCard>
           ))}
         </div>
 
-        {/* Platform icons */}
-        <div
-          className="mt-14 flex items-center justify-center gap-8 opacity-0 animate-fade-up"
-          style={{ animationDelay: "650ms" }}
-        >
+        <div className="hero-anim mt-12 flex items-center justify-center gap-8">
           <span className="text-xs text-muted-foreground/50 uppercase tracking-widest">Works with</span>
           {platforms.map((p) => (
             <div
@@ -161,6 +174,16 @@ const HeroSection = () => {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="hero-row container relative z-10 max-w-6xl">
+        <VideoCardRow campaigns={rowCampaigns} />
+        <p className="mt-3 text-center text-xs text-muted-foreground/60">
+          {showingDemoRow
+            ? "Example campaigns — rates and caps shown the way live campaigns list them."
+            : "Live campaigns paying right now. Tap one to see the brief, the rate and the rules."}
+          {DEMO_MODE && " Demo preview."}
+        </p>
       </div>
     </section>
   );

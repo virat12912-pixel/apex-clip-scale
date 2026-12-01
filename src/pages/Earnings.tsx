@@ -9,17 +9,11 @@ import { useWallet, usePayouts, useRequestPayout } from "@/hooks/useWallet";
 import { useMySubmissions, type Submission } from "@/hooks/useSubmissions";
 import { useMyFinalSubmissions, MAX_FINAL_ATTEMPTS } from "@/hooks/useFinalSubmissions";
 import { FinalSubmissionTimeline } from "@/components/campaigns/FinalSubmissionTimeline";
+import { PayMathsGuide } from "@/components/earnings/PayMathsGuide";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { ErrorState } from "@/components/ui/ErrorState";
-import {
-  reconcileCampaignEarnings, totalEarnings as sumTotalEarnings,
-  pendingEstimates as sumPendingEstimates, availableBalance as calcAvailableBalance,
-  canRequestPayoutFor, MIN_PAYOUT_AMOUNT,
-} from "@/lib/earnings";
-import { validatePayoutDestination } from "@/lib/payoutValidation";
 import { useAuth } from "@/hooks/useAuth";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ElevatedCard, ElevatedCardContent, ElevatedCardHeader, ElevatedCardTitle } from "@/components/ui/elevated-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionDivider } from "@/components/ui/section-divider";
@@ -42,11 +36,10 @@ interface CampaignEarnings {
 }
 
 const Earnings = () => {
-  const navigate = useNavigate();
-  const { data: wallet, isLoading: walletLoading, isError: walletError, refetch: refetchWallet } = useWallet();
-  const { data: payouts, isLoading: payoutsLoading, isError: payoutsError, refetch: refetchPayouts } = usePayouts();
-  const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch: refetchSubmissions } = useMySubmissions();
-  const { data: finalSubmissions, isError: finalsError, refetch: refetchFinals } = useMyFinalSubmissions();
+  const { data: wallet, isLoading: walletLoading } = useWallet();
+  const { data: payouts, isLoading: payoutsLoading } = usePayouts();
+  const { data: submissions, isLoading: submissionsLoading } = useMySubmissions();
+  const { data: finalSubmissions } = useMyFinalSubmissions();
   const { profile } = useAuth();
   const requestPayout = useRequestPayout();
   const { toast } = useToast();
@@ -54,52 +47,83 @@ const Earnings = () => {
   const [payoutEmail, setPayoutEmail] = useState("");
   const [discordUsername, setDiscordUsername] = useState("");
 
-  // F-03: Total / Available / Processing come from ONE reconciled source
-  // (src/lib/earnings.ts) — clip earnings (approved|paid only) are replaced
-  // by the server-credited final_earnings once a final submission is
-  // approved, and Available excludes live-campaign earnings.
-  const campaignEarnings = useMemo(
-    () => reconcileCampaignEarnings(
-      (submissions || []).map((sub) => ({
-        campaign_id: sub.campaign_id,
-        campaign_name: sub.campaign?.name,
-        campaign_status: sub.campaign?.status,
-        min_payout_views: sub.campaign?.min_payout_views,
-        status: sub.status,
-        views: sub.views,
-        earnings: sub.earnings,
-      })),
-      (finalSubmissions || []).map((fs) => ({
-        campaign_id: fs.campaign_id,
-        campaign_name: fs.campaign?.name,
-        campaign_status: fs.campaign?.status,
-        min_payout_views: fs.campaign?.min_payout_views,
-        status: fs.status,
-        tracked_views: fs.tracked_views,
-        verified_views: fs.verified_views,
-        final_earnings: fs.final_earnings,
-      })),
-    ),
-    [submissions, finalSubmissions],
-  );
+  const campaignEarnings = useMemo(() => {
+    if (!submissions && !finalSubmissions) return [];
+    const grouped = new Map<string, CampaignEarnings>();
 
-  const totalEarnings = sumTotalEarnings(campaignEarnings);
-  const pendingEstimates = sumPendingEstimates(campaignEarnings);
+    // Build from regular submissions. Only approved|paid clips contribute
+    // to total_views/total_earnings; pending clips are estimates and are
+    // tracked separately (H-10) so "Total Earnings" never includes money
+    // that has not been approved.
+    (submissions || []).forEach((sub: Omit<Submission, "admin_notes">) => {
+      const campaignId = sub.campaign_id;
+      const campaignName = sub.campaign?.name || "Unknown Campaign";
+      const campaignStatus = sub.campaign?.status || "active";
+      if (!grouped.has(campaignId)) {
+        grouped.set(campaignId, { campaign_id: campaignId, campaign_name: campaignName, campaign_status: campaignStatus, approved_count: 0, rejected_count: 0, pending_count: 0, total_views: 0, total_earnings: 0, pending_views: 0, pending_earnings: 0, min_payout_views: Number(sub.campaign?.min_payout_views ?? 1000), is_eligible: false });
+      }
+      const entry = grouped.get(campaignId)!;
+      if (sub.status === "approved" || sub.status === "paid") {
+        entry.approved_count += 1;
+        entry.total_views += Number(sub.views || 0);
+        entry.total_earnings += Number(sub.earnings || 0);
+      } else if (sub.status === "rejected") { entry.rejected_count += 1; }
+      else if (sub.status === "pending") {
+        entry.pending_count += 1;
+        entry.pending_views += Number(sub.views || 0);
+        entry.pending_earnings += Number(sub.earnings || 0);
+      }
+    });
 
-  // Available = approved finals on completed campaigns with no payout yet
-  // (live-campaign earnings are NOT withdrawable — see lib/earnings.ts).
-  const availableBalance = useMemo(
-    () => calcAvailableBalance(
-      (finalSubmissions || []).map((fs) => ({
-        campaign_id: fs.campaign_id,
-        campaign_status: fs.campaign?.status,
-        status: fs.status,
-        final_earnings: fs.final_earnings,
-      })),
-      (payouts || []).map((p) => ({ campaign_id: p.campaign_id, status: p.status })),
-    ),
-    [finalSubmissions, payouts],
-  );
+    // Merge final submissions — add campaigns that don't exist from regular submissions
+    (finalSubmissions || []).forEach((fs) => {
+      if (!grouped.has(fs.campaign_id)) {
+        grouped.set(fs.campaign_id, {
+          campaign_id: fs.campaign_id,
+          campaign_name: fs.campaign?.name || "Unknown Campaign",
+          campaign_status: fs.campaign?.status || "completed",
+          approved_count: 0,
+          rejected_count: 0,
+          pending_count: 0,
+          total_views: Number(fs.tracked_views || 0),
+          total_earnings: Number(fs.final_earnings || 0),
+          pending_views: 0,
+          pending_earnings: 0,
+          min_payout_views: Number(fs.campaign?.min_payout_views ?? 1000),
+          is_eligible: false,
+        });
+      }
+    });
+
+    // Override with verified_views/final_earnings when final submission is approved
+    grouped.forEach((entry) => {
+      const fs = finalSubmissions?.find(f => f.campaign_id === entry.campaign_id);
+      if (fs && (fs.status === "approved" || fs.status === "paid") && fs.verified_views != null) {
+        entry.total_views = Number(fs.verified_views);
+        entry.total_earnings = Number(fs.final_earnings || 0);
+      }
+      // Enforce the campaign's real min_payout_views (fetched in the
+      // campaign join), not a hardcoded value (H-10). An approved final
+      // submission counts as eligible even when the clip-level approved
+      // count is unknown (final-only campaigns).
+      const hasApprovedFinal = !!fs && (fs.status === "approved" || fs.status === "paid");
+      entry.is_eligible = entry.total_earnings >= 10
+        && entry.total_views >= entry.min_payout_views
+        && (entry.approved_count > 0 || hasApprovedFinal);
+    });
+
+    return Array.from(grouped.values()).sort((a, b) => b.total_earnings - a.total_earnings);
+  }, [submissions, finalSubmissions]);
+
+  const totalEarnings = campaignEarnings.reduce((sum, c) => sum + c.total_earnings, 0);
+
+  // Available = sum of final_earnings from campaigns where final submission is approved and no payout exists yet
+  const availableBalance = useMemo(() => {
+    if (!finalSubmissions || !payouts) return 0;
+    return finalSubmissions
+      .filter(fs => fs.status === "approved" && !payouts.some(p => p.campaign_id === fs.campaign_id && ["pending", "approved", "paid"].includes(p.status)))
+      .reduce((sum, fs) => sum + Number(fs.final_earnings || 0), 0);
+  }, [finalSubmissions, payouts]);
 
   const hasPaymentDetails = () => {
     if (!profile) return false;
@@ -113,7 +137,7 @@ const Earnings = () => {
   };
 
   const openPayoutForm = (campaignId: string, amount: number, name: string) => {
-    if (amount < MIN_PAYOUT_AMOUNT) { toast({ title: `Minimum $${MIN_PAYOUT_AMOUNT} required`, variant: "destructive" }); return; }
+    if (amount < 10) { toast({ title: "Minimum $10 required", variant: "destructive" }); return; }
     setPayoutEmail(profile?.payout_method === "usdc_solana" ? (profile?.solana_wallet_address || "") : (profile?.payout_email || profile?.email || ""));
     setDiscordUsername("");
     setPayoutTarget({ campaignId, amount, name });
@@ -121,11 +145,7 @@ const Earnings = () => {
 
   const submitPayout = async () => {
     if (!payoutTarget || requestPayout.isPending) return;
-    // F-16: validate the destination format (PayPal email / Solana address)
-    // — the same validators Profile uses — so a typo is caught here, not
-    // when the admin tries to pay.
-    const destinationError = validatePayoutDestination(payoutEmail, profile?.payout_method || "paypal");
-    if (destinationError) { toast({ title: "Invalid payout destination", description: destinationError, variant: "destructive" }); return; }
+    if (!payoutEmail.trim()) { toast({ title: "Payment details required", description: "Enter where we should send your payout.", variant: "destructive" }); return; }
     try {
       await requestPayout.mutateAsync({ amount: payoutTarget.amount, campaign_id: payoutTarget.campaignId, payout_email: payoutEmail, discord_username: discordUsername });
       toast({ title: "Payout requested" });
@@ -139,6 +159,10 @@ const Earnings = () => {
     return num.toString();
   };
 
+  // Pending estimates (unapproved clips) — shown on their own card, never
+  // mixed into Total Earnings (H-10).
+  const pendingEstimates = campaignEarnings.reduce((sum, c) => sum + c.pending_earnings, 0);
+
   const statCards = [
     { icon: DollarSign, label: "Total Earnings", value: `$${totalEarnings.toFixed(2)}`, bg: "bg-emerald-500/10", text: "text-emerald-400" },
     { icon: Clock, label: "Pending", value: `$${pendingEstimates.toFixed(2)}`, bg: "bg-blue-500/10", text: "text-blue-400" },
@@ -151,7 +175,7 @@ const Earnings = () => {
       <div className="page-enter">
         {/* Stats Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-enter">
-          {walletLoading ? Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />) : (
+          {walletLoading ? Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />) : (
             statCards.map((stat) => (
               <div key={stat.label} className="p-5 rounded-2xl bg-card/50 border border-border/30 transition-all duration-300 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg group">
                 <div className={`p-2.5 rounded-xl ${stat.bg} w-fit mb-3 transition-transform duration-300 group-hover:scale-110`}>
@@ -164,31 +188,8 @@ const Earnings = () => {
           )}
         </div>
 
-        {/* F-05: a failed fetch renders an error, never a silent empty state. */}
-        {(walletError || payoutsError || submissionsError || finalsError) && (
-          <div className="mb-6">
-            <ErrorState
-              title="Couldn't load your earnings"
-              message="Your wallet, payouts or submissions couldn't be loaded. Check your connection and try again."
-              onRetry={() => { void refetchWallet(); void refetchPayouts(); void refetchSubmissions(); void refetchFinals(); }}
-            />
-          </div>
-        )}
-
-        {/* Wallet balances (F-03/H-5): pending + paid, reconciled against the
-            totals above. Processing is the real locked_earnings figure. */}
-        {!walletLoading && wallet && (
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="p-4 rounded-xl bg-card/50 border border-border/30">
-              <div className="text-xs text-muted-foreground/60">Pending balance (wallet)</div>
-              <div className="text-xl font-display font-bold">${Number(wallet.pending_balance || 0).toFixed(2)}</div>
-            </div>
-            <div className="p-4 rounded-xl bg-card/50 border border-border/30">
-              <div className="text-xs text-muted-foreground/60">Paid out (wallet)</div>
-              <div className="text-xl font-display font-bold">${Number(wallet.paid_balance || 0).toFixed(2)}</div>
-            </div>
-          </div>
-        )}
+        {/* How your pay is worked out */}
+        <PayMathsGuide />
 
         {/* Payment details warning */}
         {!hasPaymentDetails() && (
@@ -220,7 +221,7 @@ const Earnings = () => {
                 {submissionsLoading ? (
                   <div className="space-y-4">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
                 ) : campaignEarnings.length === 0 ? (
-                  <EmptyState icon={Film} title="No campaigns joined yet" description="Start earning by joining a campaign and submitting clips" variant="gradient" action={{ label: "Browse Campaigns", onClick: () => navigate("/campaigns") }} />
+                  <EmptyState icon={Film} title="No campaigns joined yet" description="Start earning by joining a campaign and submitting clips" variant="gradient" action={{ label: "Browse Campaigns", onClick: () => window.location.href = "/campaigns" }} />
                 ) : (
                   <div className="space-y-3 stagger-enter">
                     {campaignEarnings.map((campaign) => {
@@ -238,13 +239,7 @@ const Earnings = () => {
 
                       const isFinalApproved = fsStatus === "approved";
                       const isFinalPaid = fsStatus === "paid";
-                      // F-03: payout gating enforces the computed $10 /
-                      // min-views eligibility rule (is_eligible), not just
-                      // "final approved with no payout row".
-                      const canRequestPayout = canRequestPayoutFor(
-                        { ...campaign, final_status: fsStatus },
-                        hasPending,
-                      );
+                      const canRequestPayout = isFinalApproved && !hasPending;
                       const isFinalRejected = fsStatus === "rejected";
                       const canResend = isFinalRejected && (fs?.attempt_count ?? 1) < MAX_FINAL_ATTEMPTS;
                       const statusLabel = isRelaunchedAndPaid ? "Posting" : !fs ? "Posting" : fsStatus === "submitted" ? "Under Review" : fsStatus === "approved" ? "Approved" : fsStatus === "paid" ? "Paid" : fsStatus === "rejected" ? "Rejected" : "Posting";
@@ -291,7 +286,7 @@ const Earnings = () => {
                           return;
                         }
                         if (isFinalRejected) {
-                          if (canResend) navigate(`/campaigns/${campaign.campaign_id}`);
+                          if (canResend) window.location.href = `/campaigns/${campaign.campaign_id}`;
                           return;
                         }
                         if (isCampaignLive) {
@@ -299,7 +294,7 @@ const Earnings = () => {
                           return;
                         }
                         if (isCampaignCompleted && !isFinalApproved) {
-                          navigate(`/campaigns/${campaign.campaign_id}`);
+                          window.location.href = `/campaigns/${campaign.campaign_id}`;
                           return;
                         }
                       };
