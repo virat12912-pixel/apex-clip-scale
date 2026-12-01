@@ -1,6 +1,12 @@
-# Env files — never commit secrets (see H-34). .env.example is the only
-# env file that belongs in git, and it must contain names only, no values.
+# Env files. The Lovable Cloud .env holds ONLY the three public Supabase
+# values (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY,
+# VITE_SUPABASE_PROJECT_ID) — all meant for the browser — and the production
+# build can only read them if .env is saved with the code, so .env is
+# tracked (2026-12-01: this is the Google/Discord sign-in fix). NEVER put a
+# service_role key or any other secret in .env. .env.example is the template
+# (names only, no values).
 .env*
+!.env
 !.env.example
 .env.local
 .env.*.local
