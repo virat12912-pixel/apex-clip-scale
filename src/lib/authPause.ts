@@ -13,4 +13,4 @@
 //
 // TO RESUME AUTH: set AUTH_PAUSED to false below, commit, push, republish.
 // Do not delete this file — the resume is a one-line flip.
-export const AUTH_PAUSED = true;
+export const AUTH_PAUSED = false;
