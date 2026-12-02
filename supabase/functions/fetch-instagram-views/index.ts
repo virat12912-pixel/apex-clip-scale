@@ -174,6 +174,57 @@ async function fetchViaApify(videoUrl: string): Promise<ScrapedResult | null> {
   }
 }
 
+// ─── SocialCrawl single-post API (after Apify, 1 credit per call) ───────
+async function fetchViaSocialCrawl(videoUrl: string): Promise<ScrapedResult | null> {
+  const apiKey = Deno.env.get("SOCIALCRAWL_API_KEY");
+  if (!apiKey) {
+    console.log("SOCIALCRAWL_API_KEY not configured, skipping SocialCrawl");
+    return null;
+  }
+
+  try {
+    console.log("Trying SocialCrawl /v1/instagram/post for:", videoUrl);
+    const response = await fetch(
+      `https://www.socialcrawl.dev/v1/instagram/post?url=${encodeURIComponent(videoUrl)}`,
+      {
+        method: "GET",
+        headers: {
+          "x-api-key": apiKey,
+          Accept: "application/json",
+        },
+      },
+    );
+
+    if (!response.ok) {
+      console.error("SocialCrawl error:", response.status);
+      await response.text();
+      return null;
+    }
+
+    const data = await response.json();
+    const post = data?.data?.post;
+    if (!post) {
+      console.error("SocialCrawl returned no post data");
+      return null;
+    }
+
+    const engagement = post.engagement ?? {};
+    const result: ScrapedResult = {
+      views: engagement.views ?? post.ext?.video_view_count ?? post.ext?.instagram_views ?? 0,
+      likes: engagement.likes ?? 0,
+      comments: engagement.comments ?? 0,
+      author: post.author?.username ?? null,
+      description: post.content?.text ?? null,
+    };
+
+    console.log("SocialCrawl success - views:", result.views, "author:", result.author);
+    return result;
+  } catch (error) {
+    console.error("SocialCrawl request failed:", error);
+    return null;
+  }
+}
+
 // ─── Method 1: Scrape Creators API ───────────────────────────────────────
 
 async function fetchViaScrapeCreators(videoUrl: string, shortcode: string): Promise<ScrapedResult | null> {
@@ -696,6 +747,14 @@ serve(async (req) => {
 
     // Method 0: Apify (primary)
     let result = await fetchViaApify(video_url);
+
+    // SocialCrawl single-post API (after Apify)
+    if (!result || result.views <= 0) {
+      const socialResult = await fetchViaSocialCrawl(video_url);
+      if (socialResult && (socialResult.views > 0 || socialResult.author)) {
+        result = socialResult;
+      }
+    }
 
     // Method 1: Scrape Creators API
     if (!result || result.views <= 0) {

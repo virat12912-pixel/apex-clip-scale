@@ -66,6 +66,44 @@ async function fetchBioViaApify(username: string): Promise<string | null> {
   }
 }
 
+// Fetch Instagram bio using SocialCrawl (1 credit per call)
+async function fetchBioViaSocialCrawl(username: string): Promise<string | null> {
+  const apiKey = Deno.env.get('SOCIALCRAWL_API_KEY');
+  if (!apiKey) {
+    console.log('SOCIALCRAWL_API_KEY not configured, skipping SocialCrawl');
+    return null;
+  }
+
+  try {
+    const cleanUsername = username.replace(/^@/, '');
+    console.log('Fetching Instagram profile via SocialCrawl:', cleanUsername);
+    const response = await fetch(
+      `https://www.socialcrawl.dev/v1/instagram/profile?handle=${encodeURIComponent(cleanUsername)}`,
+      {
+        method: 'GET',
+        headers: {
+          'x-api-key': apiKey,
+          Accept: 'application/json',
+        },
+      },
+    );
+
+    if (!response.ok) {
+      console.error('SocialCrawl error:', response.status);
+      await response.text();
+      return null;
+    }
+
+    const data = await response.json();
+    const bio = data?.data?.author?.bio ?? null;
+    if (bio !== null) console.log('Found bio via SocialCrawl');
+    return bio;
+  } catch (error) {
+    console.error('SocialCrawl request failed:', error);
+    return null;
+  }
+}
+
 // Fetch Instagram bio using Scrape Creators API (fallback)
 
 async function fetchInstagramBio(username: string): Promise<string | null> {
@@ -132,6 +170,9 @@ serve(async (req) => {
     console.log('Verifying Instagram bio for:', cleanUsername);
 
     let bio = await fetchBioViaApify(cleanUsername);
+    if (bio === null) {
+      bio = await fetchBioViaSocialCrawl(cleanUsername);
+    }
     if (bio === null) {
       bio = await fetchInstagramBio(cleanUsername);
     }
