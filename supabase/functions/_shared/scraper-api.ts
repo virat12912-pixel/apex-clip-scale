@@ -93,7 +93,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function scrapeRows(urls: string[]): Promise<ScraperRow[] | null> {
+async function scrapeRows(urls: string[], deadlineMs: number = POLL_DEADLINE_MS): Promise<ScraperRow[] | null> {
   const config = scraperConfig();
   if (!config) return null;
   const headers = {
@@ -114,7 +114,7 @@ async function scrapeRows(urls: string[]): Promise<ScraperRow[] | null> {
     }
     const { job_id } = (await submit.json()) as { job_id?: string };
     if (!job_id) return null;
-    const deadline = Date.now() + POLL_DEADLINE_MS;
+    const deadline = Date.now() + deadlineMs;
     for (;;) {
       const res = await fetch(`${config.baseUrl}/scrape-result/${job_id}`, {
         headers: { "X-API-Key": config.apiKey },
@@ -146,9 +146,13 @@ async function scrapeRows(urls: string[]): Promise<ScraperRow[] | null> {
   }
 }
 
-/** Fetch one video's stats through our views-scraper API. */
-export async function fetchVideoViaViewsScraper(videoUrl: string): Promise<ScraperVideo | null> {
-  const rows = await scrapeRows([videoUrl]);
+/** Fetch one video's stats through our views-scraper API.
+    `deadlineMs` bounds how long the caller waits for the async job —
+    the Instagram reels grid can take 90s+ on a slow profile, which would
+    eat the whole edge-function budget before any fallback runs. Callers
+    that have a fast fallback (e.g. Apify for IG) pass a short deadline. */
+export async function fetchVideoViaViewsScraper(videoUrl: string, deadlineMs: number = POLL_DEADLINE_MS): Promise<ScraperVideo | null> {
+  const rows = await scrapeRows([videoUrl], deadlineMs);
   const row = rows?.[0];
   if (!row || row.view_count === null || row.view_count === undefined) {
     if (row?.error) console.error("Views-scraper row error:", row.error);

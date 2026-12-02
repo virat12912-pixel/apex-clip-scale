@@ -154,7 +154,7 @@ serve(async (req) => {
         bio: undefined,
         message: isVerified
           ? "Verification successful! Code found in channel description."
-          : "Verification code not found in channel description. Please add it to your YouTube channel's About section and try again.",
+          : `Code ${account.verification_code} not found in channel description. Please add this exact code to your YouTube channel's About section and try again.`,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

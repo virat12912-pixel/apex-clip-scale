@@ -91,7 +91,13 @@ BEGIN
    OR f.status IN ('approved','paid') THEN RAISE EXCEPTION 'Campaign earnings are finalized or creator is disqualified'; END IF;
   IF p_views IS NULL OR p_views<=0 OR c.rate_unit<=0 THEN RAISE EXCEPTION 'Verified views must be positive'; END IF;
   IF spent>=c.total_budget THEN RAISE EXCEPTION 'Campaign budget is exhausted'; END IF;
-  earned := round((p_views::numeric/c.rate_unit)*c.rate_value,2);
+  -- F17: per-clip min_views (server-side). A clip earns only if its
+  -- verified views >= the campaign's min_views; below the threshold it is
+  -- approved with $0 earnings. Once qualified, ALL views count. The submit
+  -- path checks this client-side, but the admin approve path must enforce
+  -- it too so a below-threshold approval cannot credit earnings.
+  IF p_views < coalesce(c.min_views, 0) THEN earned := 0;
+  ELSE earned := round((p_views::numeric/c.rate_unit)*c.rate_value,2); END IF;
   IF c.max_earnings_per_post IS NOT NULL THEN earned:=least(earned,c.max_earnings_per_post); END IF;
   earned:=least(earned,c.total_budget-spent);
   delta:=earned;
@@ -130,11 +136,19 @@ BEGIN
   earned:=s.earnings;
   IF s.status='pending' THEN
    IF EXISTS(SELECT 1 FROM public.campaign_disqualifications WHERE user_id=s.creator_id AND campaign_id=c.id) THEN RAISE EXCEPTION 'Creator disqualified'; END IF;
-   earned:=round((p_views::numeric/c.rate_unit)*c.rate_value,2);
+   -- F17: same min_views gate on refresh of a pending clip — below the
+   -- threshold the pending estimate stays $0.
+   IF p_views < coalesce(c.min_views, 0) THEN earned:=0;
+   ELSE earned:=round((p_views::numeric/c.rate_unit)*c.rate_value,2); END IF;
    IF c.max_earnings_per_post IS NOT NULL THEN earned:=least(earned,c.max_earnings_per_post); END IF;
   ELSIF s.status='approved' AND c.status='active' AND (c.end_date IS NULL OR c.end_date>now()) AND
    coalesce(f.status::text,'') NOT IN ('approved','paid') AND NOT EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND status IN ('pending','approved','paid') AND (campaign_id=c.id OR campaign_id IS NULL)) THEN
-   earned:=round((greatest(p_views,s.views)::numeric/c.rate_unit)*c.rate_value,2);
+   -- F17: an approved clip only accrues more earnings while its effective
+   -- views stay at/above min_views. (A clip approved above threshold can
+   -- only grow via greatest(), so this is a safety net for clips approved
+   -- before the gate existed.)
+   IF greatest(p_views,s.views) < coalesce(c.min_views, 0) THEN earned:=s.earnings;
+   ELSE earned:=round((greatest(p_views,s.views)::numeric/c.rate_unit)*c.rate_value,2); END IF;
    IF c.max_earnings_per_post IS NOT NULL THEN earned:=least(earned,c.max_earnings_per_post); END IF;
    delta:=least(greatest(0,earned-s.earnings),greatest(0,c.total_budget-spent)); earned:=s.earnings+delta;
   END IF;
@@ -344,3 +358,34 @@ CREATE TRIGGER accounting_payout_guard BEFORE INSERT OR UPDATE OR DELETE ON publ
 CREATE TRIGGER accounting_clip_guard BEFORE UPDATE OR DELETE ON public.submissions FOR EACH ROW EXECUTE FUNCTION public.guard_accounting_write();
 CREATE TRIGGER accounting_campaign_guard BEFORE UPDATE ON public.campaigns FOR EACH ROW EXECUTE FUNCTION public.guard_accounting_write();
 CREATE TRIGGER accounting_final_guard BEFORE UPDATE ON public.final_submissions FOR EACH ROW EXECUTE FUNCTION public.guard_accounting_write();
+
+-- F16: auto-reject pending clips when a campaign is completed.
+-- Covers ALL completion paths (admin manual status change, budget
+-- exhaustion in accounting_clip, end_date pass in update-all-views) so no
+-- submission is ever left in limbo in a completed campaign.
+-- Sets app.accounting_rpc='on' for the transaction so the submission update
+-- passes guard_accounting_write (same mechanism the accounting RPCs use).
+CREATE OR REPLACE FUNCTION public.auto_reject_pending_on_campaign_complete()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.status = 'completed' AND OLD.status IS DISTINCT FROM 'completed' THEN
+    PERFORM set_config('app.accounting_rpc', 'on', true);
+    UPDATE public.submissions
+    SET status = 'rejected',
+        earnings = 0,
+        rejection_reason = 'Campaign ended before review'
+    WHERE campaign_id = NEW.id AND status = 'pending';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_auto_reject_pending_on_campaign_complete ON public.campaigns;
+CREATE TRIGGER trg_auto_reject_pending_on_campaign_complete
+AFTER UPDATE OF status ON public.campaigns
+FOR EACH ROW
+EXECUTE FUNCTION public.auto_reject_pending_on_campaign_complete();

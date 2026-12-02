@@ -648,27 +648,6 @@ export function useReprocessSubmission() {
   });
 }
 
-export function useUpdateSubmission() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ id, admin_notes }: { id: string; admin_notes?: string | null }) => {
-      const { data, error } = await supabase
-        .from("submissions")
-        .update({ admin_notes })
-        .eq("id", id)
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["submissions"] });
-    },
-  });
-}
-
 export function useDeleteSubmission() {
   const queryClient = useQueryClient();
 

@@ -202,7 +202,7 @@ serve(async (req) => {
         bio: undefined,
         message: isVerified 
           ? 'Verification successful! Code found in bio.' 
-          : 'Verification code not found in bio. Please add it and try again.'
+          : `Code ${account.verification_code} not found in bio. Please add this exact code to your Instagram bio and try again.`
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

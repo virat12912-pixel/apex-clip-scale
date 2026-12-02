@@ -109,6 +109,9 @@ function parseScrapedPayload(payload: string): ScrapedResult {
 }
 
 // ─── Method 0: Apify Instagram scraper (primary) ─────────────────────────
+// Timeout is bounded (45s client abort, 40s actor timeout) so a slow Apify
+// run cannot eat the whole edge-function budget. Apify reads this reel in
+// ~18s when warm; the old 210s timeout let one slow step kill the call.
 async function fetchViaApify(videoUrl: string): Promise<ScrapedResult | null> {
   const token = Deno.env.get("APIFY_API_TOKEN");
   if (!token) {
@@ -117,12 +120,12 @@ async function fetchViaApify(videoUrl: string): Promise<ScrapedResult | null> {
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 210000);
+  const timeout = setTimeout(() => controller.abort(), 45000);
 
   try {
     console.log("Trying Apify instagram-scraper for:", videoUrl);
     const response = await fetch(
-      "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items?timeout=200",
+      "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items?timeout=40",
       {
         method: "POST",
         headers: {
@@ -667,6 +670,13 @@ serve(async (req) => {
 
     console.log(`Fetching Instagram data for shortcode: ${reelId}`);
 
+    // Overall ladder budget: the edge function must answer inside ~60s.
+    // Each step checks the deadline before starting so a slow step cannot
+    // push the call past the budget (which surfaces as a 500, F15).
+    const ladderStartedAt = Date.now();
+    const LADDER_BUDGET_MS = 55_000;
+    const ladderExpired = () => Date.now() - ladderStartedAt >= LADDER_BUDGET_MS;
+
     // M-25: resolve the author for free via oEmbed (no key, no quota) and
     // check ownership BEFORE any paid call (Apify / SocialCrawl /
     // RapidAPI). Instagram reel URLs carry no author, so oEmbed is the
@@ -685,9 +695,12 @@ serve(async (req) => {
     // before any provider API. Instagram views from it are ROUNDED grid
     // values, so the success response below marks them `approximate`.
     // No request goes to any other scraper provider.
+    // F15: the reels grid can take 90s+ on a slow profile, so the scraper
+    // step gets a 20s deadline — if it cannot answer fast, Apify (which
+    // reads this reel in ~18s) runs instead of the call dying on a timeout.
     let scraperApproximate = false;
     let result: ScrapedResult | null = null;
-    const viaScraper = await fetchVideoViaViewsScraper(video_url);
+    const viaScraper = await fetchVideoViaViewsScraper(video_url, 20_000);
     if (viaScraper && viaScraper.views > 0) {
       result = {
         views: viaScraper.views,
@@ -700,12 +713,12 @@ serve(async (req) => {
     }
 
     // Method 0: Apify (primary provider)
-    if (!result || result.views <= 0) {
+    if ((!result || result.views <= 0) && !ladderExpired()) {
       result = await fetchViaApify(video_url);
     }
 
     // SocialCrawl single-post API (after Apify)
-    if (!result || result.views <= 0) {
+    if ((!result || result.views <= 0) && !ladderExpired()) {
       const socialResult = await fetchViaSocialCrawl(video_url);
       if (socialResult && (socialResult.views > 0 || socialResult.author)) {
         result = socialResult;
@@ -713,32 +726,32 @@ serve(async (req) => {
     }
 
     // Method 2: If the providers failed, try embed page
-    if (!result || result.views <= 0) {
+    if ((!result || result.views <= 0) && !ladderExpired()) {
       result = await fetchViaEmbed(reelId);
     }
 
-    if (!result || result.views <= 0) {
+    if ((!result || result.views <= 0) && !ladderExpired()) {
       const graphResult = await fetchViaGraphQL(reelId);
       if (graphResult && (graphResult.views > 0 || graphResult.author)) {
         result = graphResult;
       }
     }
 
-    if (!result || result.views <= 0) {
+    if ((!result || result.views <= 0) && !ladderExpired()) {
       const mobileResult = await fetchViaMobileApi(reelId);
       if (mobileResult && (mobileResult.views > 0 || mobileResult.author)) {
         result = mobileResult;
       }
     }
 
-    if (!result || result.views <= 0) {
+    if ((!result || result.views <= 0) && !ladderExpired()) {
       const htmlResult = await fetchViaHTMLScrape(reelId);
       if (htmlResult && (htmlResult.views > 0 || htmlResult.author)) {
         result = htmlResult;
       }
     }
 
-    if (!result || result.views <= 0) {
+    if ((!result || result.views <= 0) && !ladderExpired()) {
       const jinaResult = await fetchViaJinaProxy(reelId);
       if (jinaResult && (jinaResult.views > 0 || jinaResult.author)) {
         result = jinaResult;
@@ -749,7 +762,7 @@ serve(async (req) => {
     const apiKey = Deno.env.get("INSTAGRAM_API_KEY");
 
     // Method 6: Try instagram120 API (primary paid provider)
-    if ((!result || result.views <= 0) && apiKey) {
+    if ((!result || result.views <= 0) && apiKey && !ladderExpired()) {
       const ig120Result = await fetchViaInstagram120(reelId, apiKey);
       rapidApiErrorCode = ig120Result.errorCode;
 
@@ -759,7 +772,7 @@ serve(async (req) => {
     }
 
     // Method 7: Try original RapidAPI scraper21 as final fallback
-    if ((!result || result.views <= 0) && apiKey) {
+    if ((!result || result.views <= 0) && apiKey && !ladderExpired()) {
       const rapidApiResult = await fetchViaRapidApi(reelId, apiKey);
       rapidApiErrorCode = rapidApiResult.errorCode;
 
