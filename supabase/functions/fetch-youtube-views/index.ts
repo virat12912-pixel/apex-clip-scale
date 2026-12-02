@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, jsonResponse, signMetricsAssertion, type AuthContext } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
+import { fetchVideoViaViewsScraper } from "../_shared/scraper-api.ts";
 
 interface YouTubeRequest {
   video_url: string;
@@ -174,6 +175,24 @@ serve(async (req) => {
     // Method 2: If the free API failed, try Scrape Creators API (paid)
     if (!result || result.views <= 0) {
       result = await fetchViaScrapeCreators(video_url, videoId);
+    }
+
+    // Method 3: our own views-scraper API (Scrapling for Shorts, yt-dlp
+    // otherwise — no provider key needed). The ownership check below
+    // runs on the channel id it returns; a channel title alone never
+    // matches a stored account, so the id is what makes this path usable.
+    if (!result || result.views <= 0) {
+      const viaScraper = await fetchVideoViaViewsScraper(video_url);
+      if (viaScraper && viaScraper.views > 0) {
+        result = {
+          views: viaScraper.views,
+          likes: viaScraper.likes,
+          comments: viaScraper.comments,
+          author: viaScraper.author,
+          ownerIds: [viaScraper.authorChannelId, viaScraper.author].filter((v): v is string => typeof v === "string"),
+          description: viaScraper.description,
+        };
+      }
     }
 
     if (result && result.views > 0) {

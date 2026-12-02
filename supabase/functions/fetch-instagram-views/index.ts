@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, jsonResponse, signMetricsAssertion, timingSafeEqualString, type AuthContext } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
+import { fetchVideoViaViewsScraper } from "../_shared/scraper-api.ts";
 
 interface InstagramRequest {
   video_url: string;
@@ -760,6 +761,25 @@ serve(async (req) => {
       }
     }
 
+    // Method 8: our own views-scraper API (yt-dlp + Scrapling + the
+    // headless-Chromium reels grid). No provider key needed. Instagram
+    // views from it are ROUNDED grid values, so the success response
+    // below marks them `approximate`.
+    let scraperApproximate = false;
+    if (!result || result.views <= 0) {
+      const viaScraper = await fetchVideoViaViewsScraper(video_url);
+      if (viaScraper && viaScraper.views > 0) {
+        result = {
+          views: viaScraper.views,
+          likes: viaScraper.likes,
+          comments: viaScraper.comments,
+          author: viaScraper.author,
+          description: viaScraper.description,
+        };
+        scraperApproximate = viaScraper.approximate;
+      }
+    }
+
     if (result && result.views > 0) {
       if (!trustedInternal && auth && !await isAdminOrOwnVerifiedAccount(auth.serviceClient, auth.user.id, result.author)) {
         return jsonResponse({ success: false, error: "The video must belong to one of your verified Instagram accounts" }, 403, corsHeaders);
@@ -783,6 +803,8 @@ serve(async (req) => {
           comment_count: result.comments,
           author: result.author,
           description: result.description,
+          // Rounded grid values from our own scraper, never exact counts.
+          ...(scraperApproximate ? { approximate: true } : {}),
           metrics_assertion: metricsAssertion,
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } },

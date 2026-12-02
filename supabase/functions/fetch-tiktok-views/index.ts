@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, jsonResponse, signMetricsAssertion, type AuthContext } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
+import { fetchVideoViaViewsScraper } from "../_shared/scraper-api.ts";
 
 interface TikTokRequest {
   video_url: string;
@@ -188,7 +189,24 @@ serve(async (req) => {
     }
 
     // Try Scrape Creators API
-    const result = await fetchViaScrapeCreators(targetUrl);
+    let result = await fetchViaScrapeCreators(targetUrl);
+
+    // Our own views-scraper API (Scrapling first inside it — exact
+    // TikTok fields, no provider key needed). Second way of the ladder.
+    // Its `author` is the handle, which is what the ownership check
+    // below compares against the user's verified accounts.
+    if (!result || result.views <= 0) {
+      const viaScraper = await fetchVideoViaViewsScraper(targetUrl);
+      if (viaScraper && viaScraper.views > 0) {
+        result = {
+          views: viaScraper.views,
+          likes: viaScraper.likes,
+          comments: viaScraper.comments,
+          author: viaScraper.author,
+          description: viaScraper.description,
+        };
+      }
+    }
 
     // If we got stats, return them
     if (result && result.views > 0) {

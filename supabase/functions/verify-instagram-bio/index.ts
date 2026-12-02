@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, getOwnedSocialAccount, jsonResponse } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
+import { fetchProfileViaViewsScraper } from "../_shared/scraper-api.ts";
 
 function normalizeInstagramUsername(value: string): string {
   return value
@@ -133,6 +134,16 @@ serve(async (req) => {
     let bio = await fetchBioViaApify(cleanUsername);
     if (bio === null) {
       bio = await fetchInstagramBio(cleanUsername);
+    }
+
+    // Our own views-scraper API: it reads the profile bio text with its
+    // browser (no provider key needed). Same ladder as the fetch
+    // functions — the bio text is what the code check below searches.
+    if (bio === null) {
+      const viaScraper = await fetchProfileViaViewsScraper(cleanUsername);
+      if (viaScraper && viaScraper.bio !== null) {
+        bio = viaScraper.bio;
+      }
     }
 
     if (bio === null) {
