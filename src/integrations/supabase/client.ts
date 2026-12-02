@@ -3,8 +3,16 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+// Re-pointed 2026-12-03 to the new Supabase project okkdpeoykzkunkqiback,
+// which Muse controls directly (Lovable's integration still points at the
+// old htkcortbngtlkjkmgbca project, whose edge functions cannot be
+// redeployed - Lovable publish does not update them and the agent is out
+// of credits). The Lovable-injected env vars are deliberately ignored
+// here so the live site talks to the new project. If the Lovable
+// Supabase connection is ever switched to okkdpeoykzkunkqiback, this
+// override can be removed and the env vars used again.
+const SUPABASE_URL = 'https://okkdpeoykzkunkqiback.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lOX0q9pDpsGBv218Z3xh0A_24rxKnpn';
 
 /** True when the published build actually carries the Supabase values. */
 export const supabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);

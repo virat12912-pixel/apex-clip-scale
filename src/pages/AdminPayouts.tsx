@@ -33,7 +33,7 @@ const AdminPayouts = () => {
   const handleAction = async (id: string, action: "approve" | "paid" | "reject") => {
     try {
       const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/process-payout`,
+        `https://okkdpeoykzkunkqiback.supabase.co/functions/v1/process-payout`,
         {
           method: "POST",
           headers: {
