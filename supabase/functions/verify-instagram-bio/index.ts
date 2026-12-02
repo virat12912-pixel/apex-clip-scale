@@ -169,25 +169,44 @@ serve(async (req) => {
     
     console.log('Verifying Instagram bio for:', cleanUsername);
 
-    let bio = await fetchBioViaApify(cleanUsername);
-    if (bio === null) {
-      bio = await fetchBioViaSocialCrawl(cleanUsername);
-    }
-    if (bio === null) {
-      bio = await fetchInstagramBio(cleanUsername);
-    }
-
-    // Our own views-scraper API: it reads the profile bio text with its
-    // browser (no provider key needed). Same ladder as the fetch
-    // functions — the bio text is what the code check below searches.
-    if (bio === null) {
-      const viaScraper = await fetchProfileViaViewsScraper(cleanUsername);
-      if (viaScraper && viaScraper.bio !== null) {
-        bio = viaScraper.bio;
+    // Check the verification code against EACH method's bio in order.
+    // Provider caches (e.g. SocialCrawl caches profiles for 900s) can
+    // serve a STALE bio right after the user updated theirs, so a code
+    // that is live in the bio may be missing from the first bio we get.
+    // A code found in ANY method's bio verifies the account; only fail
+    // with "code not found" once every method's bio has been checked.
+    // Stop at the first match so we don't spend extra provider credits.
+    const codeLower = cleanCode.toLocaleLowerCase();
+    let fetchedAnyBio = false;
+    let isVerified = false;
+    const bioFetchers: Array<{ name: string; run: () => Promise<string | null> }> = [
+      { name: "Apify", run: () => fetchBioViaApify(cleanUsername) },
+      { name: "SocialCrawl", run: () => fetchBioViaSocialCrawl(cleanUsername) },
+      { name: "ScrapeCreators", run: () => fetchInstagramBio(cleanUsername) },
+      // Our own views-scraper API: it reads the profile bio text with its
+      // browser (no provider key needed). Same ladder as the fetch
+      // functions — the bio text is what the code check below searches.
+      {
+        name: "views-scraper",
+        run: async () => {
+          const viaScraper = await fetchProfileViaViewsScraper(cleanUsername);
+          return viaScraper?.bio ?? null;
+        },
+      },
+    ];
+    for (const fetcher of bioFetchers) {
+      const bio = await fetcher.run();
+      if (bio === null) continue;
+      fetchedAnyBio = true;
+      if (bio.toLocaleLowerCase().includes(codeLower)) {
+        console.log(`Verification code found in bio via ${fetcher.name}`);
+        isVerified = true;
+        break;
       }
+      console.log(`Verification code not in bio via ${fetcher.name}, trying next method`);
     }
 
-    if (bio === null) {
+    if (!fetchedAnyBio) {
       return new Response(
         JSON.stringify({ 
           success: false, 
@@ -197,9 +216,6 @@ serve(async (req) => {
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
-
-    // Check if verification code is in bio
-    const isVerified = bio.toLocaleLowerCase().includes(cleanCode.toLocaleLowerCase());
 
     // C-02: the verdict is written server-side, only on success, via the
     // service-role client. The frontend must no longer write `verified`
