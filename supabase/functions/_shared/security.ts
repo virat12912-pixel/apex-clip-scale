@@ -1,13 +1,19 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createLogger } from "./logger.ts";
+
+// A client built by createClient() without database types resolves to exactly
+// this shape. Naming it directly keeps .from()/.rpc() results usable:
+// `Client` instead collapses the schema generics to
+// `never`, which makes every query result untypeable.
+export type Client = SupabaseClient<any, "public", "public", any, any>;
 
 const log = createLogger("security");
 
 export interface AuthContext {
   user: { id: string };
   authorization: string;
-  serviceClient: ReturnType<typeof createClient>;
-  userClient: ReturnType<typeof createClient>;
+  serviceClient: Client;
+  userClient: Client;
   /** True when the caller's profiles.is_banned is set (audit M-27). */
   banned: boolean;
 }
@@ -69,7 +75,7 @@ export function timingSafeEqualString(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function hasRole(serviceClient: ReturnType<typeof createClient>, userId: string, role: string) {
+export async function hasRole(serviceClient: Client, userId: string, role: string) {
   const { data, error } = await serviceClient.rpc("has_role", {
     _user_id: userId,
     _role: role,
@@ -78,7 +84,7 @@ export async function hasRole(serviceClient: ReturnType<typeof createClient>, us
 }
 
 export async function getOwnedSocialAccount(
-  serviceClient: ReturnType<typeof createClient>,
+  serviceClient: Client,
   userId: string,
   accountId: unknown,
   platform: string,

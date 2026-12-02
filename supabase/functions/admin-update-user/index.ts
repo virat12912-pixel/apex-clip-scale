@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { authenticateRequest, hasRole, jsonResponse } from "../_shared/security.ts";
+import { authenticateRequest, hasRole, jsonResponse, type Client } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 
 Deno.serve(async (req) => {
@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
 
 /** True when the target holds the admin role and is the only admin. */
 async function isLastAdmin(
-  supabase: ReturnType<typeof createClient>,
+  supabase: Client,
   userId: string,
 ): Promise<boolean> {
   const { data: roles } = await supabase

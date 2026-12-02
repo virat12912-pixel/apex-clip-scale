@@ -137,15 +137,14 @@ async function fetchTikTokProfile(username: string): Promise<unknown | null> {
   }
 }
 
-function respond(body: JsonObject, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
 Deno.serve(async (req) => {
   const corsHeaders = corsHeadersForRequest(req);
+  // Defined per request so the response carries this request's CORS headers.
+  const respond = (body: JsonObject, status = 200): Response =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ success: false, error: "Method not allowed" }, 405);
 
