@@ -26,66 +26,6 @@ function extractYouTubeVideoId(url: string): string | null {
   return null;
 }
 
-// Fetch YouTube video stats using Scrape Creators API
-async function fetchViaScrapeCreators(videoUrl: string, videoId: string): Promise<{ views: number; likes: number; comments: number; author: string | null; ownerIds: string[]; description: string | null } | null> {
-  try {
-    const apiKey = Deno.env.get('SCRAPE_CREATORS_API_KEY');
-    if (!apiKey) return null;
-    console.log("Trying Scrape Creators API...");
-    
-    // Try with full URL first, then with video ID
-    let apiUrl = `https://api.scrapecreators.com/v1/youtube/video?url=${encodeURIComponent(videoUrl)}`;
-    let response = await fetch(apiUrl, {
-      method: "GET",
-      headers: {
-        "x-api-key": apiKey,
-        "Accept": "application/json",
-      },
-    });
-
-    // If URL doesn't work, try with video ID
-    if (!response.ok) {
-      apiUrl = `https://api.scrapecreators.com/v1/youtube/video?id=${encodeURIComponent(videoId)}`;
-      response = await fetch(apiUrl, {
-        method: "GET",
-        headers: {
-          "x-api-key": apiKey,
-          "Accept": "application/json",
-        },
-      });
-    }
-
-    if (!response.ok) {
-      console.error("Scrape Creators API error:", response.status);
-      const errorText = await response.text();
-      console.error("Error response:", errorText);
-      return null;
-    }
-
-    const data = await response.json();
-    
-    if (!data || data.success === false) {
-      console.error("Scrape Creators returned error");
-      return null;
-    }
-
-    const result = {
-      views: data.viewCountInt || 0,
-      likes: data.likeCountInt || 0,
-      comments: data.commentCountInt || 0,
-      author: data.channel?.title || null,
-      ownerIds: [data.channel?.id, data.channel?.handle, data.channel?.customUrl].filter((v): v is string => typeof v === "string"),
-      description: data.title || null,
-    };
-
-    console.log("Scrape Creators success - views:", result.views, "likes:", result.likes, "comments:", result.comments);
-    return result;
-  } catch (error) {
-    console.error("Scrape Creators error:", error);
-    return null;
-  }
-}
-
 // Fetch YouTube video stats via the free YouTube Data API (quota-based,
 // not billed per call). Returns the channel ids needed for the ownership
 // check, so this is the cheapest way to resolve the author.
@@ -127,7 +67,7 @@ serve(async (req) => {
     // M-27: banned callers cannot fetch metrics.
     if (auth.banned) return jsonResponse({ success: false, error: "This account is banned" }, 403, corsHeaders);
     // B-11: per-user rate limit BEFORE any paid scraper call, so one
-    // account cannot burn the Scrape Creators quota in a burst.
+    // account cannot burn the provider quota in a burst.
     const rateLimit = checkRateLimit(`fetch-youtube-views:${auth.user.id}`);
     if (!rateLimit.allowed) {
       return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait a moment and try again." }, 429, { ...corsHeaders, "Retry-After": String(rateLimit.retryAfterSeconds) });
@@ -161,38 +101,33 @@ serve(async (req) => {
 
     console.log("Fetching YouTube data for video ID:", videoId);
 
-    // M-25: the YouTube Data API is the cheapest way to resolve the
-    // author (free quota, and it returns stats too), so it runs FIRST and
-    // the ownership check happens on its channel ids BEFORE any paid call.
-    // A YouTube watch URL carries no channel id, so no free pre-check is
-    // possible without this call. Only if it is unavailable or returns
-    // nothing do we fall back to the paid Scrape Creators API — and then
-    // ownership is checked on that result before anything is returned
-    // (documented fallback: the paid call is the only way to learn the
-    // author when the free API is down).
-    let result = await fetchViaYouTubeApi(videoId);
-
-    // Method 2: If the free API failed, try Scrape Creators API (paid)
-    if (!result || result.views <= 0) {
-      result = await fetchViaScrapeCreators(video_url, videoId);
+    // LADDER IS SCRAPER-FIRST: our own views-scraper API (Scrapling
+    // for Shorts, yt-dlp otherwise — no provider key needed) runs
+    // before the YouTube Data API. The ownership check below runs on
+    // the channel id it returns; a channel title alone never matches a
+    // stored account, so the id is what makes this path usable. No
+    // request goes to any other scraper provider.
+    let result: { views: number; likes: number; comments: number; author: string | null; ownerIds: string[]; description: string | null } | null = null;
+    const viaScraper = await fetchVideoViaViewsScraper(video_url);
+    if (viaScraper && viaScraper.views > 0) {
+      result = {
+        views: viaScraper.views,
+        likes: viaScraper.likes,
+        comments: viaScraper.comments,
+        author: viaScraper.author,
+        ownerIds: [viaScraper.authorChannelId, viaScraper.author].filter((v): v is string => typeof v === "string"),
+        description: viaScraper.description,
+      };
     }
 
-    // Method 3: our own views-scraper API (Scrapling for Shorts, yt-dlp
-    // otherwise — no provider key needed). The ownership check below
-    // runs on the channel id it returns; a channel title alone never
-    // matches a stored account, so the id is what makes this path usable.
+    // Method 2: the free YouTube Data API (quota-based, not billed per
+    // call). It returns the channel ids needed for the ownership check.
+    // A YouTube watch URL carries no channel id, so no free pre-check
+    // is possible without this call. Only if the scraper is unavailable
+    // or returns nothing do we fall back to it — and then ownership is
+    // checked on that result before anything is returned.
     if (!result || result.views <= 0) {
-      const viaScraper = await fetchVideoViaViewsScraper(video_url);
-      if (viaScraper && viaScraper.views > 0) {
-        result = {
-          views: viaScraper.views,
-          likes: viaScraper.likes,
-          comments: viaScraper.comments,
-          author: viaScraper.author,
-          ownerIds: [viaScraper.authorChannelId, viaScraper.author].filter((v): v is string => typeof v === "string"),
-          description: viaScraper.description,
-        };
-      }
+      result = await fetchViaYouTubeApi(videoId);
     }
 
     if (result && result.views > 0) {

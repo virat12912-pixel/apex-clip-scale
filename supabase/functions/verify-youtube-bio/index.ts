@@ -1,54 +1,62 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, getOwnedSocialAccount, jsonResponse } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
+import { fetchProfileBioViaViewsScraper } from "../_shared/scraper-api.ts";
 
-// Fetch YouTube channel description using Scrape Creators API
-async function fetchYouTubeDescription(username: string): Promise<string | null> {
+// Fetch YouTube channel description through our own views-scraper API.
+// FIRST in the ladder. The scraper cannot read channel descriptions
+// (yt-dlp is bot-blocked for YouTube on its host and Scrapling does not
+// serve channel bios), so it fails fast and returns null — the caller
+// then falls through to the YouTube Data API. The call is still made:
+// scraper-first is the rule, and a fast null costs nothing.
+async function fetchDescriptionViaViewsScraper(username: string): Promise<string | null> {
+  const viaScraper = await fetchProfileBioViaViewsScraper("youtube", username);
+  if (viaScraper?.bio) console.log("Found description via views-scraper");
+  return viaScraper?.bio ?? null;
+}
+
+// Fetch YouTube channel description via the official YouTube Data API
+// (free quota, not billed per call). Resolves the stored account name
+// to a channel: a UC… id goes by `id`, a handle by `forHandle`, anything
+// else falls back to the legacy `forUsername` lookup.
+async function fetchDescriptionViaYouTubeApi(username: string): Promise<string | null> {
   try {
-    const apiKey = Deno.env.get('SCRAPE_CREATORS_API_KEY');
-    if (!apiKey) return null;
-    const cleanUsername = username.replace(/^@/, '').trim();
-    
-    // Handle different YouTube URL formats
-    let channelId = cleanUsername;
-    
-    // If it's a full URL, extract the channel ID or handle
-    if (cleanUsername.includes('youtube.com') || cleanUsername.includes('youtu.be')) {
-      const urlMatch = cleanUsername.match(/(?:youtube\.com\/(?:c\/|channel\/|user\/|@))([^/\s]+)/);
-      if (urlMatch) {
-        channelId = urlMatch[1];
-      }
-    }
-    
-    const apiUrl = `https://api.scrapecreators.com/v1/youtube/channel?channel=${encodeURIComponent(channelId)}`;
-    
-    console.log('Fetching YouTube channel via Scrape Creators API:', channelId);
-
-    const response = await fetch(apiUrl, {
-      method: 'GET',
-      headers: {
-        'x-api-key': apiKey,
-      },
-    });
-
-    if (!response.ok) {
-      console.error('Scrape Creators API error:', response.status);
-      const errorText = await response.text();
-      console.error('Error response:', errorText);
+    const apiKey = Deno.env.get("YOUTUBE_API_KEY");
+    if (!apiKey) {
+      console.log("YOUTUBE_API_KEY not configured, skipping YouTube Data API");
       return null;
     }
-
-    const data = await response.json();
-    const description = data?.description || null;
-    
-    if (description !== null && description !== undefined) {
-      console.log('Found description via Scrape Creators API');
-      return description;
+    const clean = username.replace(/^@/, "").trim();
+    const attempts: Array<{ label: string; query: string }> = [];
+    if (/^UC[0-9A-Za-z_-]{22}$/.test(clean)) {
+      attempts.push({ label: "id", query: `id=${encodeURIComponent(clean)}` });
     }
-
+    attempts.push({ label: "forHandle", query: `forHandle=${encodeURIComponent("@" + clean)}` });
+    attempts.push({ label: "forUsername", query: `forUsername=${encodeURIComponent(clean)}` });
+    for (const attempt of attempts) {
+      console.log(`Fetching YouTube channel via Data API (${attempt.label}):`, clean);
+      const response = await fetch(
+        `https://www.googleapis.com/youtube/v3/channels?part=snippet&${attempt.query}&key=${apiKey}`,
+        { method: "GET" },
+      );
+      if (!response.ok) {
+        console.error(`YouTube Data API error [${attempt.label}]:`, response.status);
+        await response.text();
+        continue;
+      }
+      const data = await response.json();
+      const item = data?.items?.[0];
+      if (!item) continue;
+      const description = item?.snippet?.description ?? null;
+      if (description !== null && description !== undefined) {
+        console.log(`Found description via YouTube Data API (${attempt.label})`);
+        return description;
+      }
+      return null;
+    }
     return null;
   } catch (error) {
-    console.error('Scrape Creators API error:', error);
+    console.error("YouTube Data API error:", error);
     return null;
   }
 }
@@ -67,26 +75,55 @@ serve(async (req) => {
     const { account_id } = await req.json();
     const account = await getOwnedSocialAccount(auth.serviceClient, auth.user.id, account_id, "youtube");
     if (!account) return jsonResponse({ success: false, error: "YouTube account was not found or is already verified" }, 400, corsHeaders);
-    const cleanUsername = account.username.replace(/^@/, "").trim();
+    const rawUsername = account.username.replace(/^@/, "").trim();
+
+    // Handle different YouTube URL formats: a full URL stores the
+    // channel id / handle; a plain handle or id is used as-is.
+    let cleanUsername = rawUsername;
+    if (cleanUsername.includes("youtube.com") || cleanUsername.includes("youtu.be")) {
+      const urlMatch = cleanUsername.match(/(?:youtube\.com\/(?:c\/|channel\/|user\/|@))([^/\s]+)/);
+      if (urlMatch) cleanUsername = urlMatch[1];
+    }
 
     console.log("Verifying YouTube channel for:", cleanUsername);
 
-    const description = await fetchYouTubeDescription(cleanUsername);
+    // Check the verification code against EACH method's description in
+    // order, same as verify-instagram-bio / verify-tiktok-bio: a code
+    // found in ANY method's description verifies the account; only fail
+    // with "code not found" once every method's description has been
+    // checked. Stop at the first match.
+    // LADDER IS SCRAPER-FIRST: our own scraper is free, so it runs
+    // before the YouTube Data API. No request goes to any other
+    // scraper provider.
+    const codeLower = account.verification_code.trim().toLocaleLowerCase();
+    let fetchedAnyDescription = false;
+    let isVerified = false;
+    const descriptionFetchers: Array<{ name: string; run: () => Promise<string | null> }> = [
+      { name: "views-scraper", run: () => fetchDescriptionViaViewsScraper(cleanUsername) },
+      { name: "YouTube Data API", run: () => fetchDescriptionViaYouTubeApi(cleanUsername) },
+    ];
+    for (const fetcher of descriptionFetchers) {
+      const description = await fetcher.run();
+      if (description === null) continue;
+      fetchedAnyDescription = true;
+      if (description.toLocaleLowerCase().includes(codeLower)) {
+        console.log(`Verification code found in description via ${fetcher.name}`);
+        isVerified = true;
+        break;
+      }
+      console.log(`Verification code not in description via ${fetcher.name}, trying next method`);
+    }
 
-    if (description === null) {
+    if (!fetchedAnyDescription) {
       return new Response(
-        JSON.stringify({ 
-          success: false, 
+        JSON.stringify({
+          success: false,
           error: "Could not fetch YouTube channel. Please make sure the channel name or handle is correct and try again.",
           error_code: "fetch_failed"
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-
-    // Check if verification code is in description.
-    // B-25: case-insensitive includes, matching verify-instagram-bio.
-    const isVerified = description.toLocaleLowerCase().includes(account.verification_code.toLocaleLowerCase());
 
     // C-02: the verdict is written server-side, only on success, via the
     // service-role client. The frontend must no longer write `verified`

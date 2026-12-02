@@ -104,51 +104,6 @@ async function fetchBioViaSocialCrawl(username: string): Promise<string | null> 
   }
 }
 
-// Fetch Instagram bio using Scrape Creators API (fallback)
-
-async function fetchInstagramBio(username: string): Promise<string | null> {
-  try {
-    const apiKey = Deno.env.get('SCRAPE_CREATORS_API_KEY');
-    if (!apiKey) return null;
-    const cleanUsername = username.replace(/^@/, '');
-    const apiUrl = `https://api.scrapecreators.com/v1/instagram/profile?username=${encodeURIComponent(cleanUsername)}`;
-    
-    console.log('Fetching Instagram profile via Scrape Creators API:', cleanUsername);
-
-    const response = await fetch(apiUrl, {
-      method: 'GET',
-      headers: {
-        'x-api-key': apiKey,
-      },
-    });
-
-    if (!response.ok) {
-      console.error('Scrape Creators API error:', response.status);
-      const errorText = await response.text();
-      console.error('Error response:', errorText);
-      
-      if (response.status === 429) {
-        return null;
-      }
-      
-      return null;
-    }
-
-    const data = await response.json();
-    const bio = data?.data?.user?.biography || data?.data?.biography || null;
-    
-    if (bio !== null && bio !== undefined) {
-      console.log('Found bio via Scrape Creators API');
-      return bio;
-    }
-
-    return null;
-  } catch (error) {
-    console.error('Scrape Creators API error:', error);
-    return null;
-  }
-}
-
 serve(async (req) => {
   const corsHeaders = corsHeadersForRequest(req);
   if (req.method === 'OPTIONS') {
@@ -176,16 +131,15 @@ serve(async (req) => {
     // A code found in ANY method's bio verifies the account; only fail
     // with "code not found" once every method's bio has been checked.
     // Stop at the first match so we don't spend extra provider credits.
+    // LADDER IS SCRAPER-FIRST: our own scraper is free, so it runs
+    // before any provider API. No request goes to any other scraper
+    // provider.
     const codeLower = cleanCode.toLocaleLowerCase();
     let fetchedAnyBio = false;
     let isVerified = false;
     const bioFetchers: Array<{ name: string; run: () => Promise<string | null> }> = [
-      { name: "Apify", run: () => fetchBioViaApify(cleanUsername) },
-      { name: "SocialCrawl", run: () => fetchBioViaSocialCrawl(cleanUsername) },
-      { name: "ScrapeCreators", run: () => fetchInstagramBio(cleanUsername) },
-      // Our own views-scraper API: it reads the profile bio text with its
-      // browser (no provider key needed). Same ladder as the fetch
-      // functions — the bio text is what the code check below searches.
+      // Our own views-scraper API: it reads the profile bio text with
+      // its browser (no provider key needed). FIRST — it is free.
       {
         name: "views-scraper",
         run: async () => {
@@ -193,6 +147,8 @@ serve(async (req) => {
           return viaScraper?.bio ?? null;
         },
       },
+      { name: "Apify", run: () => fetchBioViaApify(cleanUsername) },
+      { name: "SocialCrawl", run: () => fetchBioViaSocialCrawl(cleanUsername) },
     ];
     for (const fetcher of bioFetchers) {
       const bio = await fetcher.run();

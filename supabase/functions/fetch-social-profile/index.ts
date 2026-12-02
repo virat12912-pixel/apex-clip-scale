@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { z } from "npm:zod@3.25.76";
+import { fetchProfileBioViaViewsScraper } from "../_shared/scraper-api.ts";
 
 const ProfileRequest = z.object({
   platform: z.enum(["tiktok", "instagram"]),
@@ -78,61 +79,101 @@ function parseProfileData(raw: unknown, platform: "tiktok" | "instagram") {
   return { followers_count: followersCount, bio_links: validLinks };
 }
 
+// LADDER IS SCRAPER-FIRST: our own views-scraper API is free, so it
+// runs before any provider API. No request goes to any other scraper
+// provider. The scraper result is normalized into the shape
+// parseProfileData reads (bio link via `externalUrl`, followers via
+// `followers_count` — the scraper has no Instagram follower count, so
+// that stays null and Apify supplies it when it runs).
 async function fetchInstagramProfile(username: string): Promise<unknown | null> {
-  const token = Deno.env.get("APIFY_API_TOKEN");
-  if (token) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
-    try {
-      const response = await fetch(
-        "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?timeout=55",
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ usernames: [username] }),
-          signal: controller.signal,
-        },
-      );
-      if (response.ok) {
-        const items: unknown = await response.json();
-        if (Array.isArray(items) && items[0]) return items[0];
-      } else {
-        console.error("Instagram profile lookup via Apify failed with status", response.status);
-      }
-    } catch (error) {
-      console.error("Instagram profile lookup via Apify failed:", error);
-    } finally {
-      clearTimeout(timeout);
-    }
+  const viaScraper = await fetchProfileBioViaViewsScraper("instagram", username);
+  if (viaScraper && (viaScraper.bioLink !== null || viaScraper.bio !== null)) {
+    console.log("Instagram profile lookup via views-scraper");
+    return { externalUrl: viaScraper.bioLink, followers_count: null };
   }
 
-  const apiKey = Deno.env.get("SCRAPE_CREATORS_API_KEY");
-  if (!apiKey) return null;
+  const token = Deno.env.get("APIFY_API_TOKEN");
+  if (!token) return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
   try {
     const response = await fetch(
-      `https://api.scrapecreators.com/v1/instagram/profile?username=${encodeURIComponent(username)}`,
-      { headers: { "x-api-key": apiKey, Accept: "application/json" } },
+      "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?timeout=55",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ usernames: [username] }),
+        signal: controller.signal,
+      },
     );
-    if (!response.ok) return null;
-    return await response.json();
+    if (response.ok) {
+      const items: unknown = await response.json();
+      if (Array.isArray(items) && items[0]) return items[0];
+    } else {
+      console.error("Instagram profile lookup via Apify failed with status", response.status);
+    }
   } catch (error) {
-    console.error("Instagram profile lookup fallback failed:", error);
-    return null;
+    console.error("Instagram profile lookup via Apify failed:", error);
+  } finally {
+    clearTimeout(timeout);
   }
+  return null;
 }
 
+// TikTok profile: scraper first (bio + bio link + follower count via
+// Scrapling), then ReefAPI user_profile (exact follower count). The
+// scraper result is normalized into the shape parseProfileData reads
+// (`user.stats.followerCount`, `user.bioLink.link`).
 async function fetchTikTokProfile(username: string): Promise<unknown | null> {
-  const apiKey = Deno.env.get("SCRAPE_CREATORS_API_KEY");
-  if (!apiKey) return null;
+  const viaScraper = await fetchProfileBioViaViewsScraper("tiktok", username);
+  if (viaScraper && (viaScraper.bio !== null || viaScraper.bioLink !== null || viaScraper.followers !== null)) {
+    console.log("TikTok profile lookup via views-scraper");
+    return {
+      user: {
+        stats: { followerCount: viaScraper.followers },
+        bioLink: viaScraper.bioLink ? { link: viaScraper.bioLink } : null,
+      },
+    };
+  }
+
+  const apiKey = Deno.env.get("REEF_API_KEY");
+  if (!apiKey) {
+    console.log("REEF_API_KEY not configured, skipping ReefAPI");
+    return null;
+  }
   try {
-    const response = await fetch(
-      `https://api.scrapecreators.com/v1/tiktok/profile?uniqueId=${encodeURIComponent(username)}`,
-      { headers: { "x-api-key": apiKey, Accept: "application/json" } },
-    );
-    if (!response.ok) return null;
-    return await response.json();
+    const response = await fetch("https://api.reefapi.com/tiktok/v1/user_profile", {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ username }),
+    });
+    if (!response.ok) {
+      console.error("TikTok profile lookup via ReefAPI failed with status", response.status);
+      return null;
+    }
+    const data = await response.json();
+    const stats = data?.data?.stats ?? {};
+    const statsV2 = data?.data?.statsV2 ?? {};
+    const num = (value: unknown): number | null => {
+      const n = typeof value === "string" ? Number.parseInt(value, 10) : Number(value);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const followers = num(stats.follower_count ?? statsV2.followerCount);
+    const bioLinkRaw = data?.data?.bioLink ?? data?.data?.bio_link ?? data?.data?.website ?? null;
+    const bioLink = typeof bioLinkRaw === "string" ? bioLinkRaw : null;
+    if (followers === null && bioLink === null) return null;
+    return {
+      user: {
+        stats: { followerCount: followers },
+        bioLink: bioLink ? { link: bioLink } : null,
+      },
+    };
   } catch (error) {
-    console.error("TikTok profile lookup failed:", error);
+    console.error("TikTok profile lookup via ReefAPI failed:", error);
     return null;
   }
 }

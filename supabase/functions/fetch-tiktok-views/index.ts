@@ -73,62 +73,10 @@ async function expandShortUrl(shortUrl: string): Promise<string> {
   return currentUrl;
 }
 
-// Scrape Creators API
-async function fetchViaScrapeCreators(videoUrl: string): Promise<{ views: number; likes: number; comments: number; author: string | null; description: string | null } | null> {
-  try {
-    const apiKey = Deno.env.get('SCRAPE_CREATORS_API_KEY');
-    if (!apiKey) return null;
-    console.log("Trying Scrape Creators API...");
-    
-    const apiUrl = `https://api.scrapecreators.com/v2/tiktok/video?url=${encodeURIComponent(videoUrl)}`;
-    const response = await fetch(apiUrl, {
-      method: "GET",
-      headers: {
-        "x-api-key": apiKey,
-        "Accept": "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      console.error("Scrape Creators API error:", response.status);
-      const errorText = await response.text();
-      console.error("Error response:", errorText);
-      return null;
-    }
-
-    const data = await response.json();
-    
-    if (!data?.aweme_detail) {
-      console.error("Scrape Creators returned no aweme_detail");
-      return null;
-    }
-
-    const awemeDetail = data.aweme_detail;
-    const statistics = awemeDetail.statistics || {};
-    const author = awemeDetail.author || {};
-
-    const result = {
-      views: statistics.play_count || 0,
-      likes: statistics.digg_count || 0,
-      comments: statistics.comment_count || 0,
-      author: author.unique_id || null,
-      description: awemeDetail.desc || null,
-    };
-
-    console.log("Scrape Creators success - views:", result.views, "likes:", result.likes, "comments:", result.comments);
-    return result;
-  } catch (error) {
-    console.error("Scrape Creators error:", error);
-    return null;
-  }
-}
-
-
 // ReefAPI (the site's own key) — TikTok video detail. Counts are
 // rounded to 3 significant digits at large sizes, so a win here is
-// marked approximate in the response. Third way of the ladder: after
-// the exact routes (ScrapeCreators, scraper/Scrapling), before the
-// direct fallbacks.
+// marked approximate in the response. Second way of the ladder: after
+// our own scraper, before the direct fallbacks.
 async function fetchViaReefAPI(videoId: string): Promise<{ views: number; likes: number; comments: number; author: string | null; description: string | null } | null> {
   try {
     const apiKey = Deno.env.get("REEF_API_KEY");
@@ -191,7 +139,7 @@ serve(async (req) => {
     // M-27: banned callers cannot fetch metrics.
     if (auth.banned) return jsonResponse({ success: false, error: "This account is banned" }, 403, corsHeaders);
     // B-11: per-user rate limit BEFORE any paid scraper call, so one
-    // account cannot burn the Scrape Creators quota in a burst.
+    // account cannot burn the provider quota in a burst.
     const rateLimit = checkRateLimit(`fetch-tiktok-views:${auth.user.id}`);
     if (!rateLimit.allowed) {
       return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait a moment and try again." }, 429, { ...corsHeaders, "Retry-After": String(rateLimit.retryAfterSeconds) });
@@ -229,7 +177,7 @@ serve(async (req) => {
       return jsonResponse({ success: false, error: "Could not extract video ID from URL", error_code: "invalid_url" }, 400, corsHeaders);
     }
 
-    // M-25: check ownership BEFORE the paid Scrape Creators call, using
+    // M-25: check ownership BEFORE the paid ReefAPI call, using
     // the author handle already in the URL (free). Bare /video/<id> links
     // carry no handle, so for those the paid call still runs first and
     // ownership is checked on its returned author below — documented
@@ -243,28 +191,25 @@ serve(async (req) => {
       targetUrl = "https://" + targetUrl;
     }
 
-    // Try Scrape Creators API
-    let result = await fetchViaScrapeCreators(targetUrl);
-
-    // Our own views-scraper API (Scrapling first inside it — exact
-    // TikTok fields, no provider key needed). Second way of the ladder.
-    // Its `author` is the handle, which is what the ownership check
-    // below compares against the user's verified accounts.
-    if (!result || result.views <= 0) {
-      const viaScraper = await fetchVideoViaViewsScraper(targetUrl);
-      if (viaScraper && viaScraper.views > 0) {
-        result = {
-          views: viaScraper.views,
-          likes: viaScraper.likes,
-          comments: viaScraper.comments,
-          author: viaScraper.author,
-          description: viaScraper.description,
-        };
-      }
+    // LADDER IS SCRAPER-FIRST: our own views-scraper API (Scrapling
+    // first inside it — exact TikTok fields, no provider key needed)
+    // runs before any provider API. Its `author` is the handle, which
+    // is what the ownership check below compares against the user's
+    // verified accounts. No request goes to any other scraper provider.
+    let result: { views: number; likes: number; comments: number; author: string | null; description: string | null } | null = null;
+    const viaScraper = await fetchVideoViaViewsScraper(targetUrl);
+    if (viaScraper && viaScraper.views > 0) {
+      result = {
+        views: viaScraper.views,
+        likes: viaScraper.likes,
+        comments: viaScraper.comments,
+        author: viaScraper.author,
+        description: viaScraper.description,
+      };
     }
 
     // ReefAPI — rounded counts, so a win here is marked approximate.
-    // Third way of the ladder, after the exact routes.
+    // Second way of the ladder, after the scraper.
     let approximate = false;
     if (!result || result.views <= 0) {
       const videoId = extractVideoId(targetUrl);

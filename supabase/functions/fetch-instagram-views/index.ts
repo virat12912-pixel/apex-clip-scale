@@ -225,71 +225,6 @@ async function fetchViaSocialCrawl(videoUrl: string): Promise<ScrapedResult | nu
   }
 }
 
-// ─── Method 1: Scrape Creators API ───────────────────────────────────────
-
-async function fetchViaScrapeCreators(videoUrl: string, shortcode: string): Promise<ScrapedResult | null> {
-  try {
-    const apiKey = Deno.env.get('SCRAPE_CREATORS_API_KEY');
-    if (!apiKey) return null;
-    console.log("Trying Scrape Creators API...");
-    
-    // Try with full URL first, then with shortcode
-    const apiUrl = `https://api.scrapecreators.com/v1/instagram/post?url=${encodeURIComponent(videoUrl)}`;
-    let response = await fetch(apiUrl, {
-      method: "GET",
-      headers: {
-        "x-api-key": apiKey,
-        "Accept": "application/json",
-      },
-    });
-
-    // If URL doesn't work, try with shortcode
-    if (!response.ok) {
-      const shortcodeUrl = `https://www.instagram.com/reel/${shortcode}/`;
-      const apiUrlShortcode = `https://api.scrapecreators.com/v1/instagram/post?url=${encodeURIComponent(shortcodeUrl)}`;
-      response = await fetch(apiUrlShortcode, {
-        method: "GET",
-        headers: {
-          "x-api-key": apiKey,
-          "Accept": "application/json",
-        },
-      });
-    }
-
-    if (!response.ok) {
-      console.error("Scrape Creators API error:", response.status);
-      const errorText = await response.text();
-      console.error("Error response:", errorText);
-      return null;
-    }
-
-    const data = await response.json();
-    
-    if (!data?.data?.xdt_shortcode_media) {
-      console.error("Scrape Creators returned no media data");
-      return null;
-    }
-
-    const media = data.data.xdt_shortcode_media;
-    const captionEdges = media.edge_media_to_caption?.edges || [];
-    const caption = captionEdges[0]?.node?.text || null;
-
-    const result: ScrapedResult = {
-      views: media.video_view_count || media.video_play_count || 0,
-      likes: media.edge_media_preview_like?.count || 0,
-      comments: media.edge_media_to_parent_comment?.count || media.edge_media_preview_comment?.count || 0,
-      author: media.owner?.username || null,
-      description: caption,
-    };
-
-    console.log("Scrape Creators success - views:", result.views, "likes:", result.likes, "comments:", result.comments);
-    return result;
-  } catch (error) {
-    console.error("Scrape Creators error:", error);
-    return null;
-  }
-}
-
 // ─── Method 2: Instagram Embed page ─────────────────────────────────────
 async function fetchViaEmbed(shortcode: string): Promise<ScrapedResult | null> {
   for (const path of INSTAGRAM_PATHS) {
@@ -733,7 +668,7 @@ serve(async (req) => {
     console.log(`Fetching Instagram data for shortcode: ${reelId}`);
 
     // M-25: resolve the author for free via oEmbed (no key, no quota) and
-    // check ownership BEFORE any paid call (Apify / Scrape Creators /
+    // check ownership BEFORE any paid call (Apify / SocialCrawl /
     // RapidAPI). Instagram reel URLs carry no author, so oEmbed is the
     // only free author lookup. If oEmbed cannot resolve the author, the
     // paid methods run and ownership is checked on their author afterwards
@@ -745,8 +680,29 @@ serve(async (req) => {
       }
     }
 
-    // Method 0: Apify (primary)
-    let result = await fetchViaApify(video_url);
+    // LADDER IS SCRAPER-FIRST: our own views-scraper API (yt-dlp +
+    // Scrapling + the headless-Chromium reels grid) is free, so it runs
+    // before any provider API. Instagram views from it are ROUNDED grid
+    // values, so the success response below marks them `approximate`.
+    // No request goes to any other scraper provider.
+    let scraperApproximate = false;
+    let result: ScrapedResult | null = null;
+    const viaScraper = await fetchVideoViaViewsScraper(video_url);
+    if (viaScraper && viaScraper.views > 0) {
+      result = {
+        views: viaScraper.views,
+        likes: viaScraper.likes,
+        comments: viaScraper.comments,
+        author: viaScraper.author,
+        description: viaScraper.description,
+      };
+      scraperApproximate = viaScraper.approximate;
+    }
+
+    // Method 0: Apify (primary provider)
+    if (!result || result.views <= 0) {
+      result = await fetchViaApify(video_url);
+    }
 
     // SocialCrawl single-post API (after Apify)
     if (!result || result.views <= 0) {
@@ -756,15 +712,7 @@ serve(async (req) => {
       }
     }
 
-    // Method 1: Scrape Creators API
-    if (!result || result.views <= 0) {
-      const scResult = await fetchViaScrapeCreators(video_url, reelId);
-      if (scResult && (scResult.views > 0 || scResult.author)) {
-        result = scResult;
-      }
-    }
-
-    // Method 2: If Scrape Creators failed, try embed page
+    // Method 2: If the providers failed, try embed page
     if (!result || result.views <= 0) {
       result = await fetchViaEmbed(reelId);
     }
@@ -817,25 +765,6 @@ serve(async (req) => {
 
       if (rapidApiResult.result && (rapidApiResult.result.views > 0 || rapidApiResult.result.author)) {
         result = rapidApiResult.result;
-      }
-    }
-
-    // Method 8: our own views-scraper API (yt-dlp + Scrapling + the
-    // headless-Chromium reels grid). No provider key needed. Instagram
-    // views from it are ROUNDED grid values, so the success response
-    // below marks them `approximate`.
-    let scraperApproximate = false;
-    if (!result || result.views <= 0) {
-      const viaScraper = await fetchVideoViaViewsScraper(video_url);
-      if (viaScraper && viaScraper.views > 0) {
-        result = {
-          views: viaScraper.views,
-          likes: viaScraper.likes,
-          comments: viaScraper.comments,
-          author: viaScraper.author,
-          description: viaScraper.description,
-        };
-        scraperApproximate = viaScraper.approximate;
       }
     }
 

@@ -1,14 +1,14 @@
 // _shared/scraper-api.ts — client for Amplify's own views-scraper API.
 //
-// The website's fetch functions use the SAME four-way ladder the Discord
-// bot uses: (1) provider APIs first (Apify / ScrapeCreators / YouTube
-// Data API — exact numbers, needs their keys), (2) OUR views-scraper API
-// (the service at SCRAPER_API_URL, keyed by SCRAPER_API_KEY — it runs
+// THE LADDER IS SCRAPER-FIRST EVERYWHERE. Our scraper is free (no
+// provider credits, no quota), so every fetch/verify function tries it
+// FIRST and only falls back to a provider API (Apify / SocialCrawl /
+// ReefAPI / YouTube Data API) when the scraper cannot serve the read.
+// No request goes to any other scraper provider.
+//
+// The scraper service (SCRAPER_API_URL, keyed by SCRAPER_API_KEY) runs
 // yt-dlp + Scrapling + a headless-Chromium browser internally, so the
-// "scraper" and "agent reach" ways both live behind this one call),
-// (3) Agent Reach as a method inside the scraper service (its Instagram
-// channel is login-gated, so for IG the scraper's own browser is the
-// reach layer), (4) direct page fetch fallbacks already in each function.
+// "scraper" and "Scrapling" ways both live behind this one call.
 // Scrapling is a method INSIDE the scraper service, not a website call.
 //
 // Secrets: SCRAPER_API_URL + SCRAPER_API_KEY are Supabase edge-function
@@ -16,6 +16,18 @@
 // every helper here returns null and the caller falls through to the
 // next ladder step — a missing scraper config must never break a fetch
 // that another method could serve.
+//
+// What the scraper can and cannot do (verified live):
+// - Instagram profile bio: YES (browser reads the profile).
+// - TikTok profile bio + followers: YES (Scrapling profile read).
+// - YouTube channel description: NO — yt-dlp is bot-blocked for
+//   YouTube on the scraper host and Scrapling does not serve channel
+//   bios. The scraper fails FAST on channel URLs (clear error, no
+//   retry loop) so the caller falls through to the YouTube Data API
+//   without a slow wait.
+// - Video stats (all three platforms): YES — TikTok exact via
+//   Scrapling, YouTube Shorts via Scrapling, Instagram via the
+//   browser reels grid (views there are ROUNDED display values).
 //
 // The API is single-threaded server-side (one scrape at a time), so
 // Instagram jobs go through /scrape-async + polling: the sync /scrape
@@ -38,6 +50,8 @@ export interface ScraperRow {
   caption: string | null;
   author_bio: string | null;
   author_bio_link: string | null;
+  /** TikTok profile follower count (Scrapling profile read). */
+  follower_count: number | null;
   error: string | null;
 }
 
@@ -153,18 +167,37 @@ export async function fetchVideoViaViewsScraper(videoUrl: string): Promise<Scrap
   };
 }
 
+/** Fetch a profile's bio text + bio link (+ TikTok followers) through
+    our views-scraper API. Scraper-first: every verify function calls
+    this BEFORE any provider API. Returns null when the scraper cannot
+    serve the read (unconfigured, or a platform it cannot read, e.g. a
+    YouTube channel description) so the caller falls through. */
+export async function fetchProfileBioViaViewsScraper(
+  platform: "instagram" | "tiktok" | "youtube",
+  username: string,
+): Promise<{ bio: string | null; bioLink: string | null; followers: number | null } | null> {
+  const clean = username.trim().replace(/^@/, "");
+  if (!clean) return null;
+  const profileUrl = platform === "instagram"
+    ? `https://www.instagram.com/${clean}/`
+    : platform === "tiktok"
+      ? `https://www.tiktok.com/@${clean}`
+      : `https://www.youtube.com/@${clean}`;
+  const rows = await scrapeRows([profileUrl]);
+  const row = rows?.[0];
+  if (!row) return null;
+  if (row.author_bio === null && row.author_bio_link === null && row.follower_count === null) {
+    if (row.error) console.error("Views-scraper profile error:", row.error);
+    return null;
+  }
+  return { bio: row.author_bio, bioLink: row.author_bio_link, followers: row.follower_count };
+}
+
 /** Fetch an Instagram profile's bio text + bio link through our scraper. */
 export async function fetchProfileViaViewsScraper(
   username: string,
 ): Promise<{ bio: string | null; bioLink: string | null } | null> {
-  const clean = username.trim().replace(/^@/, "");
-  if (!clean) return null;
-  const rows = await scrapeRows([`https://www.instagram.com/${clean}/`]);
-  const row = rows?.[0];
-  if (!row) return null;
-  if (row.author_bio === null && row.author_bio_link === null) {
-    if (row.error) console.error("Views-scraper profile error:", row.error);
-    return null;
-  }
-  return { bio: row.author_bio, bioLink: row.author_bio_link };
+  const viaScraper = await fetchProfileBioViaViewsScraper("instagram", username);
+  if (!viaScraper) return null;
+  return { bio: viaScraper.bio, bioLink: viaScraper.bioLink };
 }
