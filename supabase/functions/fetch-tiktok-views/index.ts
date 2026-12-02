@@ -124,6 +124,61 @@ async function fetchViaScrapeCreators(videoUrl: string): Promise<{ views: number
 }
 
 
+// ReefAPI (the site's own key) — TikTok video detail. Counts are
+// rounded to 3 significant digits at large sizes, so a win here is
+// marked approximate in the response. Third way of the ladder: after
+// the exact routes (ScrapeCreators, scraper/Scrapling), before the
+// direct fallbacks.
+async function fetchViaReefAPI(videoId: string): Promise<{ views: number; likes: number; comments: number; author: string | null; description: string | null } | null> {
+  try {
+    const apiKey = Deno.env.get("REEF_API_KEY");
+    if (!apiKey) return null;
+    console.log("Trying ReefAPI video_detail...");
+    const response = await fetch("https://api.reefapi.com/tiktok/v1/video_detail", {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ video_id: videoId }),
+    });
+    if (!response.ok) {
+      console.error("ReefAPI error:", response.status);
+      await response.text();
+      return null;
+    }
+    const data = await response.json();
+    const video = data?.data?.video;
+    if (!video) {
+      console.error("ReefAPI returned no video");
+      return null;
+    }
+    // stats carries the rounded snake_case counts; statsV2 mirrors
+    // them as strings. Never use stats.playCount — it overflows int32
+    // above ~2.147B views (a 2.4B-view video reads back negative).
+    const stats = video.stats ?? {};
+    const statsV2 = video.statsV2 ?? {};
+    const num = (value: unknown): number => {
+      const n = typeof value === "string" ? Number.parseInt(value, 10) : Number(value);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    const result = {
+      views: num(stats.play_count ?? statsV2.playCount),
+      likes: num(stats.like_count ?? statsV2.diggCount),
+      comments: num(stats.comment_count ?? statsV2.commentCount),
+      author: video.author?.uniqueId ?? video.author?.username ?? null,
+      description: video.description ?? null,
+    };
+    console.log("ReefAPI success - views:", result.views, "author:", result.author);
+    return result;
+  } catch (error) {
+    console.error("ReefAPI error:", error);
+    return null;
+  }
+}
+
+
 serve(async (req) => {
   const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") {
@@ -208,6 +263,20 @@ serve(async (req) => {
       }
     }
 
+    // ReefAPI — rounded counts, so a win here is marked approximate.
+    // Third way of the ladder, after the exact routes.
+    let approximate = false;
+    if (!result || result.views <= 0) {
+      const videoId = extractVideoId(targetUrl);
+      if (videoId) {
+        const viaReef = await fetchViaReefAPI(videoId);
+        if (viaReef && viaReef.views > 0) {
+          result = viaReef;
+          approximate = true;
+        }
+      }
+    }
+
     // If we got stats, return them
     if (result && result.views > 0) {
       if (!await isAdminOrOwnVerifiedAccount(auth.serviceClient, auth.user.id, result.author)) {
@@ -232,6 +301,9 @@ serve(async (req) => {
         author: result.author,
         description: result.description,
         metrics_assertion: metricsAssertion,
+        // ReefAPI rounds counts to 3 significant digits — never
+        // present those as exact.
+        ...(approximate ? { approximate: true } : {}),
       };
 
       console.log("TikTok metrics lookup completed", { videoId: response.video_id });
