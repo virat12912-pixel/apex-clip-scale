@@ -33,8 +33,8 @@ interface AuthContextType {
   roleLoaded: boolean;
   /** Non-null when the profile/role load failed. */
   roleError: string | null;
-  signUp: (email: string, password: string, fullName: string, role: AppRole) => Promise<{ error: Error | null; needsEmailConfirmation: boolean }>;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName: string, role: AppRole, captchaToken?: string) => Promise<{ error: Error | null; needsEmailConfirmation: boolean }>;
+  signIn: (email: string, password: string, captchaToken?: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -229,7 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signUp = async (email: string, password: string, fullName: string, role: AppRole) => {
+  const signUp = async (email: string, password: string, fullName: string, role: AppRole, captchaToken?: string) => {
     if (!supabaseConfigured) {
       return { error: new Error("Sign-up is not available right now — the site's database connection is not configured."), needsEmailConfirmation: false };
     }
@@ -239,11 +239,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // confirmation on, signUp succeeds but there is NO session — the
     // caller must show "check your email" instead of navigating to a
     // protected route that will only bounce back to /auth.
+    // V4: the hCaptcha token rides in options.captchaToken. GoTrue
+    // ignores it while CAPTCHA is disabled in Supabase, so sign-up
+    // keeps working until the parent enables CAPTCHA server-side.
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         emailRedirectTo: redirectUrl,
+        ...(captchaToken ? { captchaToken } : {}),
         data: {
           full_name: fullName,
           role: role,
@@ -257,13 +261,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   };
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (email: string, password: string, captchaToken?: string) => {
     if (!supabaseConfigured) {
       return { error: new Error("Sign-in is not available right now — the site's database connection is not configured.") };
     }
+    // V4: the hCaptcha token rides in options.captchaToken. GoTrue
+    // ignores it while CAPTCHA is disabled in Supabase, so sign-in
+    // keeps working until the parent enables CAPTCHA server-side.
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
+      options: {
+        ...(captchaToken ? { captchaToken } : {}),
+      },
     });
 
     return { error: error as Error | null };

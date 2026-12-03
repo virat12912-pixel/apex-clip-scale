@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowRight, Eye, EyeOff, ArrowLeft, Shield, TrendingUp } from "lucide-react";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import logo from "@/assets/logo.png";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -12,6 +13,11 @@ import { z } from "zod";
 
 const emailSchema = z.string().email("Invalid email address");
 const passwordSchema = z.string().min(6, "Password must be at least 6 characters");
+
+// V4 (hCaptcha): the PUBLIC site key. Hardcoded like the Supabase URL/key
+// in client.ts — the Lovable production build does not reliably supply env
+// vars. The secret key never lives in code; it goes in Supabase only.
+const HCAPTCHA_SITEKEY = "1d80a9c8-199c-465e-9338-008041e255ce";
 
 type RoleType = "creator" | "brand";
 
@@ -27,6 +33,15 @@ const Auth = () => {
   // session exists yet (email confirmation enabled).
   const [emailConfirmationSent, setEmailConfirmationSent] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  // V4 (hCaptcha): the widget token for this attempt. One widget serves
+  // sign-in, sign-up and forgot-password; the token is single-use, so
+  // the widget is reset after every attempt.
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<HCaptcha>(null);
+  const resetCaptcha = () => {
+    try { captchaRef.current?.resetCaptcha(); } catch { /* widget not mounted — nothing to reset */ }
+    setCaptchaToken(null);
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
@@ -63,24 +78,38 @@ const Auth = () => {
       toast({ title: "Enter your email", description: "Please enter your email address first", variant: "destructive" });
       return;
     }
+    // V4: the reset email needs the same CAPTCHA token as sign-in.
+    if (!captchaToken) {
+      toast({ title: "Complete the CAPTCHA", description: "Please complete the CAPTCHA first", variant: "destructive" });
+      return;
+    }
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
+        captchaToken,
       });
       if (error) throw error;
       toast({ title: "Check your email", description: "We've sent you a password reset link." });
     } catch (error: unknown) {
       toast({ title: "Error", description: error instanceof Error ? error.message : "Something went wrong", variant: "destructive" });
+    } finally {
+      // Token is single-use — reset so the next attempt gets a fresh one.
+      resetCaptcha();
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
+    // V4: block submit until the CAPTCHA is completed.
+    if (!captchaToken) {
+      toast({ title: "Complete the CAPTCHA", description: "Please complete the CAPTCHA first", variant: "destructive" });
+      return;
+    }
     setIsLoading(true);
     try {
       if (isLogin) {
-        const { error } = await signIn(email, password);
+        const { error } = await signIn(email, password, captchaToken);
         if (error) {
           toast({ title: "Error signing in", description: error.message === "Invalid login credentials" ? "Invalid email or password. Please try again." : error.message, variant: "destructive" });
           return;
@@ -88,7 +117,7 @@ const Auth = () => {
         toast({ title: "Welcome back!", description: "Redirecting to dashboard..." });
         navigate(from, { replace: true });
       } else {
-        const { error, needsEmailConfirmation } = await signUp(email, password, name, role);
+        const { error, needsEmailConfirmation } = await signUp(email, password, name, role, captchaToken);
         if (error) {
           toast({ title: "Error creating account", description: error.message.includes("already registered") ? "This email is already registered. Please sign in instead." : error.message, variant: "destructive" });
           return;
@@ -105,6 +134,8 @@ const Auth = () => {
       }
     } finally {
       setIsLoading(false);
+      // Token is single-use — reset so the next attempt gets a fresh one.
+      resetCaptcha();
     }
   };
 
@@ -248,6 +279,21 @@ const Auth = () => {
                 </button>
               </div>
             )}
+
+            {/* V4 (hCaptcha): one widget serves sign-in, sign-up and
+                forgot-password. Dark theme to match the site. The token
+                is passed through useAuth as options.captchaToken; GoTrue
+                ignores it while CAPTCHA is disabled in Supabase. */}
+            <div className="flex justify-center">
+              <HCaptcha
+                ref={captchaRef}
+                sitekey={HCAPTCHA_SITEKEY}
+                theme="dark"
+                onVerify={(token) => setCaptchaToken(token)}
+                onExpire={() => setCaptchaToken(null)}
+                onError={() => setCaptchaToken(null)}
+              />
+            </div>
 
             <Button
               type="submit" size="lg"
