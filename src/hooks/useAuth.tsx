@@ -17,6 +17,8 @@ interface Profile {
   clipper_tier: string | null;
   is_banned: boolean;
   created_at: string;
+  /** How the account was created: 'discord' | 'google' | 'email'. Recorded by ensure_user_setup; drives the email-display rule (see src/lib/authProvider.ts). */
+  auth_provider: string | null;
 }
 
 interface AuthContextType {

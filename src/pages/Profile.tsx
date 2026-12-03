@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { AppLayout } from "@/components/app/AppLayout";
-import { User, Mail, Edit, Save, Upload, Wallet, AlertCircle } from "lucide-react";
+import { User, Mail, Edit, Save, Upload, Wallet, AlertCircle, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCreatorStats } from "@/hooks/useStats";
 import { Skeleton } from "@/components/ui/skeleton";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { providerLabel, isOAuthProvider } from "@/lib/authProvider";
 import { ElevatedCard, ElevatedCardContent, ElevatedCardHeader, ElevatedCardTitle } from "@/components/ui/elevated-card";
 import { SectionDivider } from "@/components/ui/section-divider";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -228,10 +229,21 @@ const Profile = () => {
                     <p className="text-xs text-muted-foreground">{formData.full_name.length}/{MAX_NAME_LENGTH} characters</p>
                   )}
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="profile-email" className="text-muted-foreground/60">Email</Label>
-                  <Input id="profile-email" value={profile?.email || ""} disabled className="h-12 bg-card/50 border-border/30 rounded-xl" />
-                </div>
+                {/* Discord/Google users never typed their email in — the
+                    provider handed it over — so no email field is shown
+                    here, only how they signed in. Email users keep the
+                    email field. */}
+                {isOAuthProvider(profile?.auth_provider) ? (
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground/60">Sign-in method</Label>
+                    <p className="text-sm font-medium">Signed in with {providerLabel(profile?.auth_provider)}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-email" className="text-muted-foreground/60">Email</Label>
+                    <Input id="profile-email" value={profile?.email || ""} disabled className="h-12 bg-card/50 border-border/30 rounded-xl" />
+                  </div>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="profile-bio" className="text-muted-foreground/60">Bio</Label>
                   <Textarea id="profile-bio" value={formData.bio} maxLength={MAX_BIO_LENGTH} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-card/50 border-border/30 rounded-xl resize-none" />
@@ -314,13 +326,23 @@ const Profile = () => {
                     <div className="font-display font-bold capitalize">{role}</div>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 text-sm group">
-                  <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><Mail className="h-4 w-4 text-primary" /></div>
-                  <div>
-                    <div className="text-muted-foreground/60 text-xs">Email</div>
-                    <div className="font-semibold">{profile?.email}</div>
+                {isOAuthProvider(profile?.auth_provider) ? (
+                  <div className="flex items-center gap-3 text-sm group">
+                    <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><LogIn className="h-4 w-4 text-primary" /></div>
+                    <div>
+                      <div className="text-muted-foreground/60 text-xs">Sign-in method</div>
+                      <div className="font-semibold">Signed in with {providerLabel(profile?.auth_provider)}</div>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex items-center gap-3 text-sm group">
+                    <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><Mail className="h-4 w-4 text-primary" /></div>
+                    <div>
+                      <div className="text-muted-foreground/60 text-xs">Email</div>
+                      <div className="font-semibold">{profile?.email}</div>
+                    </div>
+                  </div>
+                )}
               </ElevatedCardContent>
             </ElevatedCard>
           </div>

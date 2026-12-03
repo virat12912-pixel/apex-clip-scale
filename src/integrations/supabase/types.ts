@@ -586,6 +586,7 @@ export type Database = {
       profiles: {
         Row: {
           approval_rate: number | null
+          auth_provider: string
           avatar_url: string | null
           bio: string | null
           clipper_tier: string | null
@@ -605,6 +606,7 @@ export type Database = {
         }
         Insert: {
           approval_rate?: number | null
+          auth_provider?: string | null
           avatar_url?: string | null
           bio?: string | null
           clipper_tier?: string | null
@@ -624,6 +626,7 @@ export type Database = {
         }
         Update: {
           approval_rate?: number | null
+          auth_provider?: string | null
           avatar_url?: string | null
           bio?: string | null
           clipper_tier?: string | null

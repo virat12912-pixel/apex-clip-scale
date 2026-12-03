@@ -27,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, Search, Users, Mail, Ban, CheckCircle, Trash2, MoreVertical } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { providerLabel } from "@/lib/authProvider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -54,6 +55,8 @@ interface UserWithRole {
   is_banned: boolean;
   created_at: string;
   role: string;
+  /** How the account was created: 'discord' | 'google' | 'email'. The admin sees this as a badge next to the name. */
+  auth_provider: string | null;
 }
 
 function useAllUsersWithRoles() {
@@ -63,7 +66,7 @@ function useAllUsersWithRoles() {
     queryKey: ["admin_all_users_with_roles"],
     queryFn: async () => {
       const [profilesRes, rolesRes] = await Promise.all([
-        supabase.from("profiles").select("id, email, full_name, avatar_url, is_banned, created_at").order("created_at", { ascending: false }),
+        supabase.from("profiles").select("id, email, full_name, avatar_url, is_banned, created_at, auth_provider").order("created_at", { ascending: false }),
         supabase.from("user_roles").select("user_id, role"),
       ]);
 
@@ -252,6 +255,15 @@ const AdminUsers = () => {
                       <span className="font-medium text-sm truncate">
                         {user.full_name || "Anonymous"}
                       </span>
+                      {/* Admin sees the sign-in provider next to the name so
+                          Discord/Google users are identifiable at a glance;
+                          the email stays visible below (admin-only surface). */}
+                      <Badge
+                        variant={user.auth_provider === "discord" ? "secondary" : "outline"}
+                        className="text-[10px] px-1.5 py-0 capitalize flex-shrink-0"
+                      >
+                        {providerLabel(user.auth_provider) ?? "Email"}
+                      </Badge>
                       {user.is_banned && (
                         <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
                           Banned

@@ -5,6 +5,7 @@ import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGrou
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
+import { sidebarSubtitle, providerLabel } from "@/lib/authProvider";
 import { ClipperTierBadge } from "@/components/dashboard/ClipperTierBadge";
 import { isClipperRole, isClientRole, hasAdminAccess } from "@/lib/roles";
 
@@ -162,7 +163,16 @@ export function AppSidebar() {
                   <ClipperTierBadge tier={profile?.clipper_tier || "standard"} size="sm" showLabel={false} />
                 )}
               </div>
-              <div className="text-xs text-muted-foreground/60 truncate" title={profile?.email || ""}>{profile?.email}</div>
+              {/* Discord/Google users never typed their email in — the
+                  provider handed it over — so the subtitle shows the
+                  provider label, never the email (see src/lib/authProvider.ts).
+                  Email users keep seeing their email. */}
+              <div
+                className="text-xs text-muted-foreground/60 truncate"
+                title={providerLabel(profile?.auth_provider) ? `Signed in with ${providerLabel(profile?.auth_provider)}` : profile?.email || ""}
+              >
+                {sidebarSubtitle(profile?.auth_provider, profile?.email)}
+              </div>
             </div>
           )}
         </NavLink>
