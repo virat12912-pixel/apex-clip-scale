@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, jsonResponse, signMetricsAssertion, type AuthContext } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
-import { fetchVideoViaViewsScraper } from "../_shared/scraper-api.ts";
+import { fetchVideoViaViewsScraper, firstNonNull, withDeadline } from "../_shared/scraper-api.ts";
 
 interface TikTokRequest {
   video_url: string;
@@ -90,6 +90,8 @@ async function fetchViaReefAPI(videoId: string): Promise<{ views: number; likes:
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ video_id: videoId }),
+      // E5: bound — a hung provider call must not eat the ladder budget.
+      signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) {
       console.error("ReefAPI error:", response.status);
@@ -191,36 +193,41 @@ serve(async (req) => {
       targetUrl = "https://" + targetUrl;
     }
 
-    // LADDER IS SCRAPER-FIRST: our own views-scraper API (Scrapling
-    // first inside it — exact TikTok fields, no provider key needed)
-    // runs before any provider API. Its `author` is the handle, which
-    // is what the ownership check below compares against the user's
-    // verified accounts. No request goes to any other scraper provider.
-    let result: { views: number; likes: number; comments: number; author: string | null; description: string | null } | null = null;
-    const viaScraper = await fetchVideoViaViewsScraper(targetUrl);
-    if (viaScraper && viaScraper.views > 0) {
-      result = {
-        views: viaScraper.views,
-        likes: viaScraper.likes,
-        comments: viaScraper.comments,
-        author: viaScraper.author,
-        description: viaScraper.description,
-      };
-    }
-
-    // ReefAPI — rounded counts, so a win here is marked approximate.
-    // Second way of the ladder, after the scraper.
-    let approximate = false;
-    if (!result || result.views <= 0) {
-      const videoId = extractVideoId(targetUrl);
-      if (videoId) {
-        const viaReef = await fetchViaReefAPI(videoId);
-        if (viaReef && viaReef.views > 0) {
-          result = viaReef;
-          approximate = true;
-        }
-      }
-    }
+    // E5: LADDER IS SCRAPER-FIRST, but the two rungs now race in
+    // parallel with tight deadlines instead of sequentially with the
+    // scraper's 150s default poll deadline. The first success wins
+    // (see the note below); the scraper is faster for real videos, so
+    // it usually wins, and ReefAPI only supplies the result when the
+    // scraper is slow or cannot serve the read. A nonexistent video
+    // fails in ~15–20s instead of ~38s (and 151s when the old ladder
+    // blew the worker limit), inside a 20s hard budget.
+    const videoId = extractVideoId(targetUrl);
+    type TikTokStats = { views: number; likes: number; comments: number; author: string | null; description: string | null; source?: "scraper" | "reef" };
+    // E5 note: the two rungs race and the FIRST success wins
+    // (firstNonNull), instead of Promise.all waiting for both — the
+    // parallel Promise.all made real fetches slower than the old
+    // sequential ~11s, because ReefAPI takes ~19s and the call waited
+    // for it even after the scraper had answered. The scraper is
+    // faster for real videos (~11s exact), so it usually wins; Reef
+    // (rounded counts, marked approximate) only wins when the scraper
+    // is slow. A nonexistent video still fails fast (~15–20s: both
+    // rungs must settle null).
+    const scraperP: Promise<TikTokStats | null> = fetchVideoViaViewsScraper(targetUrl, 10_000)
+      .then((viaScraper) => viaScraper && viaScraper.views > 0
+        ? { views: viaScraper.views, likes: viaScraper.likes, comments: viaScraper.comments, author: viaScraper.author, description: viaScraper.description, source: "scraper" as const }
+        : null)
+      .catch(() => null);
+    const reefP: Promise<TikTokStats | null> = (async () => {
+      if (!videoId) return null;
+      const viaReef = await fetchViaReefAPI(videoId);
+      return viaReef && viaReef.views > 0 ? { ...viaReef, source: "reef" as const } : null;
+    })().catch(() => null);
+    const won = await withDeadline(firstNonNull([scraperP, reefP]), 20_000, null);
+    // ReefAPI rounds counts to 3 significant digits — never present
+    // those as exact.
+    const approximate = won?.source === "reef";
+    const result: TikTokStats | null = won ?? null;
+    if (result) delete result.source;
 
     // If we got stats, return them
     if (result && result.views > 0) {

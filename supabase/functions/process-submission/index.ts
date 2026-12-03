@@ -57,6 +57,48 @@ function isBioLinkRequirementSatisfied(
   });
 }
 
+// ─── E3: clip-URL validation (server-side) ───────────────────────────
+// The insert path is a direct PostgREST write, so junk rows ("" or
+// "hello" as clip_url) can be created; this gate is the server-side
+// enforcement point that rejects them with a clear error BEFORE any
+// metrics verification or processing happens. (A DB CHECK on
+// submissions.clip_url would close the insert itself; that migration
+// is owned by another workstream — see the fix report.)
+const CLIP_URL_HOSTS: Record<string, string[]> = {
+  tiktok: ["tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"],
+  instagram: ["instagram.com", "www.instagram.com", "instagr.am", "www.instagr.am"],
+  youtube: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"],
+};
+
+function validateClipUrl(clipUrl: unknown, platform: unknown): string | null {
+  if (typeof clipUrl !== "string" || clipUrl.trim() === "") {
+    return "Clip URL is required and must be a valid video link.";
+  }
+  const trimmed = clipUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return "Clip URL is not a valid URL. Paste the full link to the video.";
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return "Clip URL must start with http:// or https://.";
+  }
+  const platformKey = typeof platform === "string" ? platform.toLowerCase() : "";
+  const allowedHosts = CLIP_URL_HOSTS[platformKey];
+  if (allowedHosts && !allowedHosts.includes(parsed.hostname.toLowerCase())) {
+    return `Clip URL must be a ${platformKey} video link.`;
+  }
+  if (!allowedHosts && !parsed.hostname.includes(".")) {
+    return "Clip URL is not a valid video link.";
+  }
+  // A bare domain with no video path is not a clip (e.g. instagram.com/).
+  if (parsed.pathname.replace(/\/+$/, "") === "") {
+    return "Clip URL must link to a specific video, not a profile or homepage.";
+  }
+  return null;
+}
+
 interface ProcessSubmissionRequest {
   submission_id: string;
   metrics_assertion?: string;
@@ -110,6 +152,14 @@ Deno.serve(async (req) => {
     }
     if (submission.status !== "pending" || Number(submission.views) !== 0 || Number(submission.earnings) !== 0 || Number(submission.submitted_views ?? 0) !== 0) {
       return jsonResponse({ error: "Only newly created pending submissions can be processed" }, 409, corsHeaders);
+    }
+    // E3: reject empty / malformed clip URLs with a clear error before
+    // any metrics verification — junk rows must fail here, not later
+    // with a generic "metrics could not be verified".
+    const clipUrlError = validateClipUrl(submission.clip_url, submission.platform);
+    if (clipUrlError) {
+      log.warn("invalid clip URL rejected", { submission_id, platform: submission.platform });
+      return jsonResponse({ error: clipUrlError }, 400, corsHeaders);
     }
     // H-04: the assertion is bound to this submission when it carries a
     // submissionId (verify rejects a bound assertion presented for a

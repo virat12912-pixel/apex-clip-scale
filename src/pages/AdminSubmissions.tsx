@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaigns } from "@/hooks/useCampaigns";
+import { CampaignImage } from "@/components/campaigns/CampaignImage";
 import { useAllSubmissions } from "@/hooks/useSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -59,13 +60,10 @@ const AdminSubmissions = () => {
                   className="flex items-center justify-between p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
                   <div className="flex items-center gap-4">
-                    {campaign.image_url ? (
-                      <img src={campaign.image_url} alt="" className="w-12 h-12 rounded-xl object-cover" />
-                    ) : (
-                      <div className="w-12 h-12 rounded-xl bg-gradient-primary glow-primary-sm flex items-center justify-center text-lg font-bold text-primary-foreground">
-                        {campaign.name.charAt(0)}
-                      </div>
-                    )}
+                    <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
+                      {/* B-LOW-01: failed banner images fall back to a placeholder. */}
+                      <CampaignImage imageUrl={campaign.image_url} name={campaign.name} className="w-12 h-12" />
+                    </div>
                     <div>
                       <h3 className="font-display font-bold">{campaign.name}</h3>
                       <p className="text-sm text-muted-foreground">

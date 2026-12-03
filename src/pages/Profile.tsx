@@ -42,6 +42,12 @@ const Profile = () => {
   const [walletError, setWalletError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
 
+  // E9: profile fields had no length limit — a 500-char name and a
+  // 5,000-char bio round-tripped to the database. Sensible caps, enforced
+  // in the form (maxlength) and at save time (clear message).
+  const MAX_NAME_LENGTH = 100;
+  const MAX_BIO_LENGTH = 500;
+
   useEffect(() => {
     if (profile) {
       setFormData({
@@ -67,6 +73,14 @@ const Profile = () => {
   };
 
   const handleSave = async () => {
+    if (formData.full_name.trim().length > MAX_NAME_LENGTH) {
+      toast({ title: "Name too long", description: `Please keep your name to ${MAX_NAME_LENGTH} characters or fewer.`, variant: "destructive" });
+      return;
+    }
+    if (formData.bio.trim().length > MAX_BIO_LENGTH) {
+      toast({ title: "Bio too long", description: `Please keep your bio to ${MAX_BIO_LENGTH} characters or fewer.`, variant: "destructive" });
+      return;
+    }
     if (formData.payout_method === "paypal" && formData.payout_email) {
       if (!validatePaypalEmail(formData.payout_email)) {
         toast({ title: "Invalid PayPal email", description: "Please enter a valid PayPal email address", variant: "destructive" });
@@ -194,7 +208,10 @@ const Profile = () => {
               <ElevatedCardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Full Name</Label>
-                  <Input value={formData.full_name} onChange={(e) => setFormData({...formData, full_name: e.target.value})} disabled={!isEditing} className="h-12 bg-card/50 border-border/30 rounded-xl" />
+                  <Input value={formData.full_name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setFormData({...formData, full_name: e.target.value})} disabled={!isEditing} className="h-12 bg-card/50 border-border/30 rounded-xl" />
+                  {isEditing && (
+                    <p className="text-xs text-muted-foreground">{formData.full_name.length}/{MAX_NAME_LENGTH} characters</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Email</Label>
@@ -202,7 +219,10 @@ const Profile = () => {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Bio</Label>
-                  <Textarea value={formData.bio} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-card/50 border-border/30 rounded-xl resize-none" />
+                  <Textarea value={formData.bio} maxLength={MAX_BIO_LENGTH} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-card/50 border-border/30 rounded-xl resize-none" />
+                  {isEditing && (
+                    <p className="text-xs text-muted-foreground">{formData.bio.length}/{MAX_BIO_LENGTH} characters</p>
+                  )}
                 </div>
                 
                 <SectionDivider variant="gradient" size="sm" />

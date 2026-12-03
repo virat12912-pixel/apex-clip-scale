@@ -3,7 +3,7 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { 
   Search, Filter, DollarSign, Eye, ArrowRight,
   Gamepad2, Dumbbell, Laptop, Music, Utensils, Sparkles, AlertCircle,
-  Smartphone, Camera, Play, ImageIcon
+  Smartphone, Camera, Play
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "react-router-dom";
 import { useCampaigns, CampaignStatus } from "@/hooks/useCampaigns";
+import { CampaignImage } from "@/components/campaigns/CampaignImage";
 import { useAuth } from "@/hooks/useAuth";
 import { CampaignFiltersModal, FilterValues } from "@/components/campaigns/CampaignFiltersModal";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -186,19 +187,15 @@ const Campaigns = () => {
               to={`/campaigns/${campaign.id}`}
               className="group block rounded-2xl bg-card/60 border border-border/30 overflow-hidden transition-all duration-300 hover:border-primary/20 hover:shadow-[0_8px_40px_hsl(0_0%_0%/0.3),0_0_20px_hsl(267_89%_59%/0.08)] hover:-translate-y-1"
             >
-              {/* Campaign Image */}
+              {/* Campaign Image — B-LOW-01: a stored URL that fails to
+                  load renders a placeholder instead of a broken grey block. */}
               <div className="relative w-full h-44 bg-secondary/30 overflow-hidden">
-                {campaign.image_url ? (
-                  <img 
-                    src={campaign.image_url} 
-                    alt={campaign.name} 
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-primary/3">
-                    <ImageIcon className="h-10 w-10 text-muted-foreground/20" />
-                  </div>
-                )}
+                <CampaignImage
+                  imageUrl={campaign.image_url}
+                  name={campaign.name}
+                  className="w-full h-full"
+                  imgClassName="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
                 
                 {/* Status Badge */}
                 <div className="absolute top-3 left-3">

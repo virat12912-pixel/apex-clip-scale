@@ -328,16 +328,49 @@ serve(async (req) => {
       return jsonResponse({ success: false, error: "Forbidden" }, 403, corsHeaders);
     }
 
-    log.info("starting daily view update job", { trusted_cron: trustedCron });
+    // B-BE-04: this function used to be unscoped — any run refreshed
+    // EVERY submission on the platform (and its campaign-end cleanup
+    // reversed earnings globally). A run now touches only one campaign
+    // (campaign_id) and/or one creator (user_id); a call with neither
+    // is rejected instead of running globally. The daily GitHub cron
+    // that invoked it unscoped has been removed — there is no safe
+    // scheduled global path, so refreshes are per-campaign on demand.
+    let scope: { campaign_id?: unknown; user_id?: unknown } = {};
+    try {
+      scope = await req.json() as typeof scope;
+    } catch {
+      scope = {};
+    }
+    const campaignId = typeof scope.campaign_id === "string" && scope.campaign_id ? scope.campaign_id : null;
+    const creatorId = typeof scope.user_id === "string" && scope.user_id ? scope.user_id : null;
+    if (!campaignId && !creatorId) {
+      return jsonResponse({ success: false, error: "campaign_id (or user_id) is required — global view refresh is disabled. Refresh one campaign at a time." }, 400, corsHeaders);
+    }
+    if (campaignId) {
+      const { data: campaignRow, error: campaignError } = await supabase
+        .from("campaigns")
+        .select("id")
+        .eq("id", campaignId)
+        .maybeSingle();
+      if (campaignError || !campaignRow) {
+        return jsonResponse({ success: false, error: "Campaign not found" }, 404, corsHeaders);
+      }
+    }
 
-    // Get all pending/approved submissions for TikTok or Instagram with campaign data
-    const { data: rawSubmissions, error: fetchError } = await supabase
+    log.info("starting view update job", { trusted_cron: trustedCron, campaign_id: campaignId, user_id: creatorId });
+
+    // Get pending/approved submissions for TikTok or Instagram with
+    // campaign data — scoped to the requested campaign and/or creator.
+    let submissionsQuery = supabase
       .from("submissions")
       .select(
         "id, clip_url, platform, views, submitted_views, earnings, status, creator_id, campaign:campaigns(id, status, min_payout_views, rate_unit, rate_value, max_earnings_per_post, total_budget, spent_budget)",
       )
       .in("status", ["pending", "approved"])
       .in("platform", ["tiktok", "instagram", "youtube"]);
+    if (campaignId) submissionsQuery = submissionsQuery.eq("campaign_id", campaignId);
+    if (creatorId) submissionsQuery = submissionsQuery.eq("creator_id", creatorId);
+    const { data: rawSubmissions, error: fetchError } = await submissionsQuery;
 
     if (fetchError) {
       log.error("error fetching submissions", { detail: fetchError.message });
@@ -423,12 +456,21 @@ serve(async (req) => {
     const errorCount = counts.errors;
     log.info("view update complete", { success: successCount, skipped: counts.skipped, errors: errorCount });
 
-    // === Campaign-end cleanup ===
-    // For ended/completed campaigns, reverse earnings on submissions below min_payout_views
-    const { data: endedCampaigns } = await supabase
-      .from("campaigns")
-      .select("id, min_payout_views, rate_unit, rate_value, max_earnings_per_post, total_budget, spent_budget, end_date, status")
-      .or("status.eq.completed,end_date.lte." + new Date().toISOString());
+    // === Campaign-end cleanup (B-BE-04: scoped, not global) ===
+    // For ended/completed campaigns, reverse earnings on submissions below min_payout_views.
+    // This used to sweep EVERY ended campaign on the platform; it now
+    // only touches campaigns whose submissions this run refreshed.
+    const scopedCampaignIds = [...new Set(
+      (submissions || []).map((s) => s.campaign?.id).filter((id): id is string => typeof id === "string"),
+    )];
+    if (campaignId && !scopedCampaignIds.includes(campaignId)) scopedCampaignIds.push(campaignId);
+    const { data: endedCampaigns } = scopedCampaignIds.length > 0
+      ? await supabase
+        .from("campaigns")
+        .select("id, min_payout_views, rate_unit, rate_value, max_earnings_per_post, total_budget, spent_budget, end_date, status")
+        .in("id", scopedCampaignIds)
+        .or("status.eq.completed,end_date.lte." + new Date().toISOString())
+      : { data: [] as Array<{ id: string; min_payout_views: number | null; rate_unit: number; rate_value: number; max_earnings_per_post: number | null; total_budget: number; spent_budget: number; end_date: string | null; status: string }> };
 
     let reversedCount = 0;
 
@@ -478,6 +520,8 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: !failed,
+        campaign_id: campaignId,
+        user_id: creatorId,
         total: submissions?.length || 0,
         updated: successCount,
         skipped: counts.skipped,

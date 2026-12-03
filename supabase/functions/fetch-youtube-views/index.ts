@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, jsonResponse, signMetricsAssertion, type AuthContext } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
-import { fetchVideoViaViewsScraper } from "../_shared/scraper-api.ts";
+import { fetchVideoViaViewsScraper, firstNonNull, withDeadline } from "../_shared/scraper-api.ts";
 
 interface YouTubeRequest {
   video_url: string;
@@ -29,15 +29,20 @@ function extractYouTubeVideoId(url: string): string | null {
 // Fetch YouTube video stats via the free YouTube Data API (quota-based,
 // not billed per call). Returns the channel ids needed for the ownership
 // check, so this is the cheapest way to resolve the author.
-async function fetchViaYouTubeApi(videoId: string): Promise<{ views: number; likes: number; comments: number; author: string | null; ownerIds: string[]; description: string | null } | null> {
+// Returns "not_found" when the API answers authoritatively that the
+// video does not exist (empty items) — the caller can fail fast on that
+// instead of waiting out the scraper. Returns null on key-missing /
+// network / API-error, which is NOT definitive.
+async function fetchViaYouTubeApi(videoId: string): Promise<{ views: number; likes: number; comments: number; author: string | null; ownerIds: string[]; description: string | null } | "not_found" | null> {
   try {
     const apiKey = Deno.env.get("YOUTUBE_API_KEY");
     if (!apiKey) return null;
     const apiUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${videoId}&key=${apiKey}`;
-    const response = await fetch(apiUrl, { method: "GET" });
+    // E5: bound — a hung provider call must not eat the ladder budget.
+    const response = await fetch(apiUrl, { method: "GET", signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return null;
     const data = await response.json();
-    if (!data.items || data.items.length === 0) return null;
+    if (!data.items || data.items.length === 0) return "not_found";
     const video = data.items[0];
     const stats = video.statistics || {};
     const snippet = video.snippet || {};
@@ -89,46 +94,55 @@ serve(async (req) => {
     const videoId = extractYouTubeVideoId(video_url);
 
     if (!videoId) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Could not extract video ID from URL",
-          error_code: "invalid_url",
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      // E6: one contract for unextractable video IDs — HTTP 400 like
+      // TikTok, not 200 with success:false.
+      return jsonResponse({
+        success: false,
+        error: "Could not extract video ID from URL",
+        error_code: "invalid_url",
+      }, 400, corsHeaders);
     }
 
     console.log("Fetching YouTube data for video ID:", videoId);
 
-    // LADDER IS SCRAPER-FIRST: our own views-scraper API (Scrapling
-    // for Shorts, yt-dlp otherwise — no provider key needed) runs
-    // before the YouTube Data API. The ownership check below runs on
-    // the channel id it returns; a channel title alone never matches a
-    // stored account, so the id is what makes this path usable. No
-    // request goes to any other scraper provider.
-    let result: { views: number; likes: number; comments: number; author: string | null; ownerIds: string[]; description: string | null } | null = null;
-    const viaScraper = await fetchVideoViaViewsScraper(video_url);
-    if (viaScraper && viaScraper.views > 0) {
-      result = {
-        views: viaScraper.views,
-        likes: viaScraper.likes,
-        comments: viaScraper.comments,
-        author: viaScraper.author,
-        ownerIds: [viaScraper.authorChannelId, viaScraper.author].filter((v): v is string => typeof v === "string"),
-        description: viaScraper.description,
-      };
-    }
-
-    // Method 2: the free YouTube Data API (quota-based, not billed per
-    // call). It returns the channel ids needed for the ownership check.
-    // A YouTube watch URL carries no channel id, so no free pre-check
-    // is possible without this call. Only if the scraper is unavailable
-    // or returns nothing do we fall back to it — and then ownership is
-    // checked on that result before anything is returned.
-    if (!result || result.views <= 0) {
-      result = await fetchViaYouTubeApi(videoId);
-    }
+    // E5: LADDER IS SCRAPER-FIRST, but the two rungs now run in
+    // parallel with tight deadlines instead of sequentially with the
+    // scraper's 150s default poll deadline. The YouTube Data API is
+    // authoritative for existence: when it answers "not_found" the
+    // call fails fast immediately instead of waiting out the scraper
+    // (the old 116s path). Either rung's success wins; a real video
+    // returns as soon as the faster rung answers, inside a 20s hard
+    // budget. Order is preserved by preference (scraper first), not
+    // by waiting.
+    type YouTubeStats = { views: number; likes: number; comments: number; author: string | null; ownerIds: string[]; description: string | null };
+    const scraperP: Promise<YouTubeStats | null> = fetchVideoViaViewsScraper(video_url, 15_000)
+      .then((viaScraper) => viaScraper && viaScraper.views > 0
+        ? {
+          views: viaScraper.views,
+          likes: viaScraper.likes,
+          comments: viaScraper.comments,
+          author: viaScraper.author,
+          ownerIds: [viaScraper.authorChannelId, viaScraper.author].filter((v): v is string => typeof v === "string"),
+          description: viaScraper.description,
+        }
+        : null)
+      .catch(() => null);
+    const ytP: Promise<YouTubeStats | "not_found" | null> = fetchViaYouTubeApi(videoId).catch(() => null);
+    // Resolves only when the Data API authoritatively says the video
+    // does not exist; never resolves otherwise.
+    const notFoundP: Promise<"not_found"> = ytP.then((r) =>
+      r === "not_found" ? "not_found" as const : new Promise<never>(() => {})
+    );
+    const successP: Promise<YouTubeStats | null> = firstNonNull([
+      scraperP,
+      ytP.then((r) => (r === "not_found" ? null : r)),
+    ]);
+    const outcome = await withDeadline(
+      Promise.race([successP, notFoundP]),
+      20_000,
+      null as YouTubeStats | "not_found" | null,
+    );
+    const result: YouTubeStats | null = outcome === "not_found" ? null : outcome;
 
     if (result && result.views > 0) {
       if (!await isAdminOrOwnVerifiedChannel(auth.serviceClient, auth.user.id, result.ownerIds)) {

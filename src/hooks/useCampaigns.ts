@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { dedupeById } from "@/lib/formatNumber";
 import { useAuth } from "./useAuth";
 import { Database } from "@/integrations/supabase/types";
 
@@ -63,11 +64,27 @@ export function getLastSpendError(): Error | null {
 
 async function withApprovedSpend<T extends { id: string; spent_budget: number }>(campaigns: T[]): Promise<T[]> {
   if (!campaigns.length) return campaigns;
-  const { data, error } = await supabase
-    .from("submissions")
-    .select("campaign_id, earnings")
-    .in("campaign_id", campaigns.map((c) => c.id))
-    .in("status", ["approved", "paid"]);
+  // B-ADMIN-08: this recompute must mirror public.campaign_accepted_spend
+  // (supabase/pending-migrations/20261108020000_atomic_accounting.sql),
+  // the server's accepted-only rule — per creator, an approved/paid
+  // final submission's final_earnings REPLACES that creator's approved
+  // clip sum. The old code summed approved clips only, so for Hh (one
+  // creator, approved final $2,620.73) the admin view showed the clip
+  // sum instead of the corrected $2,620.73 figure and the Overspent
+  // warning compared against the wrong number.
+  const [clipRows, finalRows] = await Promise.all([
+    supabase
+      .from("submissions")
+      .select("campaign_id, creator_id, earnings")
+      .in("campaign_id", campaigns.map((c) => c.id))
+      .in("status", ["approved", "paid"]),
+    supabase
+      .from("final_submissions")
+      .select("campaign_id, user_id, final_earnings")
+      .in("campaign_id", campaigns.map((c) => c.id))
+      .in("status", ["approved", "paid"]),
+  ]);
+  const error = clipRows.error || finalRows.error;
   if (error) {
     // F-18: do NOT overwrite spent_budget with 0 on failure — return the
     // campaigns untouched (DB figure) and surface the error.
@@ -76,9 +93,25 @@ async function withApprovedSpend<T extends { id: string; spent_budget: number }>
     return campaigns;
   }
   lastSpendError = null;
+  const clipTotals = new Map<string, number>();
+  (clipRows.data || []).forEach((s: { campaign_id: string; creator_id: string; earnings: number | null }) =>
+    clipTotals.set(
+      `${s.campaign_id}:${s.creator_id}`,
+      (clipTotals.get(`${s.campaign_id}:${s.creator_id}`) || 0) + Number(s.earnings || 0),
+    ),
+  );
+  const finalTotals = new Map<string, number>();
+  (finalRows.data || []).forEach((f: { campaign_id: string; user_id: string; final_earnings: number | null }) =>
+    finalTotals.set(`${f.campaign_id}:${f.user_id}`, Number(f.final_earnings || 0)),
+  );
+  const creatorKeys = new Set<string>([...clipTotals.keys(), ...finalTotals.keys()]);
   const totals = new Map<string, number>();
-  (data || []).forEach((s: { campaign_id: string; earnings: number | null }) => totals.set(s.campaign_id, (totals.get(s.campaign_id) || 0) + Number(s.earnings || 0)));
-  return campaigns.map((c) => ({ ...c, spent_budget: totals.get(c.id) || 0 }));
+  creatorKeys.forEach((key) => {
+    const [campaignId] = key.split(":");
+    const accepted = finalTotals.has(key) ? (finalTotals.get(key) || 0) : (clipTotals.get(key) || 0);
+    totals.set(campaignId, (totals.get(campaignId) || 0) + accepted);
+  });
+  return campaigns.map((c) => ({ ...c, spent_budget: totals.get(c.id) ?? 0 }));
 }
 
 export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?: string; search?: string; createdBy?: string }) {
@@ -112,7 +145,9 @@ export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?
       const { data, error } = await query;
 
       if (error) throw error;
-      return withApprovedSpend(data as Campaign[]);
+      // B-ADMIN-06: guard against a genuinely duplicated row (same id
+      // twice). Two campaigns sharing a name are still two campaigns.
+      return withApprovedSpend(dedupeById(data as Campaign[]));
     },
   });
 }
@@ -197,11 +232,16 @@ export function useCreateCampaign() {
   });
 }
 
-// H-09: money fields (rate_value, rate_unit, max_earnings_per_post,
-// total_budget, spent_budget) are NOT client-writable — they are
-// server-managed (create-campaign inserts them; the accounting
-// RPCs move spent_budget). `status` stays: CampaignDetail's pause /
-// resume / complete flow uses this hook for status only.
+// H-09 (amended B-ADMIN-01): money fields (rate_value, rate_unit,
+// max_earnings_per_post, total_budget) are admin-only — they are
+// server-managed for creators (create-campaign inserts them; the
+// accounting RPCs move spent_budget), and the campaign-edit form lives
+// behind the admin route guard. They are accepted here because the
+// PostgREST update as admin is the API the edit form wires to (QA §5:
+// campaign edit as admin works, creator blocked by RLS) — RLS, not this
+// hook, is the enforcement. `status` stays: CampaignDetail's pause /
+// resume / complete flow uses this hook for status only. `spent_budget`
+// is NEVER client-writable.
 export function useUpdateCampaign() {
   const queryClient = useQueryClient();
 
@@ -213,6 +253,10 @@ export function useUpdateCampaign() {
       requirements?: string;
       platforms?: PlatformType[];
       niche?: string;
+      rate_value?: number;
+      rate_unit?: number;
+      max_earnings_per_post?: number;
+      total_budget?: number;
       min_views?: number;
       min_payout_views?: number;
       status?: CampaignStatus;

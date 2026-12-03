@@ -31,8 +31,17 @@ import { ViewsChart } from "@/components/dashboard/ViewsChart";
 import { CampaignHealthBadge } from "@/components/dashboard/CampaignHealthBadge";
 import { downloadCSV, generatePlatformAnalyticsCSV } from "@/lib/exportUtils";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { formatCompactNumber } from "@/lib/formatNumber";
+import { REFRESH_VIEWS_TIMEOUT_MS } from "@/lib/timeouts";
+
+// B-ADMIN-03: the global views refresh takes 60–90s server-side. The
+// button used to sit disabled with a spinning icon and no other
+// feedback. It now shows stage + elapsed time and is bounded: if the
+// call has not returned in 120s the UI reports a timeout with a retry
+// instead of spinning forever. (Making the fetch itself faster is a
+// separate backend job; this is the UI feedback.)
 
 const useAllPayouts = () => {
   return useQuery({
@@ -76,7 +85,17 @@ const useAllCampaigns = () => {
 const AdminDashboard = () => {
   const { toast } = useToast();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  
+  const [refreshElapsed, setRefreshElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!isRefreshing) return;
+    const startedAt = Date.now();
+    setRefreshElapsed(0);
+    const timer = window.setInterval(() => {
+      setRefreshElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isRefreshing]);
   const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useAdminStats();
   const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch: refetchSubmissions } = useAllSubmissions();
   const { data: brandApps, isLoading: brandsLoading, isError: brandsError, refetch: refetchBrands } = useAllBrandApplications();
@@ -111,12 +130,22 @@ const AdminDashboard = () => {
   const handleRefreshViews = async () => {
     setIsRefreshing(true);
     try {
-      const { error } = await supabase.functions.invoke("update-all-views");
+      const { error } = await supabase.functions.invoke("update-all-views", {
+        timeout: REFRESH_VIEWS_TIMEOUT_MS,
+      });
       if (error) throw error;
       toast({ title: "Views Refreshed", description: "All submission views have been updated from platform APIs." });
     } catch (error) {
       console.error("Refresh error:", error);
-      toast({ title: "Refresh Failed", description: "Unable to refresh views. Please try again.", variant: "destructive" });
+      const timedOut =
+        error instanceof Error && /abort|timeout|timed out/i.test(`${error.name} ${error.message}`);
+      toast({
+        title: timedOut ? "Refresh timed out" : "Refresh Failed",
+        description: timedOut
+          ? `The views refresh did not finish within ${Math.round(REFRESH_VIEWS_TIMEOUT_MS / 1000)}s. Some views may have updated — please try again.`
+          : "Unable to refresh views. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsRefreshing(false);
     }
@@ -137,11 +166,7 @@ const AdminDashboard = () => {
     toast({ title: "Export Complete", description: "Platform analytics report downloaded." });
   };
 
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
-    if (num >= 1000) return (num / 1000).toFixed(1) + "K";
-    return num.toString();
-  };
+  const formatNumber = (num: number) => formatCompactNumber(num);
 
   return (
     <AppLayout title="Platform Admin">
@@ -170,16 +195,21 @@ const AdminDashboard = () => {
             <p className="text-muted-foreground">Monitor platform health, finances, and operations</p>
           </div>
           <div className="flex gap-2">
-            <Button 
-              variant="outline" 
-              size="sm" 
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleRefreshViews}
               disabled={isRefreshing}
               className="rounded-xl border-border/30 hover:border-primary/30"
             >
               <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-              Refresh All Views
+              {isRefreshing ? `Refreshing views… ${refreshElapsed}s` : "Refresh All Views"}
             </Button>
+            {isRefreshing && (
+              <p className="text-xs text-muted-foreground self-center" role="status">
+                Refreshing every submission from the platform APIs — this can take 60–90s.
+              </p>
+            )}
             <Button 
               variant="outline" 
               size="sm" 

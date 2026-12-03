@@ -11,6 +11,30 @@ export function mapErrorToUserMessage(error: unknown): string {
   const errorObj = error as { code?: string; message?: string };
   const code = errorObj.code;
   const message = errorObj.message?.toLowerCase() || "";
+  const rawMessage = errorObj.message || "";
+
+  // B-MED-01: a duplicate clip must never leak the raw Postgres
+  // constraint name ("duplicate key value violates unique constraint
+  // "submissions_one_active_clip_per_creator"") to the creator. The
+  // insert path wraps the raw message, so match on the constraint name
+  // (and on the generic 23505 code for the submissions table) anywhere
+  // in the string, not just on `code`.
+  if (
+    rawMessage.includes("submissions_one_active_clip_per_creator") ||
+    message.includes("submissions_one_active_clip_per_creator") ||
+    (code === "23505" && message.includes("submission"))
+  ) {
+    return "This clip was already submitted.";
+  }
+
+  // Any other unique-violation text that slipped through wrapped in a
+  // longer message: never show the constraint internals.
+  if (
+    message.includes("duplicate key value violates unique constraint") ||
+    message.includes("violates unique constraint")
+  ) {
+    return "This record already exists.";
+  }
 
   // Database constraint violations
   if (code === "23505") {

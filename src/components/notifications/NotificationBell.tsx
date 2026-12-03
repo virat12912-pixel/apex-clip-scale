@@ -22,16 +22,37 @@ export function NotificationBell() {
   const markAsRead = useMarkAsRead();
   const markAllAsRead = useMarkAllAsRead();
 
+  // B-BE-05 / B-BE-10: every notification type the server can send
+  // gets an icon — including both spellings of the payout-reject type.
+  // The RPC writes `payout_reject` while `create-notification`
+  // validates `payout_rejected`, and the Bell previously had no
+  // `payout_reject` case at all (default/broken icon). Unknown future
+  // types still fall through to the default megaphone.
   const getTypeIcon = (type: string) => {
     switch (type) {
+      case "submission_pending":
+        return "📥";
       case "submission_approved":
         return "✅";
       case "submission_rejected":
         return "❌";
+      case "final_submission_submitted":
+        return "📝";
+      case "final_submission_approved":
+        return "✅";
+      case "final_submission_rejected":
+        return "❌";
+      case "payout_requested":
+        return "💸";
       case "payout_approved":
         return "💰";
+      case "payout_reject":
       case "payout_rejected":
         return "🚫";
+      case "payout_paid":
+        return "💵";
+      case "campaign_completed":
+        return "🏁";
       case "account_verified":
         return "✓";
       default:

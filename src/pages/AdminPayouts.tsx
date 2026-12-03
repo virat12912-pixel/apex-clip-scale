@@ -1,12 +1,11 @@
 import { AppLayout } from "@/components/app/AppLayout";
 import { useAllPayouts } from "@/hooks/useWallet";
+import { useProcessPayout, payoutActionLabel, type PayoutAction } from "@/hooks/useProcessPayout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle, XCircle, Copy, Wallet, DollarSign } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
-import { useQueryClient } from "@tanstack/react-query";
-import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { logError } from "@/lib/errorMapping";
 
 // Row returned by useAllPayouts, whose embedded profile also carries the
 // optional Solana wallet address the payout cards read below.
@@ -27,29 +26,22 @@ type AdminPayout = Omit<AdminPayoutRow, "user_profile"> & {
 
 const AdminPayouts = () => {
   const { data: payouts, isLoading } = useAllPayouts();
-  const queryClient = useQueryClient();
+  const processPayout = useProcessPayout();
   const { toast } = useToast();
 
-  const handleAction = async (id: string, action: "approve" | "paid" | "reject") => {
+  const handleAction = async (id: string, action: PayoutAction) => {
     try {
-      const response = await fetch(
-        `https://ycvgjzbfsatzymqxbdpr.supabase.co/functions/v1/process-payout`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
-          },
-          body: JSON.stringify({ payout_id: id, action }),
-        }
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to process payout");
-      queryClient.invalidateQueries({ queryKey: ["payouts"] });
-      toast({ title: `Payout ${action === "paid" ? "paid" : action + "d"}` });
+      // B-ADMIN-02: the old code raw-fetched the function URL with a
+      // hardcoded project host (and response.json() on a non-JSON error
+      // body threw, masking the real error as the generic "Edge
+      // Function returned a non-2xx status code" toast). All payout
+      // actions now go through the shared useProcessPayout hook, which
+      // surfaces the server's real error message.
+      await processPayout.mutateAsync({ payoutId: id, action });
+      toast({ title: `Payout ${payoutActionLabel(action)}` });
     } catch (error: unknown) {
       logError("AdminPayouts:handleAction", error);
-      toast({ title: "Error", description: mapErrorToUserMessage(error), variant: "destructive" });
+      toast({ title: "Error", description: error instanceof Error ? error.message : "Failed to process payout", variant: "destructive" });
     }
   };
 
@@ -75,7 +67,9 @@ const AdminPayouts = () => {
                 {/* Top: Name + Amount */}
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="min-w-0">
-                    <p className="font-display font-bold text-base sm:text-lg truncate">{payout.user_profile?.full_name || "User"}</p>
+                    {/* B-ADMIN-07: long creator names truncate with
+                        ellipsis instead of overflowing the card. */}
+                    <p className="font-display font-bold text-base sm:text-lg truncate max-w-[220px] sm:max-w-md" title={payout.user_profile?.full_name || "User"}>{payout.user_profile?.full_name || "User"}</p>
                     <p className="text-sm text-muted-foreground truncate">{payout.user_profile?.email}</p>
                   </div>
                   <span className="font-display font-bold text-primary text-xl sm:text-2xl flex-shrink-0">${Number(payout.amount).toFixed(2)}</span>

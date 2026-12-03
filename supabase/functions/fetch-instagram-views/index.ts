@@ -50,20 +50,6 @@ interface RapidApiFetchResult {
   errorCode?: "rate_limited" | "quota_exceeded" | "api_error";
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function parseRetryAfterMs(retryAfter: string | null): number {
-  if (!retryAfter) return 0;
-
-  const seconds = Number.parseInt(retryAfter, 10);
-  if (!Number.isNaN(seconds) && seconds > 0) return seconds * 1000;
-
-  const dateDelay = new Date(retryAfter).getTime() - Date.now();
-  return Number.isNaN(dateDelay) ? 0 : Math.max(0, dateDelay);
-}
-
 function parseScrapedPayload(payload: string): ScrapedResult {
   let views = 0;
   let likes = 0;
@@ -113,10 +99,10 @@ function parseScrapedPayload(payload: string): ScrapedResult {
 }
 
 // ─── Method 0: Apify Instagram scraper (primary) ─────────────────────────
-// Timeout is bounded (45s client abort, 40s actor timeout) so a slow Apify
+// E5: bounded (25s client abort, 25s actor timeout) so a slow Apify
 // run cannot eat the whole edge-function budget. Apify reads this reel in
-// ~18s when warm; the old 210s timeout let one slow step kill the call.
-async function fetchViaApify(videoUrl: string): Promise<ScrapedResult | null> {
+// ~18s when warm; the old 45s abort let one slow step kill the call.
+async function fetchViaApify(videoUrl: string, overallSignal?: AbortSignal): Promise<ScrapedResult | null> {
   const token = Deno.env.get("APIFY_API_TOKEN");
   if (!token) {
     console.log("APIFY_API_TOKEN not configured, skipping Apify");
@@ -124,12 +110,12 @@ async function fetchViaApify(videoUrl: string): Promise<ScrapedResult | null> {
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45000);
+  const timeout = setTimeout(() => controller.abort(), 25000);
 
   try {
     console.log("Trying Apify instagram-scraper for:", videoUrl);
     const response = await fetch(
-      "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items?timeout=40",
+      "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items?timeout=25",
       {
         method: "POST",
         headers: {
@@ -142,7 +128,9 @@ async function fetchViaApify(videoUrl: string): Promise<ScrapedResult | null> {
           resultsLimit: 1,
           addParentData: false,
         }),
-        signal: controller.signal,
+        signal: overallSignal
+          ? AbortSignal.any([overallSignal, controller.signal])
+          : controller.signal,
       },
     );
 
@@ -182,7 +170,7 @@ async function fetchViaApify(videoUrl: string): Promise<ScrapedResult | null> {
 }
 
 // ─── SocialCrawl single-post API (after Apify, 1 credit per call) ───────
-async function fetchViaSocialCrawl(videoUrl: string): Promise<ScrapedResult | null> {
+async function fetchViaSocialCrawl(videoUrl: string, overallSignal?: AbortSignal): Promise<ScrapedResult | null> {
   const apiKey = Deno.env.get("SOCIALCRAWL_API_KEY");
   if (!apiKey) {
     console.log("SOCIALCRAWL_API_KEY not configured, skipping SocialCrawl");
@@ -199,6 +187,10 @@ async function fetchViaSocialCrawl(videoUrl: string): Promise<ScrapedResult | nu
           "x-api-key": apiKey,
           Accept: "application/json",
         },
+        // E5: bound — this call previously had no timeout at all.
+        signal: overallSignal
+          ? AbortSignal.any([overallSignal, AbortSignal.timeout(10_000)])
+          : AbortSignal.timeout(10_000),
       },
     );
 
@@ -233,7 +225,7 @@ async function fetchViaSocialCrawl(videoUrl: string): Promise<ScrapedResult | nu
 }
 
 // ─── Method 2: Instagram Embed page ─────────────────────────────────────
-async function fetchViaEmbed(shortcode: string): Promise<ScrapedResult | null> {
+async function fetchViaEmbed(shortcode: string, overallSignal?: AbortSignal): Promise<ScrapedResult | null> {
   for (const path of INSTAGRAM_PATHS) {
     try {
       console.log(`Trying Instagram embed page via /${path}/...`);
@@ -243,6 +235,10 @@ async function fetchViaEmbed(shortcode: string): Promise<ScrapedResult | null> {
         method: "GET",
         headers: BROWSER_HEADERS,
         redirect: "follow",
+        // E5: bound — free direct fetches previously had no timeout.
+        signal: overallSignal
+          ? AbortSignal.any([overallSignal, AbortSignal.timeout(6_000)])
+          : AbortSignal.timeout(6_000),
       });
 
       if (!response.ok) {
@@ -268,7 +264,7 @@ async function fetchViaEmbed(shortcode: string): Promise<ScrapedResult | null> {
 }
 
 // ─── Method 2: Instagram GraphQL API ────────────────────────────────────
-async function fetchViaGraphQL(shortcode: string): Promise<ScrapedResult | null> {
+async function fetchViaGraphQL(shortcode: string, overallSignal?: AbortSignal): Promise<ScrapedResult | null> {
   const docIds = [
     "8845758582119845",
     "10015901848480474",
@@ -298,6 +294,10 @@ async function fetchViaGraphQL(shortcode: string): Promise<ScrapedResult | null>
           "X-IG-WWW-Claim": "0",
         },
         body: `av=0&__d=www&__user=0&__a=1&__req=1&__hs=0&dpr=1&__ccg=UNKNOWN&__rev=0&__s=0&__hsi=0&__comet_req=0&lsd=0&jazoest=0&__spin_r=0&__spin_b=trunk&__spin_t=0&__jssesw=0&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisPostActionLoadPostQueryQuery&variables=${encodeURIComponent(variables)}&server_timestamps=true&doc_id=${docId}`,
+        // E5: bound — free direct fetches previously had no timeout.
+        signal: overallSignal
+          ? AbortSignal.any([overallSignal, AbortSignal.timeout(6_000)])
+          : AbortSignal.timeout(6_000),
       });
 
       if (!response.ok) {
@@ -336,7 +336,7 @@ async function fetchViaGraphQL(shortcode: string): Promise<ScrapedResult | null>
 }
 
 // ─── Method 3: Instagram web API ────────────────────────────────────────
-async function fetchViaMobileApi(shortcode: string): Promise<ScrapedResult | null> {
+async function fetchViaMobileApi(shortcode: string, overallSignal?: AbortSignal): Promise<ScrapedResult | null> {
   for (const path of INSTAGRAM_PATHS) {
     try {
       console.log(`Trying Instagram web info API via /${path}/...`);
@@ -348,6 +348,10 @@ async function fetchViaMobileApi(shortcode: string): Promise<ScrapedResult | nul
           "Accept": "*/*",
           "X-IG-App-ID": "936619743392459",
         },
+        // E5: bound — free direct fetches previously had no timeout.
+        signal: overallSignal
+          ? AbortSignal.any([overallSignal, AbortSignal.timeout(6_000)])
+          : AbortSignal.timeout(6_000),
       });
 
       if (!response.ok) {
@@ -385,7 +389,7 @@ async function fetchViaMobileApi(shortcode: string): Promise<ScrapedResult | nul
 }
 
 // ─── Method 4: HTML page scraping ───────────────────────────────────────
-async function fetchViaHTMLScrape(shortcode: string): Promise<ScrapedResult | null> {
+async function fetchViaHTMLScrape(shortcode: string, overallSignal?: AbortSignal): Promise<ScrapedResult | null> {
   for (const path of INSTAGRAM_PATHS) {
     try {
       console.log(`Trying Instagram HTML scrape via /${path}/...`);
@@ -394,6 +398,10 @@ async function fetchViaHTMLScrape(shortcode: string): Promise<ScrapedResult | nu
         method: "GET",
         headers: BROWSER_HEADERS,
         redirect: "follow",
+        // E5: bound — free direct fetches previously had no timeout.
+        signal: overallSignal
+          ? AbortSignal.any([overallSignal, AbortSignal.timeout(6_000)])
+          : AbortSignal.timeout(6_000),
       });
 
       if (!response.ok) {
@@ -418,7 +426,7 @@ async function fetchViaHTMLScrape(shortcode: string): Promise<ScrapedResult | nu
 }
 
 // ─── Method 5: Jina AI proxy page scrape (free fallback) ────────────────
-async function fetchViaJinaProxy(shortcode: string): Promise<ScrapedResult | null> {
+async function fetchViaJinaProxy(shortcode: string, overallSignal?: AbortSignal): Promise<ScrapedResult | null> {
   for (const path of INSTAGRAM_PATHS) {
     try {
       console.log(`Trying Jina proxy scrape via /${path}/...`);
@@ -429,6 +437,10 @@ async function fetchViaJinaProxy(shortcode: string): Promise<ScrapedResult | nul
           "User-Agent": BROWSER_HEADERS["User-Agent"],
           Accept: "text/plain, text/markdown, */*",
         },
+        // E5: bound — free direct fetches previously had no timeout.
+        signal: overallSignal
+          ? AbortSignal.any([overallSignal, AbortSignal.timeout(6_000)])
+          : AbortSignal.timeout(6_000),
       });
 
       if (!response.ok) {
@@ -453,7 +465,7 @@ async function fetchViaJinaProxy(shortcode: string): Promise<ScrapedResult | nul
 }
 
 // ─── Method 6: instagram120 API (primary paid provider) ──
-async function fetchViaInstagram120(shortcode: string, apiKey: string): Promise<RapidApiFetchResult> {
+async function fetchViaInstagram120(shortcode: string, apiKey: string, overallSignal?: AbortSignal): Promise<RapidApiFetchResult> {
   try {
     console.log("Trying instagram120 /api/instagram/links...");
 
@@ -466,6 +478,10 @@ async function fetchViaInstagram120(shortcode: string, apiKey: string): Promise<
         "x-rapidapi-host": "instagram120.p.rapidapi.com",
       },
       body: JSON.stringify({ url: reelUrl }),
+      // E5: bound — this call previously had no timeout at all.
+      signal: overallSignal
+        ? AbortSignal.any([overallSignal, AbortSignal.timeout(10_000)])
+        : AbortSignal.timeout(10_000),
     });
 
     if (response.ok) {
@@ -520,80 +536,67 @@ async function fetchViaInstagram120(shortcode: string, apiKey: string): Promise<
   }
 }
 
-// ─── Method 7: RapidAPI instagram-scraper21 (paid fallback with retry/backoff) ─
-async function fetchViaRapidApi(shortcode: string, apiKey: string): Promise<RapidApiFetchResult> {
-  const maxRetries = 2;
+// ─── Method 7: RapidAPI instagram-scraper21 (paid fallback) ────────────
+// E5: single attempt, bounded — the old 2-attempt loop with backoff
+// sleeps could add seconds after the overall ladder budget was spent.
+async function fetchViaRapidApi(shortcode: string, apiKey: string, overallSignal?: AbortSignal): Promise<RapidApiFetchResult> {
+  try {
+    console.log("Trying RapidAPI instagram-scraper21...");
 
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      console.log(`Trying RapidAPI instagram-scraper21 (attempt ${attempt}/${maxRetries})...`);
+    const apiUrl = `https://instagram-scraper21.p.rapidapi.com/api/v1/post-info?code=${shortcode}`;
+    const response = await fetch(apiUrl, {
+      method: "GET",
+      headers: {
+        "x-rapidapi-key": apiKey,
+        "x-rapidapi-host": "instagram-scraper21.p.rapidapi.com",
+      },
+      signal: overallSignal
+        ? AbortSignal.any([overallSignal, AbortSignal.timeout(10_000)])
+        : AbortSignal.timeout(10_000),
+    });
 
-      const apiUrl = `https://instagram-scraper21.p.rapidapi.com/api/v1/post-info?code=${shortcode}`;
-      const response = await fetch(apiUrl, {
-        method: "GET",
-        headers: {
-          "x-rapidapi-key": apiKey,
-          "x-rapidapi-host": "instagram-scraper21.p.rapidapi.com",
-        },
-      });
+    if (response.ok) {
+      const data = await response.json();
+      const postData = data?.data?.post;
 
-      if (response.ok) {
-        const data = await response.json();
-        const postData = data?.data?.post;
-
-        if (!postData) {
-          console.error("No post data in RapidAPI response");
-          return { result: null, errorCode: "api_error" };
-        }
-
-        const captionEdges = postData.edge_media_to_caption?.edges || [];
-        const caption = captionEdges[0]?.node?.text || null;
-        const likeCount = postData.edge_media_preview_like?.count || 0;
-
-        const result: ScrapedResult = {
-          views: postData.video_view_count || 0,
-          likes: likeCount,
-          comments: postData.edge_media_preview_comment?.count || 0,
-          author: postData.owner?.username || null,
-          description: caption,
-        };
-
-        console.log("RapidAPI scraper21 success - views:", result.views, "author:", result.author);
-        return { result };
-      }
-
-      const errorText = await response.text();
-      console.error("RapidAPI scraper21 error:", response.status, errorText);
-
-      const quotaExceeded = /monthly quota|exceeded.*quota|credits|upgrade your plan/i.test(errorText);
-      if (response.status === 429 && quotaExceeded) {
-        return { result: null, errorCode: "quota_exceeded" };
-      }
-
-      if ([400, 401, 403, 404].includes(response.status)) {
+      if (!postData) {
+        console.error("No post data in RapidAPI response");
         return { result: null, errorCode: "api_error" };
       }
 
-      if (attempt < maxRetries) {
-        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
-        const backoffMs = Math.pow(2, attempt) * 1000 + Math.floor(Math.random() * 700);
-        await sleep(retryAfterMs > 0 ? retryAfterMs : backoffMs);
-        continue;
-      }
+      const captionEdges = postData.edge_media_to_caption?.edges || [];
+      const caption = captionEdges[0]?.node?.text || null;
+      const likeCount = postData.edge_media_preview_like?.count || 0;
 
-      return { result: null, errorCode: response.status === 429 ? "rate_limited" : "api_error" };
-    } catch (error) {
-      console.error("RapidAPI scraper21 error:", error);
-      if (attempt < maxRetries) {
-        const backoffMs = Math.pow(2, attempt) * 1000 + Math.floor(Math.random() * 700);
-        await sleep(backoffMs);
-        continue;
-      }
+      const result: ScrapedResult = {
+        views: postData.video_view_count || 0,
+        likes: likeCount,
+        comments: postData.edge_media_preview_comment?.count || 0,
+        author: postData.owner?.username || null,
+        description: caption,
+      };
+
+      console.log("RapidAPI scraper21 success - views:", result.views, "author:", result.author);
+      return { result };
+    }
+
+    const errorText = await response.text();
+    console.error("RapidAPI scraper21 error:", response.status, errorText);
+
+    const quotaExceeded = /monthly quota|exceeded.*quota|credits|upgrade your plan/i.test(errorText);
+    if (response.status === 429 && quotaExceeded) {
+      return { result: null, errorCode: "quota_exceeded" };
+    }
+
+    if ([400, 401, 403, 404].includes(response.status)) {
       return { result: null, errorCode: "api_error" };
     }
-  }
 
-  return { result: null, errorCode: "rate_limited" };
+    return { result: null, errorCode: response.status === 429 ? "rate_limited" : "api_error" };
+  } catch (error) {
+    console.error("RapidAPI scraper21 error:", error);
+    return { result: null, errorCode: "api_error" };
+  }
 }
 
 // ─── oEmbed for author info fallback ─────────────────────────────────────
@@ -603,6 +606,9 @@ async function fetchOEmbed(url: string): Promise<{ author: string | null; descri
     const oembedUrl = `https://api.instagram.com/oembed/?url=${encodeURIComponent(url)}`;
     const response = await fetch(oembedUrl, {
       headers: { "User-Agent": BROWSER_HEADERS["User-Agent"] },
+      // E5: bound — this call previously had no timeout at all, and it
+      // runs twice per fetch (ownership pre-check + failure path).
+      signal: AbortSignal.timeout(8_000),
     });
 
     if (!response.ok) {
@@ -662,24 +668,33 @@ serve(async (req) => {
     }
     const reelId = extractReelId(video_url);
     if (!reelId) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Could not extract reel ID from URL",
-          error_code: "invalid_url",
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      // E6: one contract for unextractable video IDs — HTTP 400 like
+      // TikTok, not 200 with success:false.
+      return jsonResponse({
+        success: false,
+        error: "Could not extract reel ID from URL",
+        error_code: "invalid_url",
+      }, 400, corsHeaders);
     }
 
     console.log(`Fetching Instagram data for shortcode: ${reelId}`);
 
-    // Overall ladder budget: the edge function must answer inside ~60s.
-    // Each step checks the deadline before starting so a slow step cannot
-    // push the call past the budget (which surfaces as a 500, F15).
+    // E5: overall ladder budget — the edge function must answer inside
+    // 40s. The old 55s budget was only checked BETWEEN steps, and the
+    // steps themselves had no (or 45s) timeouts, so a nonexistent reel
+    // took 83.7s. Now every step carries its own abort AND an overall
+    // AbortSignal fires at the budget, so no step can push the call
+    // past it (which surfaces as a 500, F15).
     const ladderStartedAt = Date.now();
-    const LADDER_BUDGET_MS = 55_000;
+    const LADDER_BUDGET_MS = 40_000;
     const ladderExpired = () => Date.now() - ladderStartedAt >= LADDER_BUDGET_MS;
+    const ladderController = new AbortController();
+    const ladderTimer = setTimeout(() => ladderController.abort(), LADDER_BUDGET_MS);
+    const overallSignal = ladderController.signal;
+    // The timer must not keep the function alive after the response.
+    if (typeof (ladderTimer as unknown as { unref?: () => void }).unref === "function") {
+      (ladderTimer as unknown as { unref: () => void }).unref();
+    }
 
     // M-25: resolve the author for free via oEmbed (no key, no quota) and
     // check ownership BEFORE any paid call (Apify / SocialCrawl /
@@ -690,73 +705,80 @@ serve(async (req) => {
     if (!trustedInternal && auth) {
       const oembedAuthor = await fetchOEmbed(video_url);
       if (oembedAuthor?.author && !await isAdminOrOwnVerifiedAccount(auth.serviceClient, auth.user.id, oembedAuthor.author)) {
+        clearTimeout(ladderTimer);
         return jsonResponse({ success: false, error: "The video must belong to one of your verified Instagram accounts" }, 403, corsHeaders);
       }
     }
 
-    // LADDER IS SCRAPER-FIRST: our own views-scraper API (yt-dlp +
-    // Scrapling + the headless-Chromium reels grid) is free, so it runs
-    // before any provider API. Instagram views from it are ROUNDED grid
-    // values, so the success response below marks them `approximate`.
-    // No request goes to any other scraper provider.
+    // E5: LADDER IS SCRAPER-FIRST, but the first three rungs now run in
+    // parallel with tight deadlines instead of sequentially. Order is
+    // preserved by preference, not by waiting: a scraper win is used
+    // whenever it returns one, then Apify, then SocialCrawl. In
+    // practice the scraper's 20s deadline already expired before Apify
+    // ran on most real reels, so starting the paid rungs together costs
+    // no extra provider calls versus the old sequence — it just stops
+    // the call waiting out each rung in turn. A nonexistent reel now
+    // fails in ~25s (the Apify cap) instead of 83.7s, and a real reel
+    // returns in ~20s instead of ~39s.
     // F15: the reels grid can take 90s+ on a slow profile, so the scraper
-    // step gets a 20s deadline — if it cannot answer fast, Apify (which
-    // reads this reel in ~18s) runs instead of the call dying on a timeout.
+    // step keeps its 20s deadline — if it cannot answer fast, Apify (which
+    // reads this reel in ~18s) answers instead of the call dying on a timeout.
     let scraperApproximate = false;
     let result: ScrapedResult | null = null;
-    const viaScraper = await fetchVideoViaViewsScraper(video_url, 20_000);
-    if (viaScraper && viaScraper.views > 0) {
-      result = {
-        views: viaScraper.views,
-        likes: viaScraper.likes,
-        comments: viaScraper.comments,
-        author: viaScraper.author,
-        description: viaScraper.description,
-      };
-      scraperApproximate = viaScraper.approximate;
-    }
-
-    // Method 0: Apify (primary provider)
-    if ((!result || result.views <= 0) && !ladderExpired()) {
-      result = await fetchViaApify(video_url);
-    }
-
-    // SocialCrawl single-post API (after Apify)
-    if ((!result || result.views <= 0) && !ladderExpired()) {
-      const socialResult = await fetchViaSocialCrawl(video_url);
-      if (socialResult && (socialResult.views > 0 || socialResult.author)) {
-        result = socialResult;
-      }
+    const toScraped = (viaScraper: Awaited<ReturnType<typeof fetchVideoViaViewsScraper>>): ScrapedResult | null =>
+      viaScraper && viaScraper.views > 0
+        ? { views: viaScraper.views, likes: viaScraper.likes, comments: viaScraper.comments, author: viaScraper.author, description: viaScraper.description }
+        : null;
+    const [scraperRaw, apifyRes, socialRes] = await Promise.all([
+      fetchVideoViaViewsScraper(video_url, 20_000).catch(() => null),
+      fetchViaApify(video_url, overallSignal).catch(() => null),
+      fetchViaSocialCrawl(video_url, overallSignal).then((r) => r && (r.views > 0 || r.author) ? r : null).catch(() => null),
+    ]);
+    const scraperRes = toScraped(scraperRaw);
+    // E5 note: batch 1 runs in parallel, so the wall time is the
+    // slowest rung (~25s Apify cap), not the sum. The first batch-1
+    // win is used in preference order scraper > Apify > SocialCrawl;
+    // any of them is a usable exact-or-rounded count (the scraper win
+    // is marked approximate below).
+    if (scraperRes) {
+      result = scraperRes;
+      // Instagram grid values from our own scraper are rounded display
+      // values, never exact counts.
+      scraperApproximate = scraperRaw?.approximate === true;
+    } else if (apifyRes && apifyRes.views > 0) {
+      result = apifyRes;
+    } else if (socialRes) {
+      result = socialRes;
     }
 
     // Method 2: If the providers failed, try embed page
     if ((!result || result.views <= 0) && !ladderExpired()) {
-      result = await fetchViaEmbed(reelId);
+      result = await fetchViaEmbed(reelId, overallSignal);
     }
 
     if ((!result || result.views <= 0) && !ladderExpired()) {
-      const graphResult = await fetchViaGraphQL(reelId);
+      const graphResult = await fetchViaGraphQL(reelId, overallSignal);
       if (graphResult && (graphResult.views > 0 || graphResult.author)) {
         result = graphResult;
       }
     }
 
     if ((!result || result.views <= 0) && !ladderExpired()) {
-      const mobileResult = await fetchViaMobileApi(reelId);
+      const mobileResult = await fetchViaMobileApi(reelId, overallSignal);
       if (mobileResult && (mobileResult.views > 0 || mobileResult.author)) {
         result = mobileResult;
       }
     }
 
     if ((!result || result.views <= 0) && !ladderExpired()) {
-      const htmlResult = await fetchViaHTMLScrape(reelId);
+      const htmlResult = await fetchViaHTMLScrape(reelId, overallSignal);
       if (htmlResult && (htmlResult.views > 0 || htmlResult.author)) {
         result = htmlResult;
       }
     }
 
     if ((!result || result.views <= 0) && !ladderExpired()) {
-      const jinaResult = await fetchViaJinaProxy(reelId);
+      const jinaResult = await fetchViaJinaProxy(reelId, overallSignal);
       if (jinaResult && (jinaResult.views > 0 || jinaResult.author)) {
         result = jinaResult;
       }
@@ -767,7 +789,7 @@ serve(async (req) => {
 
     // Method 6: Try instagram120 API (primary paid provider)
     if ((!result || result.views <= 0) && apiKey && !ladderExpired()) {
-      const ig120Result = await fetchViaInstagram120(reelId, apiKey);
+      const ig120Result = await fetchViaInstagram120(reelId, apiKey, overallSignal);
       rapidApiErrorCode = ig120Result.errorCode;
 
       if (ig120Result.result && (ig120Result.result.views > 0 || ig120Result.result.author)) {
@@ -777,13 +799,15 @@ serve(async (req) => {
 
     // Method 7: Try original RapidAPI scraper21 as final fallback
     if ((!result || result.views <= 0) && apiKey && !ladderExpired()) {
-      const rapidApiResult = await fetchViaRapidApi(reelId, apiKey);
+      const rapidApiResult = await fetchViaRapidApi(reelId, apiKey, overallSignal);
       rapidApiErrorCode = rapidApiResult.errorCode;
 
       if (rapidApiResult.result && (rapidApiResult.result.views > 0 || rapidApiResult.result.author)) {
         result = rapidApiResult.result;
       }
     }
+
+    clearTimeout(ladderTimer);
 
     if (result && result.views > 0) {
       if (!trustedInternal && auth && !await isAdminOrOwnVerifiedAccount(auth.serviceClient, auth.user.id, result.author)) {

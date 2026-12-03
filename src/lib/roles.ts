@@ -9,8 +9,20 @@
  *
  * Route-guard truth (must stay in sync with src/App.tsx):
  *   /admin*  -> admin, platform_admin   (ADMIN_ROLES)
- *   /client* -> client_admin, client_manager, client_viewer (CLIENT_ROLES)
+ *   /client* -> brand, client_admin, client_manager, client_viewer (CLIENT_ROLES)
  * Everything else is open to any authenticated role.
+ *
+ * B-BE-03: `brand` is in CLIENT_ROLES by design. Approving a brand
+ * application grants the single `brand` role (via admin-change-role),
+ * and the role store holds ONE role per user — `upgrade_user_role`
+ * REPLACES the role row (UPDATE ... SET role), so "also grant a client
+ * role" would discard `brand` itself. The minimal correct model is
+ * therefore to treat an approved brand as a client-area user: the
+ * /client guards and the client sidebar accept `brand`, and the
+ * Dashboard redirects a brand to /client. Existing client roles are
+ * unaffected; `brand` still outranks them in ROLE_PRIORITY only so a
+ * brand+client user keeps `brand` as their primary role (which now
+ * passes the client guard instead of bouncing to /dashboard).
  *
  * Campaign setup lives at /admin/create-campaign (admin only). Brands
  * never create campaigns — they apply via /brand-application and an
@@ -30,8 +42,8 @@ export type AppRole =
 /** Roles that see creator/clipper KPIs and submission flows. */
 export const CLIPPER_ROLES: AppRole[] = ["creator", "clipper"];
 
-/** Roles that live under /client. */
-export const CLIENT_ROLES: AppRole[] = ["client_admin", "client_manager", "client_viewer"];
+/** Roles that live under /client — including approved brands (B-BE-03). */
+export const CLIENT_ROLES: AppRole[] = ["brand", "client_admin", "client_manager", "client_viewer"];
 
 /**
  * Role priority (B-22). When a user holds several roles, the
@@ -73,8 +85,13 @@ export function isClipperRole(role: AppRole | null | undefined): role is "creato
 
 export function isClientRole(
   role: AppRole | null | undefined,
-): role is "client_admin" | "client_manager" | "client_viewer" {
-  return role === "client_admin" || role === "client_manager" || role === "client_viewer";
+): role is "brand" | "client_admin" | "client_manager" | "client_viewer" {
+  return (
+    role === "brand" ||
+    role === "client_admin" ||
+    role === "client_manager" ||
+    role === "client_viewer"
+  );
 }
 
 export function isAdminRole(role: AppRole | null | undefined): role is "admin" | "platform_admin" {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useUserProfile, useUserSubmissions } from "@/hooks/useAdminUsers";
@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { formatCompactNumber } from "@/lib/formatNumber";
+import { REFRESH_VIEWS_TIMEOUT_MS } from "@/lib/timeouts";
 import { 
   ChevronRight, ExternalLink, Eye, Heart, MessageCircle, DollarSign,
   CheckCircle, XCircle, RefreshCw, Smartphone, Camera, Play, AlertCircle
@@ -30,12 +32,21 @@ const AdminUserSubmissions = () => {
   
   const [processing, setProcessing] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState<string | null>(null);
+  // B-ADMIN-03: elapsed time for the per-clip refresh (same slow fetch
+  // as the global refresh — the button used to spin silently for 60–90s).
+  const [refreshElapsed, setRefreshElapsed] = useState(0);
 
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
-    if (num >= 1000) return (num / 1000).toFixed(1) + "K";
-    return num.toString();
-  };
+  useEffect(() => {
+    if (!refreshing) return;
+    const startedAt = Date.now();
+    setRefreshElapsed(0);
+    const timer = window.setInterval(() => {
+      setRefreshElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [refreshing]);
+
+  const formatNumber = (num: number) => formatCompactNumber(num);
 
   // H-11: refresh through the refresh-views Edge Function
   // (accounting_clip "refresh"), which re-fetches metrics, recomputes
@@ -48,6 +59,9 @@ const AdminUserSubmissions = () => {
     try {
       const { data, error } = await supabase.functions.invoke("refresh-views", {
         body: { submission_id: id },
+        // B-ADMIN-03: bounded like the global refresh — a slow fetch
+        // reports a timeout with a retry instead of spinning forever.
+        timeout: REFRESH_VIEWS_TIMEOUT_MS,
       });
       if (error) throw new Error((data as { error?: string } | null)?.error || error.message);
       if ((data as { error?: string } | null)?.error) throw new Error((data as { error: string }).error);
@@ -62,7 +76,15 @@ const AdminUserSubmissions = () => {
       refetch();
     } catch (error: unknown) {
       logError("AdminUserSubmissions:handleRefreshViews", error);
-      toast({ title: "Could not refresh views", description: mapErrorToUserMessage(error), variant: "destructive" });
+      const timedOut =
+        error instanceof Error && /abort|timeout|timed out/i.test(`${error.name} ${error.message}`);
+      toast({
+        title: timedOut ? "Refresh timed out" : "Could not refresh views",
+        description: timedOut
+          ? `The refresh did not finish within ${Math.round(REFRESH_VIEWS_TIMEOUT_MS / 1000)}s. Please try again.`
+          : mapErrorToUserMessage(error),
+        variant: "destructive",
+      });
     } finally {
       setRefreshing(null);
     }
@@ -343,7 +365,7 @@ const AdminUserSubmissions = () => {
                         disabled={refreshing === sub.id}
                       >
                         <RefreshCw className={`h-3.5 w-3.5 mr-1 ${refreshing === sub.id ? "animate-spin" : ""}`} />
-                        Refresh
+                        {refreshing === sub.id ? `Refreshing… ${refreshElapsed}s` : "Refresh"}
                       </Button>
                     )}
                   </div>

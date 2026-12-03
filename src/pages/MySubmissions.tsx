@@ -1,12 +1,13 @@
 import { AppLayout } from "@/components/app/AppLayout";
-import { useMySubmissions, useReprocessSubmission, type Submission } from "@/hooks/useSubmissions";
+import { useMySubmissions, useReprocessSubmission, type Submission, type SubmitStage } from "@/hooks/useSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link, useNavigate } from "react-router-dom";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { formatCompactNumber } from "@/lib/formatNumber";
 import {
   ChevronRight,
   Film,
@@ -45,27 +46,49 @@ const MySubmissions = () => {
   const reprocess = useReprocessSubmission();
   const { toast } = useToast();
   const [reprocessingCampaign, setReprocessingCampaign] = useState<string | null>(null);
+  // B-CRIT-01: live reprocess progress — stage + elapsed seconds — so
+  // the button never sits on a frozen "Reprocessing..." again. The
+  // underlying mutation is bounded (see useReprocessSubmission), so this
+  // always resolves with a success or a clear error toast.
+  const [reprocessProgress, setReprocessProgress] = useState<{ stage: SubmitStage; done: number; total: number; startedAt: number } | null>(null);
+  const [reprocessElapsed, setReprocessElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!reprocessProgress) return;
+    const startedAt = reprocessProgress.startedAt;
+    setReprocessElapsed(0);
+    const timer = window.setInterval(() => {
+      setReprocessElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [reprocessProgress]);
 
   // Reprocess every stalled clip in a campaign group, one at a time, and
   // report how many succeeded instead of failing silently.
   const handleReprocessStalled = async (campaign: CampaignGroup) => {
     if (reprocessingCampaign || campaign.stalled.length === 0) return;
     setReprocessingCampaign(campaign.campaign_id);
+    setReprocessProgress({ stage: "fetching_views", done: 0, total: campaign.stalled.length, startedAt: Date.now() });
     let succeeded = 0;
     let lastError: unknown = null;
-    for (const sub of campaign.stalled) {
+    for (let i = 0; i < campaign.stalled.length; i++) {
+      const sub = campaign.stalled[i];
       try {
         await reprocess.mutateAsync({
           submission_id: sub.id,
           clip_url: sub.clip_url,
           platform: sub.platform,
+          onStage: (stage) =>
+            setReprocessProgress((prev) => (prev ? { ...prev, stage, done: i } : prev)),
         });
         succeeded += 1;
+        setReprocessProgress((prev) => (prev ? { ...prev, done: i + 1 } : prev));
       } catch (error) {
         lastError = error;
       }
     }
     setReprocessingCampaign(null);
+    setReprocessProgress(null);
     if (succeeded === campaign.stalled.length) {
       toast({ title: "Clips reprocessed", description: `${succeeded} stalled clip${succeeded === 1 ? "" : "s"} processed successfully.` });
     } else if (succeeded > 0) {
@@ -117,11 +140,7 @@ const MySubmissions = () => {
     return Array.from(grouped.values()).sort((a, b) => b.total_earnings - a.total_earnings);
   }, [submissions]);
 
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
-    if (num >= 1000) return (num / 1000).toFixed(1) + "K";
-    return num.toString();
-  };
+  const formatNumber = (num: number) => formatCompactNumber(num);
 
   return (
     <AppLayout title="My Submissions">
@@ -205,7 +224,9 @@ const MySubmissions = () => {
                   className="w-full rounded-xl border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 mr-1 ${reprocessingCampaign === campaign.campaign_id ? "animate-spin" : ""}`} />
-                  {reprocessingCampaign === campaign.campaign_id
+                  {reprocessingCampaign === campaign.campaign_id && reprocessProgress
+                    ? `Reprocessing… ${reprocessProgress.stage === "fetching_views" ? "fetching views" : "processing"} clip ${Math.min(reprocessProgress.done + 1, reprocessProgress.total)} of ${reprocessProgress.total} · ${reprocessElapsed}s`
+                    : reprocessingCampaign === campaign.campaign_id
                     ? "Reprocessing..."
                     : `Reprocess ${campaign.stalled.length} stalled clip${campaign.stalled.length === 1 ? "" : "s"}`}
                 </Button>

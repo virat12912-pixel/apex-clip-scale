@@ -37,6 +37,7 @@ const SAFE_RPC_MESSAGES = new Set([
   "Insufficient available balance",
   "Minimum payout is $10",
   "Final analytics approval required before payout",
+  "Final submission is missing required verification screenshots",
   "A payout already exists for this campaign or overlaps an active global request",
   "Invalid payout destination",
   "Previous global payout needs campaign reconciliation before requesting a campaign payout",

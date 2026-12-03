@@ -24,7 +24,8 @@ import {
   Camera,
   Play,
   Trophy,
-  BarChart3
+  BarChart3,
+  Pencil
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -45,13 +46,15 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useCampaign, useUpdateCampaign } from "@/hooks/useCampaigns";
-import { useCreateSubmission, useCampaignSubmissions } from "@/hooks/useSubmissions";
+import { useCreateSubmission, useCampaignSubmissions, type SubmitStage } from "@/hooks/useSubmissions";
 import { useDeleteCampaign } from "@/hooks/useCampaignActions";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { useAuth } from "@/hooks/useAuth";
 import { useMySocialAccounts } from "@/hooks/useSocialAccounts";
+import { CampaignImage } from "@/components/campaigns/CampaignImage";
+import { formatCompactNumber } from "@/lib/formatNumber";
 import { Database } from "@/integrations/supabase/types";
 import { validateClipUrl, SocialPlatform } from "@/lib/urlValidation";
 
@@ -83,8 +86,22 @@ const CampaignDetail = () => {
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   // F-20: per-clip progress while submitting, and the per-clip outcome
   // list afterwards (one bad clip no longer fails the whole batch).
-  const [submitProgress, setSubmitProgress] = useState<{ done: number; total: number } | null>(null);
+  // B-CRIT-01: the progress also carries the live stage + elapsed time,
+  // so a slow views fetch never looks like a frozen form again.
+  const [submitProgress, setSubmitProgress] = useState<{ done: number; total: number; stage: SubmitStage; startedAt: number } | null>(null);
+  const [submitElapsed, setSubmitElapsed] = useState(0);
   const [submitResults, setSubmitResults] = useState<import("@/hooks/useSubmissions").ClipSubmitResult[] | null>(null);
+
+  // B-CRIT-01: tick the elapsed timer while a submit is in flight.
+  useEffect(() => {
+    if (!submitProgress) return;
+    const startedAt = submitProgress.startedAt;
+    setSubmitElapsed(0);
+    const timer = window.setInterval(() => {
+      setSubmitElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [submitProgress]);
 
   // H-24: default the platform to the campaign's first platform once it
   // loads — hardcoding TikTok validated YouTube-only campaigns against
@@ -110,11 +127,15 @@ const CampaignDetail = () => {
     ? true
     : (socialAccounts?.some((a) => a.platform === selectedPlatform && a.verified) ?? false);
 
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
-    if (num >= 1000) return (num / 1000).toFixed(1) + "K";
-    return num.toString();
-  };
+  const formatNumber = (num: number) => formatCompactNumber(num);
+
+  // B-LOW-06: the submit button used to stay visually enabled with an
+  // invalid URL (only the toast blocked it). It is now disabled until
+  // every entered URL is valid — an empty input row does not count.
+  const enteredUrls = clipUrls.filter((url) => url.trim() !== "");
+  const hasInvalidUrls =
+    enteredUrls.length === 0 ||
+    enteredUrls.some((url) => validateClipUrl(url, selectedPlatform as SocialPlatform) !== null);
 
   const addClipUrl = () => {
     setClipUrls([...clipUrls, ""]);
@@ -183,7 +204,7 @@ const CampaignDetail = () => {
     }
 
     setSubmitResults(null);
-    setSubmitProgress({ done: 0, total: validUrls.length });
+    setSubmitProgress({ done: 0, total: validUrls.length, stage: "saving", startedAt: Date.now() });
     try {
       const result = await createSubmission.mutateAsync({
         submissions: validUrls.map(url => ({
@@ -196,7 +217,17 @@ const CampaignDetail = () => {
           username: a.username,
           verified: a.verified,
         })),
-        onProgress: (done, total) => setSubmitProgress({ done, total }),
+        onProgress: (done, total) => setSubmitProgress((prev) => (prev ? { ...prev, done, total } : { done, total, stage: "processing", startedAt: Date.now() })),
+        // B-CRIT-01: live stage updates — the button and the progress
+        // line below show what is happening and for how long, and the
+        // mutation always resolves with per-clip results (a timeout is
+        // a recorded outcome, not a hang), so the form always unlocks.
+        onStage: (stage, done, total) => setSubmitProgress((prev) => ({
+          done,
+          total,
+          stage,
+          startedAt: prev?.startedAt ?? Date.now(),
+        })),
       });
 
       // F-20: show the per-clip outcome — submitted / failed (with the
@@ -216,13 +247,29 @@ const CampaignDetail = () => {
       setAgreeToTerms(false);
       refetch();
     } catch (error: unknown) {
+      // B-MED-01: never show the raw Postgres duplicate-constraint text.
       toast({
         title: "Submission failed",
-        description: error instanceof Error ? error.message : "Something went wrong",
+        description: mapErrorToUserMessage(error),
         variant: "destructive",
       });
     } finally {
       setSubmitProgress(null);
+    }
+  };
+
+  const submitStageLabel = (stage: SubmitStage): string => {
+    switch (stage) {
+      case "saving":
+        return "Saving your clip…";
+      case "fetching_views":
+        return `Checking clip views on ${selectedPlatform}…`;
+      case "checking_requirements":
+        return "Checking campaign requirements…";
+      case "processing":
+        return "Processing your clip…";
+      case "done":
+        return "Done";
     }
   };
 
@@ -304,7 +351,22 @@ const CampaignDetail = () => {
   if (isLoading) {
     return (
       <AppLayout title="Campaign Details">
-        <Skeleton className="h-96" />
+        {/* B-LOW-05: a structured skeleton (banner + title + stats +
+            form) instead of one big grey block while the campaign loads. */}
+        <div className="space-y-6">
+          <Skeleton className="h-10 w-40 rounded-xl" />
+          <Skeleton className="h-48 rounded-2xl" />
+          <div className="grid lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-6">
+              <Skeleton className="h-64 rounded-2xl" />
+              <Skeleton className="h-40 rounded-2xl" />
+            </div>
+            <div className="space-y-6">
+              <Skeleton className="h-48 rounded-2xl" />
+              <Skeleton className="h-32 rounded-2xl" />
+            </div>
+          </div>
+        </div>
       </AppLayout>
     );
   }
@@ -432,6 +494,15 @@ const CampaignDetail = () => {
         {/* Campaign Management for owners/admins */}
         {canManage && (
           <div className="flex flex-wrap gap-2">
+            {/* B-ADMIN-01: campaign editing lives at
+                /admin/edit-campaign/:id (admin only — owners who are not
+                admins keep pause/resume/end/delete here). */}
+            {(role === "admin" || role === "platform_admin") && (
+              <Button size="sm" variant="outline" onClick={() => navigate(`/admin/edit-campaign/${campaign.id}`)}>
+                <Pencil className="h-4 w-4 mr-1" />
+                Edit
+              </Button>
+            )}
             <CampaignExportButton 
               campaignId={campaign.id} 
               campaignName={campaign.name}
@@ -513,12 +584,11 @@ const CampaignDetail = () => {
         <div className="lg:col-span-2 space-y-6">
           {/* Header */}
           <div className="p-6 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:shadow-lg transition-all duration-300">
-            {/* Campaign Image */}
-            {campaign.image_url && (
-              <div className="w-full h-48 rounded-lg overflow-hidden mb-4">
-                <img src={campaign.image_url} alt={campaign.name} className="w-full h-full object-cover" />
-              </div>
-            )}
+            {/* Campaign Image — B-LOW-01: a stored URL that fails to
+                load renders a placeholder instead of a broken grey block. */}
+            <div className="w-full h-48 rounded-lg overflow-hidden mb-4">
+              <CampaignImage imageUrl={campaign.image_url} name={campaign.name} className="w-full h-full" />
+            </div>
 
             <div className="flex items-start justify-between mb-4">
               <div>
@@ -568,6 +638,59 @@ const CampaignDetail = () => {
                 </p>
               </div>
             )}
+
+            {/* B-LOW-02: the campaign rules/guidelines creators must
+                follow — the detail page previously showed no rules at
+                all, so a creator could not tell what content is allowed. */}
+            <div className="p-4 rounded-lg bg-secondary/50 border border-border mt-4">
+              <h3 className="font-semibold mb-3">Campaign Rules &amp; Guidelines</h3>
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                <li className="flex gap-2">
+                  <span className="text-foreground font-medium shrink-0">Platforms:</span>
+                  <span className="capitalize">
+                    {campaign.platforms?.length ? campaign.platforms.join(", ") : "Not specified — clips can't be submitted yet"}
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="text-foreground font-medium shrink-0">Minimum views:</span>
+                  <span>{formatNumber(campaign.min_views)} views per clip — clips below this earn $0</span>
+                </li>
+                {campaign.max_earnings_per_post && (
+                  <li className="flex gap-2">
+                    <span className="text-foreground font-medium shrink-0">Max per post:</span>
+                    <span>${Number(campaign.max_earnings_per_post).toFixed(2)} per clip</span>
+                  </li>
+                )}
+                {campaign.min_payout_views != null && (
+                  <li className="flex gap-2">
+                    <span className="text-foreground font-medium shrink-0">Payout threshold:</span>
+                    <span>{formatNumber(campaign.min_payout_views)} approved views before a payout can be requested</span>
+                  </li>
+                )}
+                {campaign.required_hashtags && campaign.required_hashtags.length > 0 && (
+                  <li className="flex gap-2">
+                    <span className="text-foreground font-medium shrink-0">Required in caption:</span>
+                    <span className="break-words">{campaign.required_hashtags.join(", ")}</span>
+                  </li>
+                )}
+                {campaign.required_links && campaign.required_links.length > 0 && (
+                  <li className="flex gap-2">
+                    <span className="text-foreground font-medium shrink-0">Required bio link:</span>
+                    <span className="break-words">{campaign.required_links.join(", ")}</span>
+                  </li>
+                )}
+                <li className="flex gap-2">
+                  <span className="text-foreground font-medium shrink-0">Payout rate:</span>
+                  <span>${campaign.rate_value} per 1,000 views</span>
+                </li>
+                {campaign.end_date && (
+                  <li className="flex gap-2">
+                    <span className="text-foreground font-medium shrink-0">Ends:</span>
+                    <span>{new Date(campaign.end_date).toLocaleDateString()}</span>
+                  </li>
+                )}
+              </ul>
+            </div>
           </div>
 
           {/* H-25: paused / budget-exhausted notices live ABOVE the tabs.
@@ -729,17 +852,41 @@ const CampaignDetail = () => {
 
                     <Button
                       onClick={handleSubmit}
-                      disabled={createSubmission.isPending || !agreeToTerms || (isVerificationRequired && !hasVerifiedSocialAccount)}
+                      disabled={
+                        createSubmission.isPending ||
+                        !agreeToTerms ||
+                        (isVerificationRequired && !hasVerifiedSocialAccount) ||
+                        // B-LOW-06: disabled while any entered URL is
+                        // invalid (or none is entered) — the toast is no
+                        // longer the only thing stopping a bad submit.
+                        hasInvalidUrls
+                      }
                       className="w-full bg-gradient-primary hover:opacity-90 btn-glow"
                     >
                       {isVerificationRequired && !hasVerifiedSocialAccount
                         ? "Verification Required"
                         : createSubmission.isPending
                         ? submitProgress
-                          ? `Checking clip ${submitProgress.done} of ${submitProgress.total}...`
+                          ? `${submitStageLabel(submitProgress.stage)} Clip ${submitProgress.done + 1} of ${submitProgress.total} · ${submitElapsed}s`
                           : "Submitting..."
                         : "Submit Clips"}
                     </Button>
+
+                    {/* B-CRIT-01: live progress while submitting — stage,
+                        clip, and elapsed time, plus the reassurance that
+                        the clip is already saved if the check runs long. */}
+                    {submitProgress && (
+                      <div className="p-3 rounded-lg bg-secondary/50 border border-border text-sm space-y-1" role="status">
+                        <p className="font-medium">
+                          {submitStageLabel(submitProgress.stage)} Clip {submitProgress.done + 1} of {submitProgress.total} · {submitElapsed}s elapsed
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {submitElapsed >= 45
+                            ? "This is taking longer than usual — your clip is already saved, so you can safely wait or come back and reprocess it from My Submissions."
+                            : "Fetching view counts from the platform can take up to a minute."}
+                        </p>
+                      </div>
+                    )}
 
                     {/* F-20: per-clip outcome of the last batch submit. */}
                     {submitResults && submitResults.length > 0 && (

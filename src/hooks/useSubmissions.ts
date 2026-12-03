@@ -3,7 +3,24 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { getMissingCaptionRequirements, isBioLinkRequirementSatisfied, ProfileLinkData } from "@/lib/campaignRequirements";
+import { dedupeById } from "@/lib/formatNumber";
 import { useEffect } from "react";
+import { SUBMIT_FETCH_ATTEMPT_TIMEOUT_MS, SUBMIT_FETCH_MAX_ATTEMPTS, SUBMIT_PROCESS_TIMEOUT_MS } from "@/lib/timeouts";
+
+export { SUBMIT_FETCH_ATTEMPT_TIMEOUT_MS, SUBMIT_FETCH_MAX_ATTEMPTS, SUBMIT_PROCESS_TIMEOUT_MS };
+
+/** Live stage of a submit/reprocess, for the progress UI (B-CRIT-01:
+    the browser submit used to hang forever — the fetch retried 3x with
+    no timeout, so one clip could hold the form 250s+ on "Checking clip
+    0 of 1...". Every call in the path is now bounded by the deadlines
+    in src/lib/timeouts.ts, and a timeout records a per-clip "saved but
+    not processed" outcome instead of locking the form). */
+export type SubmitStage =
+  | "saving"
+  | "fetching_views"
+  | "checking_requirements"
+  | "processing"
+  | "done";
 
 export interface Submission {
   id: string;
@@ -154,7 +171,10 @@ export function useAllSubmissions() {
         logError("useAllSubmissions", error);
         throw new Error(mapErrorToUserMessage(error));
       }
-      return data as Submission[];
+      // B-ADMIN-06: guard against a genuinely duplicated row (same id
+      // twice) reaching the admin list. Two rows with different ids are
+      // two different submissions even when they share a campaign name.
+      return dedupeById(data as Submission[]);
     },
     enabled: role === "admin",
   });
@@ -167,6 +187,8 @@ interface ViewData {
   description?: string | null;
   author?: string | null;
   metricsAssertion?: string;
+  /** True when every fetch attempt died on the deadline (B-CRIT-01). */
+  fetchTimedOut?: boolean;
 }
 
 interface VerifiedAccount {
@@ -182,38 +204,51 @@ async function sleep(ms: number): Promise<void> {
 async function fetchViewsForPlatform(
   clipUrl: string,
   platform: string,
-  maxRetries = 3,
+  maxRetries = SUBMIT_FETCH_MAX_ATTEMPTS,
   retryDelayMs = 1500,
   // B-10: when the caller already inserted the pending row, pass its id
   // so the minted metrics assertion is bound to that submission (H-04)
   // and cannot be replayed across duplicate rows.
-  submissionId?: string
+  submissionId?: string,
+  opts?: {
+    /** Per-attempt deadline in ms (B-CRIT-01). */
+    timeoutMs?: number;
+    /** Called before each attempt so the UI can show real progress. */
+    onAttempt?: (attempt: number, maxAttempts: number) => void;
+  },
 ): Promise<ViewData> {
   if (platform !== "tiktok" && platform !== "instagram" && platform !== "youtube") {
     return { views: 0, likes: 0, comments: 0, description: null };
   }
 
-  const functionName = platform === "instagram" 
-    ? "fetch-instagram-views" 
-    : platform === "youtube" 
-      ? "fetch-youtube-views" 
+  const functionName = platform === "instagram"
+    ? "fetch-instagram-views"
+    : platform === "youtube"
+      ? "fetch-youtube-views"
       : "fetch-tiktok-views";
+  const timeoutMs = opts?.timeoutMs ?? SUBMIT_FETCH_ATTEMPT_TIMEOUT_MS;
 
   let lastError: unknown = null;
+  let lastAttemptTimedOut = false;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    opts?.onAttempt?.(attempt, maxRetries);
     try {
       console.log(`[${platform}] Fetching views, attempt ${attempt}/${maxRetries}...`);
-      
+
       const { data, error } = await supabase.functions.invoke(functionName, {
         body: {
           video_url: clipUrl,
           ...(submissionId ? { submission_id: submissionId } : {}),
         },
+        // B-CRIT-01: bound the wait — without this, one slow scraper
+        // fetch held the whole submit form indefinitely.
+        timeout: timeoutMs,
       });
 
       if (error) {
         lastError = error;
+        lastAttemptTimedOut = isTimeoutLikeError(error);
         console.warn(`[${platform}] Attempt ${attempt} failed:`, error.message);
         if (attempt < maxRetries) {
           await sleep(retryDelayMs * attempt); // Exponential backoff
@@ -255,13 +290,14 @@ async function fetchViewsForPlatform(
       }
     } catch (err) {
       lastError = err;
+      lastAttemptTimedOut = isTimeoutLikeError(err);
       console.error(`[${platform}] Attempt ${attempt} error:`, err);
-      
+
       // Re-throw user-friendly errors immediately
       if (err instanceof Error && err.message.includes("Video not accessible")) {
         throw err;
       }
-      
+
       if (attempt < maxRetries) {
         await sleep(retryDelayMs * attempt);
         continue;
@@ -271,7 +307,20 @@ async function fetchViewsForPlatform(
 
   // All retries exhausted
   console.error(`[${platform}] All ${maxRetries} attempts failed. Last error:`, lastError);
-  return { views: 0, likes: 0, comments: 0, description: null, author: null };
+  return { views: 0, likes: 0, comments: 0, description: null, author: null, fetchTimedOut: lastAttemptTimedOut };
+}
+
+/**
+ * True when an edge-function failure looks like a deadline abort
+ * (B-CRIT-01). The invoke `timeout` aborts the underlying fetch, which
+ * surfaces as a FunctionsFetchError wrapping an AbortError — the message
+ * varies by runtime, so match on the abort/timeout wording, not one
+ * exact string.
+ */
+export function isTimeoutLikeError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const name = error instanceof Error ? error.name : "";
+  return /abort|timeout|timed out|deadline/i.test(`${name} ${message}`);
 }
 
 
@@ -301,8 +350,11 @@ export function useCreateSubmission() {
       verifiedAccounts: VerifiedAccount[];
       /** F-20: called after each clip is checked (done, total, clipUrl). */
       onProgress?: (done: number, total: number, clipUrl: string) => void;
+      /** B-CRIT-01: called when the stage changes, so the UI can show
+          what is happening right now instead of a frozen counter. */
+      onStage?: (stage: SubmitStage, done: number, total: number, clipUrl: string) => void;
     }): Promise<BatchSubmitResult> => {
-      const { submissions: rawSubmissions, verifiedAccounts, onProgress } = params;
+      const { submissions: rawSubmissions, verifiedAccounts, onProgress, onStage } = params;
       if (!user) throw new Error("Not authenticated");
 
       // F-20: client-side dedup — the same URL twice in one batch (or the
@@ -447,17 +499,28 @@ export function useCreateSubmission() {
           .select("id")
           .single();
         if (insertError || !inserted) {
+          // B-MED-01: map the raw Postgres duplicate error to a clean
+          // message — the raw text leaks the constraint name
+          // ("submissions_one_active_clip_per_creator") to the creator.
+          const friendly = mapErrorToUserMessage(insertError ?? new Error("insert failed"));
           throw new Error(
-            `${failPrefix}Could not save ${s.clip_url}: ${insertError?.message || "insert failed"}. Please try again — do not resubmit the clips that already went through.`
+            `${failPrefix}Could not save ${s.clip_url}: ${friendly} Please try again — do not resubmit the clips that already went through.`
           );
         }
         const submissionId = (inserted as { id: string }).id;
         insertedSubmissions.push({ id: submissionId });
 
-        const viewData = await fetchViewsForPlatform(clipUrl, s.platform, 3, 2000, submissionId);
+        onStage?.("fetching_views", clipIndex, submissions.length, s.clip_url);
+        const viewData = await fetchViewsForPlatform(clipUrl, s.platform, SUBMIT_FETCH_MAX_ATTEMPTS, 2000, submissionId, {
+          onAttempt: (attempt, maxAttempts) =>
+            onStage?.("fetching_views", clipIndex, submissions.length, `${s.clip_url} (attempt ${attempt}/${maxAttempts})`),
+        });
 
         if (viewData.views <= 0) {
-          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not fetch views for this clip. Your clip was saved as pending — please double-check the URL and reprocess it from My Submissions instead of submitting it again.` });
+          const timeoutNote = viewData.fetchTimedOut
+            ? "Checking the clip's views timed out — the platform was too slow to answer. "
+            : "";
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}${timeoutNote}Could not fetch views for this clip. Your clip was saved as pending — please double-check the URL and reprocess it from My Submissions instead of submitting it again.` });
           onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
           continue;
         }
@@ -542,12 +605,16 @@ export function useCreateSubmission() {
         // stay as the backstop for unbound (legacy) assertions.
         // F-20: a processing failure records a per-clip outcome instead of
         // aborting the batch — the clip stays pending for reprocessing.
+        // B-CRIT-01: the process call is bounded too, so a hung
+        // process-submission cannot lock the form either.
+        onStage?.("processing", clipIndex, submissions.length, s.clip_url);
         try {
           const { data: processed, error: processError } = await supabase.functions.invoke("process-submission", {
             body: {
               submission_id: submissionId,
               metrics_assertion: viewData.metricsAssertion,
             },
+            timeout: SUBMIT_PROCESS_TIMEOUT_MS,
           });
           if (processError || !processed?.success) {
             throw processError || new Error(processed?.error || "Submission processing failed");
@@ -555,10 +622,13 @@ export function useCreateSubmission() {
           clipResults.push({ clip_url: s.clip_url, status: "submitted" });
         } catch (processError) {
           console.error("Failed to process submission:", processError);
+          const timedOut = isTimeoutLikeError(processError);
           clipResults.push({
             clip_url: s.clip_url,
             status: "processing_failed",
-            error: `${failPrefix}Your clip was saved but could not be processed. Please reprocess it from My Submissions before submitting it again.`,
+            error: timedOut
+              ? `${failPrefix}Processing timed out — your clip was saved as pending. Please reprocess it from My Submissions instead of submitting it again.`
+              : `${failPrefix}Your clip was saved but could not be processed. Please reprocess it from My Submissions before submitting it again.`,
           });
         }
         onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
@@ -596,9 +666,20 @@ export function useReprocessSubmission() {
       submission_id: string;
       clip_url: string;
       platform: "tiktok" | "instagram" | "youtube";
+      /** B-CRIT-01: live stage updates so the Reprocess button can show
+          what is happening instead of a frozen "Reprocessing...". */
+      onStage?: (stage: SubmitStage) => void;
     }) => {
-      const viewData = await fetchViewsForPlatform(params.clip_url.trim(), params.platform, 3, 2000, params.submission_id);
+      // B-CRIT-01: bounded exactly like the submit path — the QA run
+      // showed Reprocess hanging 30+ seconds with no change, because
+      // this fetch had no timeout either. A timeout throws a clear
+      // error (the pending row is untouched) instead of hanging.
+      params.onStage?.("fetching_views");
+      const viewData = await fetchViewsForPlatform(params.clip_url.trim(), params.platform, SUBMIT_FETCH_MAX_ATTEMPTS, 2000, params.submission_id);
       if (viewData.views <= 0) {
+        if (viewData.fetchTimedOut) {
+          throw new Error("Checking the clip's views timed out — the platform was too slow to answer. Your clip is still saved as pending; please try again.");
+        }
         throw new Error("Could not fetch views for this clip. Please double-check the URL is still public and try again.");
       }
       if (!viewData.metricsAssertion) {
@@ -626,13 +707,20 @@ export function useReprocessSubmission() {
           );
         }
       }
+      params.onStage?.("processing");
       const { data, error } = await supabase.functions.invoke("process-submission", {
         body: {
           submission_id: params.submission_id,
           metrics_assertion: viewData.metricsAssertion,
         },
+        timeout: SUBMIT_PROCESS_TIMEOUT_MS,
       });
-      if (error) throw error;
+      if (error) {
+        if (isTimeoutLikeError(error)) {
+          throw new Error("Processing timed out — your clip is still saved as pending. Please try reprocessing again.");
+        }
+        throw error;
+      }
       if (data?.success === false) throw new Error(data?.error || "Submission processing failed");
       if (data?.error) throw new Error(data.error);
       return data;

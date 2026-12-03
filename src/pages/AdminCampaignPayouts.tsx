@@ -1,7 +1,11 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaigns } from "@/hooks/useCampaigns";
+import { useAllPayouts } from "@/hooks/useWallet";
+import { useProcessPayout, payoutActionLabel } from "@/hooks/useProcessPayout";
+import { CampaignImage } from "@/components/campaigns/CampaignImage";
+import { formatCompactNumber } from "@/lib/formatNumber";
 import {
   useCampaignParticipants,
   useUpdateUserStatus,
@@ -23,15 +27,39 @@ import {
   XCircle,
   Wallet,
   Shield,
+  Pencil,
 } from "lucide-react";
 
 const AdminCampaignPayouts = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
+  const navigate = useNavigate();
   const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useCampaigns();
   const { data: participants, isLoading: participantsLoading, isError: participantsError, refetch: refetchParticipants } =
     useCampaignParticipants(campaignId || "");
   const { toast } = useToast();
   const updateUserStatus = useUpdateUserStatus(campaignId);
+  // B-ADMIN-02: the flat payout list below the campaigns, with the
+  // Approve / Reject / Mark Paid actions wired to process-payout.
+  const { data: allPayouts, isLoading: allPayoutsLoading } = useAllPayouts();
+  const processPayout = useProcessPayout();
+  const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
+  const pendingPayouts = (allPayouts || []).filter((p) => p.status === "pending" || p.status === "approved");
+
+  const handlePayoutAction = async (payoutId: string, action: "approve" | "reject" | "paid") => {
+    setProcessingPayoutId(payoutId);
+    try {
+      await processPayout.mutateAsync({ payoutId, action });
+      toast({ title: `Payout ${payoutActionLabel(action)}` });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to process payout",
+        variant: "destructive",
+      });
+    } finally {
+      setProcessingPayoutId(null);
+    }
+  };
 
   const handleVerifyPayment = async (userId: string) => {
     try {
@@ -46,11 +74,7 @@ const AdminCampaignPayouts = () => {
     }
   };
 
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
-    if (num >= 1000) return (num / 1000).toFixed(1) + "K";
-    return num.toString();
-  };
+  const formatNumber = (num: number) => formatCompactNumber(num);
 
   const getPayoutStatusBadge = (status: string) => {
     switch (status) {
@@ -105,21 +129,21 @@ const AdminCampaignPayouts = () => {
           ) : (
             <div className="space-y-3 stagger-enter">
               {campaigns?.map((campaign) => (
-                <Link
+                <div
                   key={campaign.id}
-                  to={`/admin/payouts/campaign/${campaign.id}`}
-                  className="flex items-center justify-between p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                  className="flex items-stretch gap-2 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300 overflow-hidden"
                 >
-                  <div className="flex items-center gap-4">
-                    {campaign.image_url ? (
-                      <img src={campaign.image_url} alt="" className="w-12 h-12 rounded-xl object-cover" />
-                    ) : (
-                      <div className="w-12 h-12 rounded-xl bg-gradient-primary glow-primary-sm flex items-center justify-center text-lg font-bold text-primary-foreground">
-                        {campaign.name.charAt(0)}
-                      </div>
-                    )}
-                    <div>
-                      <h3 className="font-display font-bold">{campaign.name}</h3>
+                <Link
+                  to={`/admin/payouts/campaign/${campaign.id}`}
+                  className="flex flex-1 min-w-0 items-center justify-between p-5"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
+                      {/* B-LOW-01: failed banner images fall back to a placeholder. */}
+                      <CampaignImage imageUrl={campaign.image_url} name={campaign.name} className="w-12 h-12" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-display font-bold truncate max-w-[220px] sm:max-w-md" title={campaign.name}>{campaign.name}</h3>
                       <p className="text-sm text-muted-foreground">
                         ${Number(campaign.spent_budget).toFixed(0)} / ${Number(campaign.total_budget).toFixed(0)} spent
                       </p>
@@ -144,6 +168,99 @@ const AdminCampaignPayouts = () => {
                     <ChevronRight className="h-5 w-5 text-muted-foreground" />
                   </div>
                 </Link>
+                {/* B-ADMIN-01: edit this campaign without leaving payouts. */}
+                <div className="flex items-center pr-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={() => navigate(`/admin/edit-campaign/${campaign.id}`)}
+                  >
+                    <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
+                  </Button>
+                </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* B-ADMIN-02: every pending/approved payout request in one
+              place, each with Approve / Reject / Mark Paid wired to the
+              process-payout edge function. (The per-user detail page has
+              the same actions; this list is the fast path.) */}
+          <h2 className="text-lg font-display font-bold mt-10 mb-4 flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-primary" />
+            Payout Requests ({pendingPayouts.length})
+          </h2>
+          {allPayoutsLoading ? (
+            <div className="space-y-4">
+              {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
+            </div>
+          ) : pendingPayouts.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+              No payout requests awaiting action
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {pendingPayouts.map((payout) => (
+                <div
+                  key={payout.id}
+                  className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30"
+                >
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="min-w-0">
+                      {/* B-ADMIN-07: long creator names truncate. */}
+                      <p className="font-display font-bold truncate max-w-[220px] sm:max-w-md" title={payout.user_profile?.full_name || "Creator"}>
+                        {payout.user_profile?.full_name || "Creator"}
+                      </p>
+                      <p className="text-sm text-muted-foreground truncate">{payout.user_profile?.email}</p>
+                      <p className="text-xs text-muted-foreground mt-1 capitalize">
+                        {payout.payout_method === "usdc_solana" ? "USDC (Solana)" : payout.payout_method} · {payout.status} · {new Date(payout.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <span className="font-display font-bold text-primary text-xl flex-shrink-0">
+                      ${Number(payout.amount).toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex gap-2 mt-3 flex-wrap">
+                    {payout.status === "pending" && (
+                      <>
+                        <Button
+                          size="sm"
+                          className="bg-emerald-500 hover:bg-emerald-600"
+                          disabled={processingPayoutId === payout.id}
+                          onClick={() => void handlePayoutAction(payout.id, "approve")}
+                        >
+                          <CheckCircle className="h-3.5 w-3.5 mr-1" /> Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={processingPayoutId === payout.id}
+                          onClick={() => void handlePayoutAction(payout.id, "reject")}
+                        >
+                          <XCircle className="h-3.5 w-3.5 mr-1" /> Reject
+                        </Button>
+                      </>
+                    )}
+                    {payout.status === "approved" && (
+                      <Button
+                        size="sm"
+                        disabled={processingPayoutId === payout.id}
+                        onClick={() => void handlePayoutAction(payout.id, "paid")}
+                      >
+                        <DollarSign className="h-3.5 w-3.5 mr-1" /> Mark Paid
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate(`/admin/payouts/campaign/${payout.campaign_id}/user/${payout.user_id}`)}
+                    >
+                      View details
+                    </Button>
+                  </div>
+                </div>
               ))}
             </div>
           )}
@@ -205,7 +322,9 @@ const AdminCampaignPayouts = () => {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-display font-bold truncate">{participant.full_name || "Anonymous"}</h3>
+                        {/* B-ADMIN-07: long creator names truncate with
+                            ellipsis instead of overflowing the card. */}
+                        <h3 className="font-display font-bold truncate max-w-[220px] sm:max-w-xs" title={participant.full_name || "Anonymous"}>{participant.full_name || "Anonymous"}</h3>
                         {!participant.payment_verified && (
                           <Badge variant="outline" className="text-yellow-500 border-yellow-500/30 text-xs">
                             Unverified

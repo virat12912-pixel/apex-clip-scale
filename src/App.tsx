@@ -40,6 +40,7 @@ const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 const AdminCreateCampaign = lazy(() => import("./pages/AdminCreateCampaign"));
 const AdminAssignCampaign = lazy(() => import("./pages/AdminAssignCampaign"));
 const AdminFinalReviews = lazy(() => import("./pages/AdminFinalReviews"));
+const AdminEditCampaign = lazy(() => import("./pages/AdminEditCampaign"));
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Contact from "./pages/Contact";
@@ -65,7 +66,21 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <Suspense fallback={null}>
+          {/* B-ADMIN-04: the lazy admin chunks used to load behind
+              `fallback={null}` — a blank black screen for 5–20s on a
+              slow connection, with no spinner and no way to tell the
+              page was loading at all. Every lazy route now shows a
+              loading state instead of nothing. */}
+          <Suspense
+            fallback={
+              <div className="min-h-screen bg-background flex items-center justify-center">
+                <div className="flex flex-col items-center gap-4">
+                  <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+                  <p className="text-muted-foreground">Loading…</p>
+                </div>
+              </div>
+            }
+          >
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/index" element={<Navigate to="/" replace />} />
@@ -177,6 +192,11 @@ const App = () => (
             <Route path="/admin/create-campaign" element={
               <ProtectedRoute allowedRoles={ADMIN_ROLES}>
                 <AdminCreateCampaign />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/edit-campaign/:id" element={
+              <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+                <AdminEditCampaign />
               </ProtectedRoute>
             } />
             <Route path="/admin/assign-campaigns" element={

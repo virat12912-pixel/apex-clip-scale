@@ -74,6 +74,45 @@ const POLL_INTERVAL_MS = 5000;
 const POLL_DEADLINE_MS = 150_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 
+// E5: bounded-ladder helpers. The fetch ladders used to run steps
+// sequentially with per-step timeouts that were only checked BETWEEN
+// steps, so a slow step started late could push a call to 80–116s.
+// Callers now cap each step AND race the whole ladder against a hard
+// budget; these helpers are the shared pieces of that.
+/** Resolve with the first non-null result, or null once every promise has settled null. */
+export async function firstNonNull<T>(promises: Array<Promise<T | null>>): Promise<T | null> {
+  return new Promise((resolve) => {
+    let pending = promises.length;
+    if (pending === 0) return resolve(null);
+    let done = false;
+    for (const p of promises) {
+      Promise.resolve(p).then((value) => {
+        if (done) return;
+        if (value !== null && value !== undefined) {
+          done = true;
+          resolve(value);
+        } else if (--pending === 0) {
+          resolve(null);
+        }
+      }).catch(() => {
+        if (!done && --pending === 0) resolve(null);
+      });
+    }
+  });
+}
+
+/** Resolve with `promise`'s value, or `fallback` if it has not settled within `ms`. */
+export function withDeadline<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    timeout,
+  ]);
+}
+
 interface ScraperConfig {
   baseUrl: string;
   apiKey: string;

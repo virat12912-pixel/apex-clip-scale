@@ -210,9 +210,10 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
           <div className="w-10 h-10 rounded-xl bg-gradient-primary flex items-center justify-center text-sm font-bold text-primary-foreground">
             {submission.creator_profile?.full_name?.charAt(0) || "?"}
           </div>
-          <div className="text-left">
-            <div className="font-display font-bold">{submission.creator_profile?.full_name || "Unknown"}</div>
-            <div className="text-xs text-muted-foreground/50">{submission.campaign?.name} • {new Date(submission.submitted_at).toLocaleDateString()}</div>
+          <div className="text-left min-w-0">
+            {/* B-ADMIN-07: long creator names truncate with ellipsis. */}
+            <div className="font-display font-bold truncate max-w-[220px] sm:max-w-md" title={submission.creator_profile?.full_name || "Unknown"}>{submission.creator_profile?.full_name || "Unknown"}</div>
+            <div className="text-xs text-muted-foreground/50 truncate">{submission.campaign?.name} • {new Date(submission.submitted_at).toLocaleDateString()}</div>
           </div>
         </div>
         <div className="flex items-center gap-3">

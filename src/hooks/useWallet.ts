@@ -3,6 +3,7 @@ import { supabase, supabaseConfigured } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 import { hasAdminAccess } from "@/lib/roles";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { dedupeById } from "@/lib/formatNumber";
 
 export interface Wallet {
   id: string;
@@ -92,7 +93,9 @@ export function useAllPayouts() {
         logError("useAllPayouts", error);
         throw new Error(mapErrorToUserMessage(error));
       }
-      return data;
+      // B-ADMIN-06: guard against a genuinely duplicated row (same id
+      // twice) reaching the admin list.
+      return dedupeById(data);
     },
     enabled: hasAdminAccess(role),
   });

@@ -10,8 +10,8 @@ import {
 } from "@/hooks/useAdminUsers";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { useAllPayouts } from "@/hooks/useWallet";
-import { supabase, supabaseConfigured } from "@/integrations/supabase/client";
-import { useQueryClient } from "@tanstack/react-query";
+import { useProcessPayout, payoutActionLabel, type PayoutAction } from "@/hooks/useProcessPayout";
+import { supabaseConfigured } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -78,8 +78,9 @@ const AdminUserDetail = () => {
   
 
   const updateUserStatus = useUpdateUserStatus();
-  const queryClient = useQueryClient();
   const changeRole = useChangeUserRole();
+  const processPayout = useProcessPayout();
+  const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
 
   const userPayouts =
     allPayouts?.filter((p) => p.user_id === userId) || [];
@@ -182,37 +183,27 @@ const AdminUserDetail = () => {
 
   const handlePayoutAction = async (
     payoutId: string,
-    action: "approve" | "reject" | "paid"
+    action: PayoutAction
   ) => {
+    // B-ADMIN-02: all payout actions go through the shared
+    // useProcessPayout hook (process-payout edge function, real server
+    // error messages instead of the generic non-2xx toast).
+    if (!supabaseConfigured) {
+      toast({ title: "Error", description: "Payouts are not available right now — the site's database connection is not configured.", variant: "destructive" });
+      return;
+    }
+    setProcessingPayoutId(payoutId);
     try {
-      // F-02/F-08: never raw-fetch `${VITE_SUPABASE_URL}/functions/v1/…`
-      // (undefined URL when env vars are missing; response.json() on a
-      // non-JSON body throws and masks the real error). functions.invoke
-      // handles auth + error mapping.
-      if (!supabaseConfigured) {
-        throw new Error("Payouts are not available right now — the site's database connection is not configured.");
-      }
-      const { data, error } = await supabase.functions.invoke("process-payout", {
-        body: { payout_id: payoutId, action },
-      });
-      if (error) throw new Error((data as { error?: string } | null)?.error || error.message || "Failed to process payout");
-      if ((data as { error?: string } | null)?.error) throw new Error((data as { error: string }).error);
-      // F-14: invalidate the full payout surface, not just payouts+wallet
-      // — the per-campaign participant list and final submissions would
-      // otherwise show a stale payout status until refetch.
-      queryClient.invalidateQueries({ queryKey: ["payouts"] });
-      queryClient.invalidateQueries({ queryKey: ["wallet"] });
-      queryClient.invalidateQueries({ queryKey: ["campaign_participants"] });
-      queryClient.invalidateQueries({ queryKey: ["final-submissions"] });
-      queryClient.invalidateQueries({ queryKey: ["final-submission"] });
-      queryClient.invalidateQueries({ queryKey: ["stats"] });
-      toast({ title: `Payout ${action === "paid" ? "paid" : action + "d"}` });
+      await processPayout.mutateAsync({ payoutId, action });
+      toast({ title: `Payout ${payoutActionLabel(action)}` });
     } catch (error) {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to process payout",
         variant: "destructive",
       });
+    } finally {
+      setProcessingPayoutId(null);
     }
   };
 
@@ -309,7 +300,9 @@ const AdminUserDetail = () => {
             </div>
             <div className="min-w-0">
               <h2 className="text-lg sm:text-xl font-display font-bold flex items-center gap-2 flex-wrap">
-                <span className="truncate">{user.full_name || "Anonymous"}</span>
+                {/* B-ADMIN-07: very long names truncate instead of
+                    overflowing the card; the full name is on hover. */}
+                <span className="truncate max-w-[220px] sm:max-w-md" title={user.full_name || "Anonymous"}>{user.full_name || "Anonymous"}</span>
                 {user.is_banned && (
                   <span className="text-xs text-red-400">(Banned)</span>
                 )}
@@ -585,6 +578,7 @@ const AdminUserDetail = () => {
                                 <Button
                                   size="sm"
                                   className="bg-emerald-500 hover:bg-emerald-600"
+                                  disabled={processingPayoutId === payout.id}
                                   onClick={() =>
                                     handlePayoutAction(payout.id, "approve")
                                   }
@@ -594,6 +588,7 @@ const AdminUserDetail = () => {
                                 <Button
                                   size="sm"
                                   variant="destructive"
+                                  disabled={processingPayoutId === payout.id}
                                   onClick={() =>
                                     handlePayoutAction(payout.id, "reject")
                                   }
@@ -608,6 +603,7 @@ const AdminUserDetail = () => {
                         {payout.status === "approved" && (
                           <Button
                             size="sm"
+                            disabled={processingPayoutId === payout.id}
                             onClick={() => handlePayoutAction(payout.id, "paid")}
                           >
                             <DollarSign className="h-4 w-4 mr-1" /> Mark as Paid

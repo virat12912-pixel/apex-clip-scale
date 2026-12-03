@@ -1,7 +1,7 @@
 -- STAGED ONLY: reviewed code change; do not apply to production without a separate release.
 -- Preflight indexes intentionally fail on legacy duplicates rather than modifying production records.
 CREATE UNIQUE INDEX payouts_one_campaign ON public.payouts(user_id, campaign_id)
-  WHERE campaign_id IS NOT NULL AND status IN ('pending','approved','paid','rejected');
+  WHERE campaign_id IS NOT NULL AND status IN ('pending','approved','paid');
 CREATE UNIQUE INDEX payouts_one_open_global ON public.payouts(user_id)
   WHERE campaign_id IS NULL AND status IN ('pending','approved');
 ALTER TABLE public.payouts ADD COLUMN reserved_amount numeric;
@@ -59,9 +59,9 @@ REVOKE ALL ON FUNCTION public.campaign_accepted_spend(uuid) FROM PUBLIC, anon, a
 GRANT EXECUTE ON FUNCTION public.campaign_accepted_spend(uuid) TO service_role;
 
 -- All accounting mutations use campaign -> wallet -> submission/final/payout lock order.
-CREATE FUNCTION public.accounting_clip(p_actor uuid, p_submission uuid, p_action text,
+CREATE OR REPLACE FUNCTION public.accounting_clip(p_actor uuid, p_submission uuid, p_action text,
  p_views bigint DEFAULT NULL, p_reason text DEFAULT NULL, p_likes bigint DEFAULT NULL, p_comments bigint DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE s public.submissions; c public.campaigns; w public.wallets; f public.final_submissions;
  delta numeric := 0; earned numeric; spent numeric; creator_campaign_sum numeric; resulting numeric;
 BEGIN
@@ -84,9 +84,20 @@ BEGIN
  SELECT public.campaign_accepted_spend(c.id) INTO spent;
  PERFORM set_config('app.accounting_rpc','on',true);
  IF p_action='approve' THEN
-  IF s.status<>'pending' THEN RAISE EXCEPTION 'Only pending clips can be approved'; END IF;
+  IF s.status<>'pending' THEN
+   -- E7: surface the budget reason when the clip was auto-rejected by a
+   -- budget-exhausted completion instead of the generic status message.
+   IF s.status='rejected' AND coalesce(s.auto_rejected,false) AND c.status='completed' AND spent>=c.total_budget THEN
+    RAISE EXCEPTION 'Campaign budget is exhausted';
+   END IF;
+   RAISE EXCEPTION 'Only pending clips can be approved';
+  END IF;
   IF c.status NOT IN ('active','private') OR (c.end_date IS NOT NULL AND c.end_date<=now()) THEN
-   RAISE EXCEPTION 'Campaign is closed or paused; pending clips cannot be approved'; END IF;
+   -- E7: same reason when a still-pending clip sits in a campaign whose
+   -- accepted spend has already reached the budget.
+   IF spent>=c.total_budget THEN RAISE EXCEPTION 'Campaign budget is exhausted'; END IF;
+   RAISE EXCEPTION 'Campaign is closed or paused; pending clips cannot be approved';
+  END IF;
   -- Rule enforcement (server-side): the clip's platform must be one the
   -- campaign accepts. The submit gate (process-submission) enforces this
   -- too; the approve path re-checks it so a clip processed before the
@@ -180,13 +191,21 @@ BEGIN
     'views', p_views, 'earnings', earned, 'earnings_before', s.earnings,
     'status_before', s.status, 'reason', p_reason)));
  END IF;
+ -- B-BE-05: clip approve / reject notify the creator (previously silent).
+ IF p_action='approve' THEN
+  INSERT INTO public.notifications(user_id,type,title,message,related_id)
+  VALUES(s.creator_id,'submission_approved','Clip Approved','Your clip in '||c.name||' was approved for $'||coalesce(earned,0)||'.',s.id);
+ ELSIF p_action='reject' THEN
+  INSERT INTO public.notifications(user_id,type,title,message,related_id)
+  VALUES(s.creator_id,'submission_rejected','Clip Rejected','Your clip in '||c.name||' was rejected.'||coalesce(' Reason: '||p_reason,''),s.id);
+ END IF;
  RETURN jsonb_build_object('success',true,'submission_id',s.id,'earnings',coalesce(earned,0),'verified_views',p_views,
  'reversed_earnings',CASE WHEN s.status='approved' AND p_action IN ('reject','delete','threshold') THEN s.earnings ELSE 0 END);
 END $$;
 REVOKE ALL ON FUNCTION public.accounting_clip(uuid,uuid,text,bigint,text,bigint,bigint) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.accounting_clip(uuid,uuid,text,bigint,text,bigint,bigint) TO service_role;
 
-CREATE FUNCTION public.accounting_request_payout(p_user uuid,p_amount numeric,p_method text,p_destination text,
+CREATE OR REPLACE FUNCTION public.accounting_request_payout(p_user uuid,p_amount numeric,p_method text,p_destination text,
  p_campaign uuid DEFAULT NULL,p_discord text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE w public.wallets; f public.final_submissions; p public.payouts; c public.campaigns; amount numeric; eligible numeric;
@@ -194,8 +213,10 @@ BEGIN
  IF p_campaign IS NOT NULL THEN SELECT * INTO c FROM public.campaigns WHERE id=p_campaign FOR UPDATE; END IF;
  SELECT * INTO w FROM public.wallets WHERE user_id=p_user FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Wallet not found'; END IF;
+ -- B-BE-11: 'rejected' no longer blocks a new request (see header). 'paid'
+ -- still blocks a second campaign payout for the same campaign.
  IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=p_user AND
- ((campaign_id IS NOT DISTINCT FROM p_campaign AND (status IN ('pending','approved') OR (p_campaign IS NOT NULL AND status IN ('paid','rejected'))))
+ ((campaign_id IS NOT DISTINCT FROM p_campaign AND (status IN ('pending','approved') OR (p_campaign IS NOT NULL AND status = 'paid')))
  OR (status IN ('pending','approved') AND (p_campaign IS NULL OR campaign_id IS NULL)))) THEN
  RAISE EXCEPTION 'A payout already exists for this campaign or overlaps an active global request'; END IF;
  IF p_method NOT IN ('paypal','usdc_solana') OR p_destination IS NULL OR length(p_destination)>255 OR
@@ -212,7 +233,14 @@ BEGIN
   -- but the RPC must enforce it so a direct call cannot bypass it.
   IF coalesce(f.verified_views, 0) < coalesce(c.min_payout_views, 0) THEN
    RAISE EXCEPTION 'Total approved views are below the campaign minimum for payout'; END IF;
-  amount:=f.final_earnings;
+  -- E1: the payout amount is the amount REQUESTED (was: f.final_earnings,
+  -- so a $0.01 request locked the whole final and partial payouts were
+  -- impossible). The requested amount is capped by the approved campaign
+  -- earnings: asking for more than the approved final is an over-balance
+  -- request. The $10 minimum and the wallet-balance checks below still
+  -- apply to the requested amount.
+  amount:=round(p_amount,2);
+  IF amount>coalesce(f.final_earnings,0) THEN RAISE EXCEPTION 'Insufficient available balance'; END IF;
   -- Historic global payments cannot be assigned to a campaign safely.
   IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=p_user AND campaign_id IS NULL AND status='paid') THEN
    RAISE EXCEPTION 'Previous global payout needs campaign reconciliation before requesting a campaign payout'; END IF;
@@ -228,7 +256,12 @@ BEGIN
   -- skipping the eligibility check below (amount > eligible would be NULL,
   -- not true). With the guard, no paid global payouts means eligible is
   -- unchanged.
-  SELECT coalesce(eligible,0)-coalesce(sum(amount),0) INTO eligible FROM public.payouts WHERE user_id=p_user AND campaign_id IS NULL AND status='paid';
+  -- QA-SQL FIX (2026-12-03): the unqualified sum(amount) was ambiguous —
+  -- `amount` is both a PL/pgSQL variable and a payouts column — so EVERY
+  -- global payout request died with 42702 (surfaced as the generic
+  -- "Accounting operation failed"). The global path had never been
+  -- live-tested, so this latent bug was never caught. Qualify the column.
+  SELECT coalesce(eligible,0)-coalesce(sum(pay.amount),0) INTO eligible FROM public.payouts pay WHERE pay.user_id=p_user AND pay.campaign_id IS NULL AND pay.status='paid';
   IF amount>eligible THEN RAISE EXCEPTION 'Insufficient approved analytics earnings for global payout'; END IF;
  END IF;
  IF amount IS NULL OR amount::text IN ('NaN','Infinity','-Infinity') OR amount<10 THEN RAISE EXCEPTION 'Minimum payout is $10'; END IF;
@@ -237,12 +270,15 @@ BEGIN
  UPDATE public.wallets SET pending_balance=pending_balance-amount,locked_earnings=locked_earnings+amount WHERE id=w.id;
  INSERT INTO public.payouts(user_id,amount,payout_method,payout_email,campaign_id,discord_username,status,reserved_amount)
  VALUES(p_user,amount,p_method,p_destination,p_campaign,nullif(left(trim(p_discord),64),''),'pending',amount) RETURNING * INTO p;
+ -- B-BE-05: a payout request notifies the requester (previously silent).
+ INSERT INTO public.notifications(user_id,type,title,message,related_id)
+ VALUES(p_user,'payout_requested','Payout Requested','Your payout request of $'||amount||' has been submitted and is pending review.',p.id);
  RETURN jsonb_build_object('success',true,'payout',to_jsonb(p));
 END $$;
 REVOKE ALL ON FUNCTION public.accounting_request_payout(uuid,numeric,text,text,uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.accounting_request_payout(uuid,numeric,text,text,uuid,text) TO service_role;
 
-CREATE FUNCTION public.accounting_process_payout(p_actor uuid,p_payout uuid,p_action text,p_notes text DEFAULT NULL)
+CREATE OR REPLACE FUNCTION public.accounting_process_payout(p_actor uuid,p_payout uuid,p_action text,p_notes text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE p public.payouts; w public.wallets; f public.final_submissions; reserved numeric; accepted numeric; entitlement numeric;
 BEGIN
@@ -288,7 +324,9 @@ BEGIN
   END IF;
   UPDATE public.payouts SET status='rejected',reserved_amount=0,processed_at=NULL,admin_notes=p_notes WHERE id=p.id;
  END IF;
- INSERT INTO public.notifications(user_id,type,title,message,related_id) VALUES(p.user_id,'payout_'||p_action,
+ -- B-BE-10: 'reject' writes 'payout_rejected' (the type the UI expects),
+ -- not 'payout_reject'.
+ INSERT INTO public.notifications(user_id,type,title,message,related_id) VALUES(p.user_id,CASE WHEN p_action='reject' THEN 'payout_rejected' ELSE 'payout_'||p_action END,
  CASE p_action WHEN 'paid' THEN 'Payout Sent' WHEN 'approve' THEN 'Payout Approved' ELSE 'Payout Rejected' END,
  CASE p_action WHEN 'paid' THEN 'Your full payout of $'||p.amount||' has been marked sent.'
  WHEN 'approve' THEN 'Your payout of $'||p.amount||' is approved for processing.'
@@ -307,7 +345,7 @@ END $$;
 REVOKE ALL ON FUNCTION public.accounting_process_payout(uuid,uuid,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.accounting_process_payout(uuid,uuid,text,text) TO service_role;
 
-CREATE FUNCTION public.accounting_review_final(p_final uuid,p_action text,p_views bigint DEFAULT NULL,p_notes text DEFAULT NULL)
+CREATE OR REPLACE FUNCTION public.accounting_review_final(p_final uuid,p_action text,p_views bigint DEFAULT NULL,p_notes text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE f public.final_submissions; c public.campaigns; w public.wallets; baseline numeric; earned numeric:=0; delta numeric:=0;
  raw_earned numeric:=0;
@@ -328,6 +366,11 @@ BEGIN
  SELECT coalesce(sum(earnings),0) INTO baseline FROM public.submissions WHERE creator_id=f.user_id AND campaign_id=f.campaign_id AND status IN ('approved','paid');
  IF p_action='approve' THEN
   IF p_views IS NULL OR p_views<=0 THEN RAISE EXCEPTION 'Verified views must be positive'; END IF;
+  -- B-BE-01: the payout is verified against the demographics screenshot,
+  -- so a final without the required screenshots can never be approved.
+  IF f.demographics_screenshot IS NULL OR f.account_analytics_screenshot IS NULL THEN
+   RAISE EXCEPTION 'Final submission is missing required verification screenshots';
+  END IF;
   -- DECISION (H-14): verified views can only LOWER earnings, never raise them
   -- above the approval-time baseline. The baseline is the sum of this
   -- creator's approved/paid clip earnings in this campaign, already capped
@@ -369,6 +412,15 @@ BEGIN
    'user_id', f.user_id, 'campaign_id', f.campaign_id,
    'verified_views', p_views, 'earnings', earned, 'baseline', baseline,
    'notes', p_notes)));
+ -- B-BE-05: a final review notifies the creator (previously only the admin
+ -- UI sent one, best-effort from the browser; API reviews notified nobody).
+ INSERT INTO public.notifications(user_id,type,title,message,related_id)
+ VALUES(f.user_id,
+  CASE p_action WHEN 'approve' THEN 'final_submission_approved' ELSE 'final_submission_rejected' END,
+  CASE p_action WHEN 'approve' THEN 'Final Analytics Approved' ELSE 'Final Analytics Rejected' END,
+  CASE p_action WHEN 'approve' THEN 'Your final analytics for '||c.name||' were approved for $'||earned||'.'
+  ELSE 'Your final analytics for '||c.name||' were rejected.'||coalesce(' Reason: '||p_notes,'') END,
+  f.id);
  RETURN jsonb_build_object('success',true,'earnings',earned,'baseline',baseline,'capped_to_baseline',raw_earned>baseline);
 END $$;
 REVOKE ALL ON FUNCTION public.accounting_review_final(uuid,text,bigint,text) FROM PUBLIC,anon;
@@ -416,6 +468,13 @@ AS $$
 BEGIN
   IF NEW.status = 'completed' AND OLD.status IS DISTINCT FROM 'completed' THEN
     PERFORM set_config('app.accounting_rpc', 'on', true);
+    -- B-BE-05: notify the creators whose pending clips are auto-rejected.
+    INSERT INTO public.notifications(user_id, type, title, message, related_id)
+    SELECT creator_id, 'submission_rejected', 'Clip Auto-Rejected',
+           'Your clip in '||NEW.name||' was auto-rejected because the campaign ended before review.',
+           id
+    FROM public.submissions
+    WHERE campaign_id = NEW.id AND status = 'pending';
     UPDATE public.submissions
     SET status = 'rejected',
         earnings = 0,
@@ -426,7 +485,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS trg_auto_reject_pending_on_campaign_complete ON public.campaigns;
 CREATE TRIGGER trg_auto_reject_pending_on_campaign_complete
 AFTER UPDATE OF status ON public.campaigns
