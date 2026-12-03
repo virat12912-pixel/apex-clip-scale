@@ -171,6 +171,22 @@ export async function fetchVideoViaViewsScraper(videoUrl: string, deadlineMs: nu
   };
 }
 
+/** Decode `\uXXXX` escape sequences in a string (e.g. `\u002F` -> `/`).
+    B1: TikTok's page JSON escapes forward slashes as `\u002F`, and the
+    scraper used to pass the bio link through with those sequences literal,
+    so the link could never match a required link. The scraper now decodes
+    them at the source, but this stays as a defensive boundary so any
+    escaped value entering here is still normalized to a real URL. */
+export function unescapeUnicodeSequences(value: string): string {
+  if (!value.includes("\\u")) return value;
+  try {
+    return value.replace(/\\u([0-9a-fA-F]{4})/g, (_m, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)));
+  } catch {
+    return value;
+  }
+}
+
 /** Fetch a profile's bio text + bio link (+ TikTok followers) through
     our views-scraper API. Scraper-first: every verify function calls
     this BEFORE any provider API. Returns null when the scraper cannot
@@ -179,6 +195,7 @@ export async function fetchVideoViaViewsScraper(videoUrl: string, deadlineMs: nu
 export async function fetchProfileBioViaViewsScraper(
   platform: "instagram" | "tiktok" | "youtube",
   username: string,
+  deadlineMs: number = POLL_DEADLINE_MS,
 ): Promise<{ bio: string | null; bioLink: string | null; followers: number | null } | null> {
   const clean = username.trim().replace(/^@/, "");
   if (!clean) return null;
@@ -187,14 +204,21 @@ export async function fetchProfileBioViaViewsScraper(
     : platform === "tiktok"
       ? `https://www.tiktok.com/@${clean}`
       : `https://www.youtube.com/@${clean}`;
-  const rows = await scrapeRows([profileUrl]);
+  const rows = await scrapeRows([profileUrl], deadlineMs);
   const row = rows?.[0];
   if (!row) return null;
   if (row.author_bio === null && row.author_bio_link === null && row.follower_count === null) {
     if (row.error) console.error("Views-scraper profile error:", row.error);
     return null;
   }
-  return { bio: row.author_bio, bioLink: row.author_bio_link, followers: row.follower_count };
+  return {
+    bio: row.author_bio,
+    // B1: unescape any \uXXXX sequences so the link is a real URL.
+    bioLink: typeof row.author_bio_link === "string"
+      ? unescapeUnicodeSequences(row.author_bio_link)
+      : row.author_bio_link,
+    followers: row.follower_count,
+  };
 }
 
 /** Fetch an Instagram profile's bio text + bio link through our scraper. */

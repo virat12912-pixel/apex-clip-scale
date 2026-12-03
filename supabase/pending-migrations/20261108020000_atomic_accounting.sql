@@ -87,6 +87,12 @@ BEGIN
   IF s.status<>'pending' THEN RAISE EXCEPTION 'Only pending clips can be approved'; END IF;
   IF c.status NOT IN ('active','private') OR (c.end_date IS NOT NULL AND c.end_date<=now()) THEN
    RAISE EXCEPTION 'Campaign is closed or paused; pending clips cannot be approved'; END IF;
+  -- Rule enforcement (server-side): the clip's platform must be one the
+  -- campaign accepts. The submit gate (process-submission) enforces this
+  -- too; the approve path re-checks it so a clip processed before the
+  -- rule was set cannot be approved into a disallowed platform.
+  IF coalesce(array_length(c.platforms, 1), 0) > 0 AND NOT (s.platform = ANY(c.platforms)) THEN
+   RAISE EXCEPTION 'This campaign does not accept clips from this platform'; END IF;
   IF EXISTS(SELECT 1 FROM public.campaign_disqualifications WHERE user_id=s.creator_id AND campaign_id=c.id)
    OR f.status IN ('approved','paid') THEN RAISE EXCEPTION 'Campaign earnings are finalized or creator is disqualified'; END IF;
   IF p_views IS NULL OR p_views<=0 OR c.rate_unit<=0 THEN RAISE EXCEPTION 'Verified views must be positive'; END IF;
@@ -162,6 +168,18 @@ BEGIN
  SELECT public.campaign_accepted_spend(c.id) INTO resulting;
  UPDATE public.campaigns SET spent_budget=resulting,
  status=CASE WHEN resulting>=total_budget THEN 'completed'::public.campaign_status ELSE status END WHERE id=c.id;
+ -- A2: audit trail for admin money actions. Approve/reject are admin-only
+ -- (accounting_reviewer); delete is logged only when the actor is an admin
+ -- (a creator deleting their own clip is not an admin action). Refresh and
+ -- threshold are system actions and are not logged here.
+ IF p_action IN ('approve','reject') OR (p_action='delete' AND public.has_role(p_actor,'admin')) THEN
+  INSERT INTO public.admin_logs(admin_id, action, target_type, target_id, details)
+  VALUES(p_actor, p_action || '_submission', 'submission', s.id,
+   jsonb_strip_nulls(jsonb_build_object(
+    'campaign_id', c.id, 'creator_id', s.creator_id,
+    'views', p_views, 'earnings', earned, 'earnings_before', s.earnings,
+    'status_before', s.status, 'reason', p_reason)));
+ END IF;
  RETURN jsonb_build_object('success',true,'submission_id',s.id,'earnings',coalesce(earned,0),'verified_views',p_views,
  'reversed_earnings',CASE WHEN s.status='approved' AND p_action IN ('reject','delete','threshold') THEN s.earnings ELSE 0 END);
 END $$;
@@ -171,9 +189,9 @@ GRANT EXECUTE ON FUNCTION public.accounting_clip(uuid,uuid,text,bigint,text,bigi
 CREATE FUNCTION public.accounting_request_payout(p_user uuid,p_amount numeric,p_method text,p_destination text,
  p_campaign uuid DEFAULT NULL,p_discord text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE w public.wallets; f public.final_submissions; p public.payouts; amount numeric; eligible numeric;
+DECLARE w public.wallets; f public.final_submissions; p public.payouts; c public.campaigns; amount numeric; eligible numeric;
 BEGIN
- IF p_campaign IS NOT NULL THEN PERFORM 1 FROM public.campaigns WHERE id=p_campaign FOR UPDATE; END IF;
+ IF p_campaign IS NOT NULL THEN SELECT * INTO c FROM public.campaigns WHERE id=p_campaign FOR UPDATE; END IF;
  SELECT * INTO w FROM public.wallets WHERE user_id=p_user FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Wallet not found'; END IF;
  IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=p_user AND
@@ -187,6 +205,13 @@ BEGIN
   IF EXISTS(SELECT 1 FROM public.campaign_disqualifications WHERE user_id=p_user AND campaign_id=p_campaign) THEN RAISE EXCEPTION 'You are disqualified from this campaign'; END IF;
   SELECT * INTO f FROM public.final_submissions WHERE user_id=p_user AND campaign_id=p_campaign FOR UPDATE;
   IF NOT FOUND OR f.status<>'approved' THEN RAISE EXCEPTION 'Final analytics approval required before payout'; END IF;
+  -- Rule enforcement (server-side): the member's total approved views in
+  -- this campaign (the admin-verified figure on the approved final) must
+  -- reach the campaign's min_payout_views before a campaign payout
+  -- unlocks. The UI hides the Request Payout button below the threshold,
+  -- but the RPC must enforce it so a direct call cannot bypass it.
+  IF coalesce(f.verified_views, 0) < coalesce(c.min_payout_views, 0) THEN
+   RAISE EXCEPTION 'Total approved views are below the campaign minimum for payout'; END IF;
   amount:=f.final_earnings;
   -- Historic global payments cannot be assigned to a campaign safely.
   IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=p_user AND campaign_id IS NULL AND status='paid') THEN
@@ -268,6 +293,15 @@ BEGIN
  CASE p_action WHEN 'paid' THEN 'Your full payout of $'||p.amount||' has been marked sent.'
  WHEN 'approve' THEN 'Your payout of $'||p.amount||' is approved for processing.'
  ELSE CASE WHEN p.campaign_id IS NULL THEN 'Your global payout was rejected; reserved funds were released.' ELSE 'You are disqualified from this campaign. Its earnings are $0; no campaign funds were returned to available balance.' END||coalesce(' Reason: '||p_notes,'') END,p.id);
+ -- A2: audit trail for payout processing (who approved / marked paid /
+ -- rejected which payout, for how much).
+ INSERT INTO public.admin_logs(admin_id, action, target_type, target_id, details)
+ VALUES(p_actor, 'process_payout_' || p_action, 'payout', p.id,
+  jsonb_strip_nulls(jsonb_build_object(
+   'user_id', p.user_id, 'campaign_id', p.campaign_id,
+   'amount', p.amount,
+   'status', CASE p_action WHEN 'approve' THEN 'approved' WHEN 'paid' THEN 'paid' ELSE 'rejected' END,
+   'notes', p_notes)));
  RETURN jsonb_build_object('success',true,'status',CASE p_action WHEN 'approve' THEN 'approved' WHEN 'paid' THEN 'paid' ELSE 'rejected' END);
 END $$;
 REVOKE ALL ON FUNCTION public.accounting_process_payout(uuid,uuid,text,text) FROM PUBLIC,anon,authenticated;
@@ -327,6 +361,14 @@ BEGIN
  -- and later accounting_clip calls keep it instead of restoring the
  -- pre-review clip sum.
  UPDATE public.campaigns SET spent_budget=public.campaign_accepted_spend(c.id) WHERE id=c.id;
+ -- A2: audit trail for final review (who approved / rejected which
+ -- creator's final analytics, for how much against which baseline).
+ INSERT INTO public.admin_logs(admin_id, action, target_type, target_id, details)
+ VALUES(auth.uid(), 'review_final_' || p_action, 'final_submission', f.id,
+  jsonb_strip_nulls(jsonb_build_object(
+   'user_id', f.user_id, 'campaign_id', f.campaign_id,
+   'verified_views', p_views, 'earnings', earned, 'baseline', baseline,
+   'notes', p_notes)));
  RETURN jsonb_build_object('success',true,'earnings',earned,'baseline',baseline,'capped_to_baseline',raw_earned>baseline);
 END $$;
 REVOKE ALL ON FUNCTION public.accounting_review_final(uuid,text,bigint,text) FROM PUBLIC,anon;
@@ -377,7 +419,8 @@ BEGIN
     UPDATE public.submissions
     SET status = 'rejected',
         earnings = 0,
-        rejection_reason = 'Campaign ended before review'
+        rejection_reason = 'Campaign ended before review',
+        auto_rejected = true
     WHERE campaign_id = NEW.id AND status = 'pending';
   END IF;
   RETURN NEW;

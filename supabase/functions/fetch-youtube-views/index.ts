@@ -143,6 +143,12 @@ serve(async (req) => {
         // H-04: bind the assertion to the submission when the caller knows
         // it (insert-first flow); omitted for the legacy fetch-first flow.
         ...(typeof submission_id === "string" && submission_id ? { submissionId: submission_id } : {}),
+        // Rule enforcement: carry the signed caption so process-submission
+        // can enforce required_hashtags server-side. Caption truncated to
+        // 1000 chars to stay under the assertion's 4096-char limit.
+        // (No authorUsername: the YouTube author here is a channel title,
+        // not a handle, and the bio-link rule is exempt for YouTube.)
+        ...(typeof result.description === "string" && result.description ? { caption: result.description.slice(0, 1000) } : {}),
       });
       const response = {
         success: true,

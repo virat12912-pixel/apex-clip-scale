@@ -1,10 +1,61 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateRequest, hashMetricsAssertion, jsonResponse, verifyMetricsAssertion } from "../_shared/security.ts";
 import { calculateAcceptedBudgetChange } from "../_shared/accepted-budget.ts";
+import { fetchProfileBioViaViewsScraper } from "../_shared/scraper-api.ts";
 import { createLogger } from "../_shared/logger.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 
 const log = createLogger("process-submission");
+
+// ─── Campaign requirement helpers (server mirror of
+// src/lib/campaignRequirements.ts — keep the two in sync) ─────────────
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function getMissingCaptionRequirements(
+  caption: string | null | undefined,
+  requirements: string[],
+): string[] {
+  const text = caption?.toLocaleLowerCase() ?? "";
+  return requirements
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .filter((item) => {
+      const pattern = new RegExp(
+        `(?<![\\p{L}\\p{N}_])${escapeRegExp(item.toLocaleLowerCase())}(?![\\p{L}\\p{N}_])`,
+        "u",
+      );
+      return !pattern.test(text);
+    });
+}
+
+function normalizeUrl(value: string): string | null {
+  try {
+    const input = value.trim();
+    const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    return `${url.hostname.toLowerCase().replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
+function isBioLinkRequirementSatisfied(
+  platform: string,
+  requiredLinks: string[],
+  profile: { followersCount: number | null; bioLinks: string[] },
+): boolean {
+  const required = requiredLinks.map((item) => item.trim()).filter(Boolean);
+  if (required.length === 0 || platform === "youtube") return true;
+  // TikTok lets profiles below 1,000 followers submit without a website link.
+  if (platform === "tiktok" && profile.followersCount !== null && profile.followersCount < 1000) return true;
+  const profileLinks = profile.bioLinks.map(normalizeUrl).filter((link): link is string => link !== null);
+  return required.every((item) => {
+    const normalizedRequirement = normalizeUrl(item);
+    return normalizedRequirement !== null && profileLinks.includes(normalizedRequirement);
+  });
+}
 
 interface ProcessSubmissionRequest {
   submission_id: string;
@@ -70,7 +121,7 @@ Deno.serve(async (req) => {
       submissionId: submission_id,
     });
     if (!metrics) return jsonResponse({ error: "Metrics could not be verified. Please fetch the clip details again." }, 403, corsHeaders);
-    const { views, likes, comments } = metrics;
+    const { views, likes, comments, caption, authorUsername } = metrics;
 
     // H-04 single-use: one (creator, clip URL) may only ever produce ONE
     // processed row. A replayed assertion for the same video — e.g. two
@@ -127,6 +178,68 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: false, error: "Campaign is not accepting submissions" }, 409, corsHeaders);
     }
 
+    // ─── Campaign rule enforcement (server-side) ──────────────────────
+    // The client hook enforces these in the browser, but a direct API call
+    // bypassed them all (E2E test: an Instagram reel earned $5 in a
+    // TikTok-only campaign). They are enforced here, at the submit gate,
+    // so no clip can be processed in violation. The approve path
+    // (accounting_clip) re-checks platforms + min_views; hashtags and
+    // links have no data available to the SQL RPC, so this gate is their
+    // server-side enforcement point.
+    const platform = String(submission.platform ?? "").toLowerCase();
+    const requiredPlatforms: string[] = Array.isArray(campaign.platforms)
+      ? campaign.platforms.map((p: unknown) => String(p).toLowerCase())
+      : [];
+    if (requiredPlatforms.length > 0 && !requiredPlatforms.includes(platform)) {
+      log.info("platform rule rejected submission", { submission_id, platform, requiredPlatforms });
+      return jsonResponse({ success: false, error: `This campaign only accepts clips from: ${requiredPlatforms.join(", ")}` }, 409, corsHeaders);
+    }
+
+    // Hashtags: the signed caption must contain every required hashtag.
+    // A missing caption means an assertion minted before this fix — the
+    // creator re-fetches and gets one that carries it.
+    const requiredHashtags: string[] = Array.isArray(campaign.required_hashtags)
+      ? campaign.required_hashtags.map((h: unknown) => String(h).trim()).filter(Boolean)
+      : [];
+    if (requiredHashtags.length > 0) {
+      if (typeof caption !== "string") {
+        return jsonResponse({ success: false, error: "Could not verify caption requirements. Please fetch the clip details again." }, 409, corsHeaders);
+      }
+      const missing = getMissingCaptionRequirements(caption, requiredHashtags);
+      if (missing.length > 0) {
+        log.info("hashtag rule rejected submission", { submission_id, missing });
+        return jsonResponse({ success: false, error: `Missing caption: ${missing.join(", ")}` }, 409, corsHeaders);
+      }
+    }
+
+    // Links: the author's profile bio must contain every required link.
+    // YouTube is exempt (same as the client hook). The profile is read
+    // through the scraper with a bounded deadline; if the read itself
+    // fails (scraper down), the submission is allowed through with a
+    // warning — blocking every submission on a scraper outage would be
+    // worse, and the client hook is the primary enforcement in that path.
+    const requiredLinks: string[] = Array.isArray(campaign.required_links)
+      ? campaign.required_links.map((l: unknown) => String(l).trim()).filter(Boolean)
+      : [];
+    if (requiredLinks.length > 0 && (platform === "tiktok" || platform === "instagram")) {
+      if (typeof authorUsername !== "string" || !authorUsername) {
+        return jsonResponse({ success: false, error: "Could not verify profile link requirements. Please fetch the clip details again." }, 409, corsHeaders);
+      }
+      const profile = await fetchProfileBioViaViewsScraper(platform as "tiktok" | "instagram", authorUsername, 60_000);
+      if (profile) {
+        const satisfied = isBioLinkRequirementSatisfied(platform, requiredLinks, {
+          followersCount: profile.followers,
+          bioLinks: profile.bioLink ? [profile.bioLink] : [],
+        });
+        if (!satisfied) {
+          log.info("bio-link rule rejected submission", { submission_id, authorUsername, requiredLinks });
+          return jsonResponse({ success: false, error: `Missing bio link: add ${requiredLinks.join(", ")} to your clickable profile link area.` }, 409, corsHeaders);
+        }
+      } else {
+        log.warn("bio-link rule could not be verified (profile read failed); allowing submission", { submission_id, authorUsername });
+      }
+    }
+
     // Pending submissions may show an estimate to their creator but must not
     // reserve or consume accepted campaign budget.
     const remainingBudget = Number(campaign.total_budget) - Number(campaign.spent_budget);
@@ -156,6 +269,16 @@ Deno.serve(async (req) => {
     // migration; keep the two in sync.
     const round2 = (n: number) => Math.round(n * 100) / 100;
     let earnings = round2((views / campaign.rate_unit) * campaign.rate_value);
+
+    // B3 / F17: a clip below the campaign's per-clip min_views earns $0 —
+    // the pending estimate must reflect the approve-time outcome, not a
+    // capped $5 that will approve to $0. (The caps below only ever lower
+    // earnings, so setting 0 here survives them.)
+    const minViews = Number(campaign.min_views ?? 0);
+    if (views < minViews) {
+      earnings = 0;
+      log.info("below min_views: estimate set to $0", { submission_id, views, minViews });
+    }
 
     // Apply max_earnings_per_post cap if set
     if (campaign.max_earnings_per_post && earnings > campaign.max_earnings_per_post) {

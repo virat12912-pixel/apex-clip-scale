@@ -132,6 +132,14 @@ export interface MetricsAssertionClaims {
   comments: number;
   /** Optional: the submission this assertion was minted for. */
   submissionId?: string;
+  /** Optional: the clip caption/description (truncated by the minter).
+      process-submission enforces required_hashtags against this signed
+      caption, so a direct API call cannot bypass the hashtag rule. */
+  caption?: string | null;
+  /** Optional: the clip author's handle (lowercased, no leading @).
+      process-submission enforces required_links against this author's
+      profile bio, so a direct API call cannot bypass the link rule. */
+  authorUsername?: string | null;
 }
 
 function getMetricsSigningKey(): string {
@@ -199,6 +207,8 @@ export async function verifyMetricsAssertion(
       likes: claims.likes as number,
       comments: claims.comments as number,
       submissionId: (typeof claims.submissionId === "string" ? claims.submissionId : undefined) as string | undefined,
+      caption: (typeof claims.caption === "string" ? claims.caption : null) as string | null,
+      authorUsername: (typeof claims.authorUsername === "string" ? claims.authorUsername : null) as string | null,
     };
   } catch {
     return null;

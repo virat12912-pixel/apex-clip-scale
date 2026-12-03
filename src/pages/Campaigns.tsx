@@ -262,6 +262,13 @@ const Campaigns = () => {
                       style={{ width: `${Math.min((Number(campaign.spent_budget) / Number(campaign.total_budget)) * 100, 100)}%` }}
                     />
                   </div>
+                  {/* A3: visible warning when a campaign has spent more than its
+                      budget (historical overspend must never sit silently). */}
+                  {Number(campaign.spent_budget) > Number(campaign.total_budget) && (
+                    <p className="mt-1.5 text-xs font-semibold text-destructive">
+                      Overspent: ${Number(campaign.spent_budget).toLocaleString()} spent against a ${Number(campaign.total_budget).toLocaleString()} budget
+                    </p>
+                  )}
                 </div>
 
                 {campaign.max_earnings_per_post && (

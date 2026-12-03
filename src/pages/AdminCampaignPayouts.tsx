@@ -123,6 +123,14 @@ const AdminCampaignPayouts = () => {
                       <p className="text-sm text-muted-foreground">
                         ${Number(campaign.spent_budget).toFixed(0)} / ${Number(campaign.total_budget).toFixed(0)} spent
                       </p>
+                      {/* A3: visible warning when a campaign has spent more
+                          than its budget (historical overspend must never
+                          sit silently). */}
+                      {Number(campaign.spent_budget) > Number(campaign.total_budget) && (
+                        <p className="text-xs font-semibold text-destructive">
+                          Overspent: ${Number(campaign.spent_budget).toFixed(0)} spent against a ${Number(campaign.total_budget).toFixed(0)} budget
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-4">

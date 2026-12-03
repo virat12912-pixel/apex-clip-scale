@@ -5,6 +5,50 @@ import { z } from 'npm:zod@3';
 
 const log = createLogger("accounting-handler");
 
+// A5: safe, specific admin-facing reasons for the known application-level
+// errors our own RPCs raise. L-06 still holds — anything NOT on this
+// allowlist (raw Postgres/constraint internals) returns the generic
+// message. These messages are raised deliberately by accounting_clip /
+// accounting_request_payout / accounting_process_payout /
+// accounting_review_final and contain no Postgres internals, so an admin
+// can tell a closed-campaign failure from a budget-exhausted failure.
+const SAFE_RPC_MESSAGES = new Set([
+  "Submission not found",
+  "Creator wallet not found",
+  "Wallet not found",
+  "Payout not found",
+  "Final submission not found",
+  "Invalid action",
+  "Only pending clips can be approved",
+  "Campaign is closed or paused; pending clips cannot be approved",
+  "This campaign does not accept clips from this platform",
+  "Campaign earnings are finalized or creator is disqualified",
+  "Creator disqualified from this campaign",
+  "Creator disqualified",
+  "You are disqualified from this campaign",
+  "Verified views must be positive",
+  "Invalid metrics",
+  "Campaign budget is exhausted",
+  "Total approved views are below the campaign minimum for payout",
+  "Paid clips cannot be reversed",
+  "Clip already reviewed",
+  "Cannot reverse clips with a processing or paid payout",
+  "Insufficient available wallet funds to reverse; reconcile this campaign first",
+  "Insufficient available balance",
+  "Minimum payout is $10",
+  "Final analytics approval required before payout",
+  "A payout already exists for this campaign or overlaps an active global request",
+  "Invalid payout destination",
+  "Previous global payout needs campaign reconciliation before requesting a campaign payout",
+  "Insufficient approved analytics earnings for global payout",
+  "Payout has already been processed or is not in the required status",
+  "Insufficient locked funds: full payout and other payout reservations must be covered. Nothing was marked paid; reconcile the wallet first",
+  "Campaign wallet accounting needs reconciliation before disqualification",
+  "Analytics already reviewed",
+  "Cannot reconcile analytics while payout is processing or paid",
+  "Insufficient available funds for analytics reconciliation",
+]);
+
 const uuid = z.string().uuid();
 const clipSchema = z.object({ submission_id: uuid, verified_views: z.number().int().positive().safe().optional(), rejection_reason: z.string().max(1000).optional(), reason: z.string().max(1000).optional() });
 const requestSchema = z.object({ user_id: uuid.optional(), amount: z.number().finite().positive(), payout_method: z.enum(['paypal','usdc_solana']), payout_email: z.string().trim().min(1).max(255), campaign_id: uuid.nullish(), discord_username: z.string().max(64).optional() });
@@ -61,10 +105,13 @@ export function accountingHandler(operation: AccountingOperation) {
    const {data,error} = await client.rpc(rpc,args);
    if (error) {
     // L-06: never return raw error.message (Postgres/RPC internals) to the
-    // caller. Log the detail server-side, return a generic message.
+    // caller. Log the detail server-side, return a generic message — except
+    // for the known safe application-level messages (A5 allowlist above),
+    // which are returned verbatim so an admin sees the real reason.
     log.error("accounting RPC failed", { operation, rpc, code: error.code, detail: error.message, user_id: auth.user.id });
     if (error.code === '23505') return jsonResponse({error:'A payout already exists for this user and campaign.'},409,corsHeaders);
     if (error.message === 'Forbidden') return jsonResponse({error:'Forbidden'},403,corsHeaders);
+    if (SAFE_RPC_MESSAGES.has(error.message)) return jsonResponse({error:error.message},409,corsHeaders);
     return jsonResponse({error:'Accounting operation failed'},409,corsHeaders);
    }
    log.info("accounting RPC succeeded", { operation, rpc, user_id: auth.user.id });

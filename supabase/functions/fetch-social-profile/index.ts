@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { z } from "npm:zod@3.25.76";
-import { fetchProfileBioViaViewsScraper } from "../_shared/scraper-api.ts";
+import { fetchProfileBioViaViewsScraper, unescapeUnicodeSequences } from "../_shared/scraper-api.ts";
 
 const ProfileRequest = z.object({
   platform: z.enum(["tiktok", "instagram"]),
@@ -67,7 +67,9 @@ function parseProfileData(raw: unknown, platform: "tiktok" | "instagram") {
     }
   }
 
-  const validLinks = [...new Set(bioLinks)].filter((value) => {
+  // B1: unescape any \uXXXX sequences (e.g. TikTok's \u002F for "/") so
+  // a bio link is a real URL before validation and matching.
+  const validLinks = [...new Set(bioLinks.map((link) => unescapeUnicodeSequences(link)))].filter((value) => {
     try {
       const url = new URL(value);
       return url.protocol === "http:" || url.protocol === "https:";

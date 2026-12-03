@@ -22,6 +22,10 @@ interface ScrapedResult {
 function extractReelId(url: string): string | null {
   const patterns = [
     /instagram\.com\/(?:p|reel|reels)\/([\w-]+)/i,
+    // B2: profile-scoped form copied from a profile page, e.g.
+    // instagram.com/<username>/reel/<id>/ — the username segment sits
+    // between the domain and the reel path.
+    /instagram\.com\/[\w.]+\/(?:p|reel|reels)\/([\w-]+)/i,
     /instagr\.am\/(?:p|reel)\/([\w-]+)/i,
   ];
   for (const pattern of patterns) {
@@ -794,6 +798,12 @@ serve(async (req) => {
         // H-04: bind the assertion to the submission when the caller knows
         // it (insert-first flow); omitted for the legacy fetch-first flow.
         ...(typeof submission_id === "string" && submission_id ? { submissionId: submission_id } : {}),
+        // Rule enforcement: carry the signed caption + author handle so
+        // process-submission can enforce required_hashtags / required_links
+        // server-side. Caption truncated to 1000 chars to stay under the
+        // assertion's 4096-char limit.
+        ...(typeof result.description === "string" && result.description ? { caption: result.description.slice(0, 1000) } : {}),
+        ...(typeof result.author === "string" && result.author ? { authorUsername: result.author.replace(/^@/, "").toLowerCase() } : {}),
       }) : undefined;
       return new Response(
         JSON.stringify({
