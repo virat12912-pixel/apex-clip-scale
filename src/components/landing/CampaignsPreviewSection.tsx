@@ -1,45 +1,24 @@
-import { DollarSign, Eye, Clock, ArrowRight } from "lucide-react";
+import { ArrowRight, Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 
-const campaigns = [
-  {
-    creator: "StreamerX",
-    avatar: "SX",
-    title: "Gaming Highlights Campaign",
-    budget: "$5,000",
-    cpm: "$0.20",
-    views: "2.4M target",
-    deadline: "5 days left",
-    category: "Gaming",
-  },
-  {
-    creator: "FitLife",
-    avatar: "FL",
-    title: "Workout Clips Challenge",
-    budget: "$3,500",
-    cpm: "$0.15",
-    views: "1.8M target",
-    deadline: "3 days left",
-    category: "Fitness",
-  },
-  {
-    creator: "TechTalk",
-    avatar: "TT",
-    title: "Product Review Clips",
-    budget: "$2,800",
-    cpm: "$0.25",
-    views: "800K target",
-    deadline: "7 days left",
-    category: "Tech",
-  },
-];
-
+/**
+ * U-MED-05: this section used to be dead code (imported nowhere) and its
+ * content was three invented campaigns ("StreamerX — $5,000 Gaming
+ * Highlights") with fake budgets and deadlines. Publishing invented
+ * listings as live opportunities would mislead visitors — the same
+ * reason MetricsSection was de-faked (F-25). The section now carries
+ * `id="campaigns"` so the footer's #campaigns anchor lands here, and
+ * points at the real campaign browser instead of fake cards. Live
+ * campaign data can't be fetched anonymously (anon campaign reads are
+ * closed), so the real listings live behind sign-in at /campaigns.
+ */
 const CampaignsPreviewSection = () => {
   return (
-    <section className="py-20 px-4 relative bg-gradient-dark overflow-hidden">
+    <section id="campaigns" className="py-20 px-4 relative bg-gradient-dark overflow-hidden">
       {/* Background accent */}
       <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full bg-primary/5 blur-[100px]" />
-      
+
       <div className="container relative z-10">
         <div className="text-center mb-12">
           <span className="inline-block text-primary text-sm font-semibold tracking-wider uppercase mb-4">
@@ -49,72 +28,23 @@ const CampaignsPreviewSection = () => {
             Browse <span className="text-gradient">Live Opportunities</span>
           </h2>
           <p className="text-muted-foreground max-w-xl mx-auto">
-            Start earning today. Pick a campaign that matches your style and start clipping.
+            Brands post paid clipping campaigns — pick one that matches your style and start earning per 1,000 views.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto mb-10">
-          {campaigns.map((campaign, index) => (
-            <div
-              key={campaign.title}
-              className="group relative p-6 rounded-2xl bg-card border border-border hover:border-primary/30 transition-all duration-300"
-            >
-              {/* Category badge */}
-              <span className="absolute top-4 right-4 text-xs font-medium px-2 py-1 rounded-full bg-secondary text-muted-foreground">
-                {campaign.category}
-              </span>
-
-              {/* Creator info */}
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-full bg-gradient-primary flex items-center justify-center text-sm font-semibold text-primary-foreground">
-                  {campaign.avatar}
-                </div>
-                <div>
-                  <div className="font-medium text-sm">{campaign.creator}</div>
-                  <div className="text-xs text-muted-foreground">Campaign Creator</div>
-                </div>
-              </div>
-
-              {/* Campaign title */}
-              <h3 className="font-semibold text-lg mb-4">{campaign.title}</h3>
-
-              {/* Stats grid */}
-              <div className="grid grid-cols-2 gap-3 mb-4">
-                <div className="p-3 rounded-lg bg-secondary/50">
-                  <div className="flex items-center gap-1.5 text-muted-foreground text-xs mb-1">
-                    <DollarSign className="w-3 h-3" />
-                    Budget
-                  </div>
-                  <div className="font-semibold text-primary">{campaign.budget}</div>
-                </div>
-                <div className="p-3 rounded-lg bg-secondary/50">
-                  <div className="flex items-center gap-1.5 text-muted-foreground text-xs mb-1">
-                    <Eye className="w-3 h-3" />
-                    CPM
-                  </div>
-                  <div className="font-semibold">{campaign.cpm}</div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="flex items-center justify-between pt-4 border-t border-border">
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Clock className="w-3 h-3" />
-                  {campaign.deadline}
-                </div>
-                <span className="text-xs text-muted-foreground">{campaign.views}</span>
-              </div>
-
-              {/* Hover glow */}
-              <div className="absolute inset-0 rounded-2xl bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-            </div>
-          ))}
-        </div>
-
-        <div className="text-center">
-          <Button size="lg" className="bg-gradient-primary hover:opacity-90 transition-opacity glow-primary">
-            View All Campaigns
-            <ArrowRight className="ml-2 h-5 w-5" />
+        <div className="max-w-2xl mx-auto mb-10 p-8 rounded-2xl bg-card border border-border text-center">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
+            <Megaphone className="h-6 w-6 text-primary" />
+          </div>
+          <h3 className="font-semibold text-lg mb-2">Live campaigns are inside the app</h3>
+          <p className="text-sm text-muted-foreground mb-6">
+            Sign in to browse active campaigns with real budgets, rates, and requirements — and submit your first clip.
+          </p>
+          <Button size="lg" className="bg-gradient-primary hover:opacity-90 transition-opacity glow-primary" asChild>
+            <Link to="/campaigns">
+              View All Campaigns
+              <ArrowRight className="ml-2 h-5 w-5" />
+            </Link>
           </Button>
         </div>
       </div>

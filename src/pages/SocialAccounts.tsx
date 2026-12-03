@@ -63,7 +63,7 @@ const AccountCard = ({ account, onVerify, onDelete, onCopy, copiedCode, verifyin
           </a>
         )}
       </div>
-      <Button variant="ghost" size="icon" onClick={() => onDelete(account.id)} className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg flex-shrink-0 h-8 w-8">
+      <Button variant="ghost" size="icon" onClick={() => onDelete(account.id)} aria-label={`Delete ${account.platform} account ${account.username}`} className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg flex-shrink-0 h-10 w-10">
         <Trash2 className="h-4 w-4" />
       </Button>
     </div>
@@ -71,7 +71,7 @@ const AccountCard = ({ account, onVerify, onDelete, onCopy, copiedCode, verifyin
     {!account.verified && (
       <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-border/15">
         <code className="px-2.5 py-1 rounded-lg bg-secondary/30 text-xs font-mono border border-border/20 truncate">{account.verification_code}</code>
-        <Button variant="outline" size="icon" onClick={() => onCopy(account.verification_code)} className="rounded-lg border-border/20 h-8 w-8 flex-shrink-0">
+        <Button variant="outline" size="icon" onClick={() => onCopy(account.verification_code)} aria-label="Copy verification code" className="rounded-lg border-border/20 h-10 w-10 flex-shrink-0">
           {copiedCode === account.verification_code ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
         </Button>
         <Button

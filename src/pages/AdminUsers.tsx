@@ -193,6 +193,7 @@ const AdminUsers = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search by email or name..."
+              aria-label="Search by email or name"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -290,7 +291,7 @@ const AdminUsers = () => {
                   {/* Actions dropdown */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                      <Button variant="ghost" size="icon" className="h-10 w-10 flex-shrink-0" aria-label={`Actions for ${user.full_name || user.email}`}>
                         <MoreVertical className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>

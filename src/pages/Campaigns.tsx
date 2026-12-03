@@ -115,6 +115,7 @@ const Campaigns = () => {
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
           <Input
             placeholder="Search campaigns..."
+            aria-label="Search campaigns"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-11 h-12 bg-card/50 border-border/40 rounded-xl focus:border-primary/30 focus:bg-card/80 transition-all duration-200"
@@ -249,7 +250,7 @@ const Campaigns = () => {
 
                 {/* Budget Progress - Virality.gg style */}
                 <div className="mb-3">
-                  <div className="flex justify-between text-xs text-muted-foreground/50 mb-1.5">
+                  <div className="flex justify-between text-xs text-muted-foreground/60 mb-1.5">
                     <span className="font-semibold text-foreground/80">${Number(campaign.spent_budget).toLocaleString()}</span>
                     <span>/ ${Number(campaign.total_budget).toLocaleString()}</span>
                   </div>
@@ -269,7 +270,7 @@ const Campaigns = () => {
                 </div>
 
                 {campaign.max_earnings_per_post && (
-                  <p className="text-xs text-muted-foreground/40">
+                  <p className="text-xs text-muted-foreground/60">
                     Max ${campaign.max_earnings_per_post} per post
                   </p>
                 )}

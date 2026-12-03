@@ -328,7 +328,7 @@ const AdminUserDetail = () => {
                   }}
                   disabled={roleLoading || changeRole.isPending}
                 >
-                  <SelectTrigger className="h-7 w-auto min-w-[120px] text-xs">
+                  <SelectTrigger className="h-10 w-auto min-w-[120px] text-xs" aria-label="User role">
                     <Shield className="h-3 w-3 mr-1" />
                     <SelectValue placeholder="Role" />
                   </SelectTrigger>
@@ -474,7 +474,8 @@ const AdminUserDetail = () => {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-6 w-6"
+                        className="h-10 w-10"
+                        aria-label="Copy PayPal email"
                         onClick={() =>
                           copyToClipboard(user.payout_email!, "PayPal email")
                         }
@@ -499,7 +500,8 @@ const AdminUserDetail = () => {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-6 w-6 flex-shrink-0"
+                        className="h-10 w-10 flex-shrink-0"
+                        aria-label="Copy wallet address"
                         onClick={() =>
                           copyToClipboard(
                             user.solana_wallet_address!,

@@ -477,6 +477,7 @@ const AdminCreateCampaign = () => {
                         variant="destructive"
                         className="absolute top-2 right-2"
                         onClick={removeImage}
+                        aria-label="Remove campaign image"
                       >
                         <X className="h-4 w-4" />
                       </Button>

@@ -150,7 +150,7 @@ const HeroSection = () => {
           className="mt-14 flex items-center justify-center gap-8 opacity-0 animate-fade-up"
           style={{ animationDelay: "650ms" }}
         >
-          <span className="text-xs text-muted-foreground/50 uppercase tracking-widest">Works with</span>
+          <span className="text-xs text-muted-foreground/60 uppercase tracking-widest">Works with</span>
           {platforms.map((p) => (
             <div
               key={p.name}

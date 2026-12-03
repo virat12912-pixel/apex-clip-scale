@@ -88,7 +88,9 @@ const CampaignDetail = () => {
   // list afterwards (one bad clip no longer fails the whole batch).
   // B-CRIT-01: the progress also carries the live stage + elapsed time,
   // so a slow views fetch never looks like a frozen form again.
-  const [submitProgress, setSubmitProgress] = useState<{ done: number; total: number; stage: SubmitStage; startedAt: number } | null>(null);
+  // U-HIGH-05: `attempt` ("1/2") surfaces the fetch retry the hook
+  // reports via onStage, so a second attempt reads as progress, not a hang.
+  const [submitProgress, setSubmitProgress] = useState<{ done: number; total: number; stage: SubmitStage; startedAt: number; attempt?: string } | null>(null);
   const [submitElapsed, setSubmitElapsed] = useState(0);
   const [submitResults, setSubmitResults] = useState<import("@/hooks/useSubmissions").ClipSubmitResult[] | null>(null);
 
@@ -222,11 +224,18 @@ const CampaignDetail = () => {
         // line below show what is happening and for how long, and the
         // mutation always resolves with per-clip results (a timeout is
         // a recorded outcome, not a hang), so the form always unlocks.
-        onStage: (stage, done, total) => setSubmitProgress((prev) => ({
+        // U-HIGH-05: the hook reports the fetch retry in the clipUrl
+        // ("… (attempt 1/2)"); surface it so a retry reads as progress.
+        onStage: (stage, done, total, clipUrl) => setSubmitProgress((prev) => ({
           done,
           total,
           stage,
           startedAt: prev?.startedAt ?? Date.now(),
+          // The attempt only means something while fetching views; drop
+          // it when the stage moves on so it never reads stale.
+          attempt: stage === "fetching_views"
+            ? (clipUrl?.match(/\(attempt (\d+\/\d+)\)/)?.[1] ?? prev?.attempt)
+            : undefined,
         })),
       });
 
@@ -822,6 +831,7 @@ const CampaignDetail = () => {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => removeClipUrl(index)}
+                                aria-label={`Remove clip URL ${index + 1}`}
                               >
                                 <X className="h-4 w-4" />
                               </Button>
@@ -867,7 +877,7 @@ const CampaignDetail = () => {
                         ? "Verification Required"
                         : createSubmission.isPending
                         ? submitProgress
-                          ? `${submitStageLabel(submitProgress.stage)} Clip ${submitProgress.done + 1} of ${submitProgress.total} · ${submitElapsed}s`
+                          ? `${submitStageLabel(submitProgress.stage)} Clip ${submitProgress.done + 1} of ${submitProgress.total}${submitProgress.attempt ? ` · attempt ${submitProgress.attempt}` : ""} · ${submitElapsed}s`
                           : "Submitting..."
                         : "Submit Clips"}
                     </Button>
@@ -878,7 +888,7 @@ const CampaignDetail = () => {
                     {submitProgress && (
                       <div className="p-3 rounded-lg bg-secondary/50 border border-border text-sm space-y-1" role="status">
                         <p className="font-medium">
-                          {submitStageLabel(submitProgress.stage)} Clip {submitProgress.done + 1} of {submitProgress.total} · {submitElapsed}s elapsed
+                          {submitStageLabel(submitProgress.stage)} Clip {submitProgress.done + 1} of {submitProgress.total}{submitProgress.attempt ? ` · attempt ${submitProgress.attempt}` : ""} · {submitElapsed}s elapsed
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {submitElapsed >= 45

@@ -56,12 +56,21 @@ const AdminSocialAccounts = () => {
         .update({ verified, verified_at: verified ? new Date().toISOString() : null })
         .eq("id", accountId);
       if (error) throw error;
-      await createLog.mutateAsync({
-        action: verified ? "admin_verify_social_account" : "admin_revoke_social_account",
-        target_type: "social_account",
-        target_id: accountId,
-        details: { username, verified },
-      });
+      // H-DB-02 follow-up: admin INSERT on admin_logs is revoked (only
+      // SECURITY DEFINER RPCs may write logs), so this best-effort audit
+      // write must not fail the verify/revoke itself. Same non-fatal
+      // pattern as useUpdateUserStatus. The action succeeds; the log row
+      // is lost — a server-side log path would need an edge function.
+      try {
+        await createLog.mutateAsync({
+          action: verified ? "admin_verify_social_account" : "admin_revoke_social_account",
+          target_type: "social_account",
+          target_id: accountId,
+          details: { username, verified },
+        });
+      } catch (logErr) {
+        console.warn("Failed to create admin log (non-fatal):", logErr);
+      }
       toast({ title: verified ? "Account verified" : "Verification revoked", description: `@${username}` });
       refetch();
     } catch (err: unknown) {
@@ -90,6 +99,7 @@ const AdminSocialAccounts = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search by username or email..."
+              aria-label="Search by username or email"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-10 bg-card/50 border-border/30 rounded-xl"

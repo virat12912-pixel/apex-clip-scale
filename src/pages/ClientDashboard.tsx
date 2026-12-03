@@ -3,13 +3,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { useMyAssignedCampaigns } from "@/hooks/useCampaignAssignments";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { ClientCampaignWorkspace } from "@/components/client/ClientCampaignWorkspace";
 
 const ClientDashboard = () => {
   const { profile } = useAuth();
-  const { data: campaigns, isLoading: campaignsLoading } = useMyAssignedCampaigns();
+  const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useMyAssignedCampaigns();
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
 
   const activeCampaignId = selectedCampaignId || campaigns?.[0]?.id || null;
@@ -29,7 +30,13 @@ const ClientDashboard = () => {
         </div>
       </div>
 
-      {campaignsLoading ? (
+      {campaignsError ? (
+        <ErrorState
+          title="Couldn't load campaigns"
+          message="Your assigned campaigns couldn't be loaded. Check your connection and try again."
+          onRetry={() => void refetchCampaigns()}
+        />
+      ) : campaignsLoading ? (
         <div className="space-y-4">
           {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}
         </div>

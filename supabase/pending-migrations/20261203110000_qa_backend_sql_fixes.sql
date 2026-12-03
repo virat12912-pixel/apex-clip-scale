@@ -61,8 +61,16 @@ BEGIN
   -- apply to the requested amount.
   amount:=round(p_amount,2);
   IF amount>coalesce(f.final_earnings,0) THEN RAISE EXCEPTION 'Insufficient available balance'; END IF;
-  -- Historic global payments cannot be assigned to a campaign safely.
-  IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=p_user AND campaign_id IS NULL AND status='paid') THEN
+  -- FIN-02: a paid global payout only blocks a campaign payout when it
+  -- may have settled THIS campaign's final — i.e. the final was approved
+  -- at or before the global payout was requested (its earnings were
+  -- inside the global payout's eligibility basis). A final approved after
+  -- the global payout was requested cannot have been settled by it, so a
+  -- campaign payout for it is allowed. (approved_at NULL is treated
+  -- conservatively as possibly settled.) Without this scoping, one paid
+  -- global payout permanently blocked every future campaign payout.
+  IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=p_user AND campaign_id IS NULL AND status='paid'
+   AND (f.approved_at IS NULL OR created_at >= f.approved_at)) THEN
    RAISE EXCEPTION 'Previous global payout needs campaign reconciliation before requesting a campaign payout'; END IF;
  ELSE
   amount:=round(p_amount,2);
@@ -204,7 +212,16 @@ BEGIN
  SELECT * INTO f FROM public.final_submissions WHERE id=p_final FOR UPDATE;
  IF f.status NOT IN ('submitted','under_review') THEN RAISE EXCEPTION 'Analytics already reviewed'; END IF;
  IF EXISTS(SELECT 1 FROM public.campaign_disqualifications WHERE user_id=f.user_id AND campaign_id=f.campaign_id) THEN RAISE EXCEPTION 'Creator disqualified from this campaign'; END IF;
- IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=f.user_id AND status IN ('pending','approved','paid') AND (campaign_id=f.campaign_id OR campaign_id IS NULL)) THEN RAISE EXCEPTION 'Cannot reconcile analytics while payout is processing or paid'; END IF;
+ -- FIN-02: scope the payout guard to THIS campaign. A global payout
+ -- (campaign_id IS NULL) never settles a specific final submission: the
+ -- final under review is submitted/under_review, so it never contributed
+ -- to any payout's eligibility (only approved finals do), and a paid
+ -- global payout leaves finals 'approved' while future global eligibility
+ -- subtracts paid globals. The old (campaign_id = f.campaign_id OR
+ -- campaign_id IS NULL) leg meant one paid global payout permanently
+ -- blocked every future final review for the user. The wallet delta check
+ -- below still guards the arithmetic.
+ IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=f.user_id AND status IN ('pending','approved','paid') AND campaign_id=f.campaign_id) THEN RAISE EXCEPTION 'Cannot reconcile analytics while payout is processing or paid'; END IF;
  SELECT coalesce(sum(earnings),0) INTO baseline FROM public.submissions WHERE creator_id=f.user_id AND campaign_id=f.campaign_id AND status IN ('approved','paid');
  IF p_action='approve' THEN
   IF p_views IS NULL OR p_views<=0 THEN RAISE EXCEPTION 'Verified views must be positive'; END IF;
@@ -324,6 +341,13 @@ BEGIN
   RAISE EXCEPTION 'Forbidden';
  END IF;
  SELECT * INTO f FROM public.final_submissions WHERE user_id=s.creator_id AND campaign_id=c.id FOR UPDATE;
+ -- H-DB-03: a banned creator's pending clips can no longer be approved
+ -- and wallet-credited. Reject/delete still work (cleanup must stay
+ -- possible); the ban is checked here and in the submit gate, so a banned
+ -- creator cannot get new earnings into the wallet.
+ IF p_action='approve' AND EXISTS(SELECT 1 FROM public.profiles WHERE id=s.creator_id AND is_banned) THEN
+  RAISE EXCEPTION 'Creator account is banned';
+ END IF;
  -- Accepted-only spend (B-05): read through the shared helper so a final
  -- review that lowered earnings is honoured here too.
  SELECT public.campaign_accepted_spend(c.id) INTO spent;
@@ -370,8 +394,20 @@ BEGIN
   IF p_action='threshold' AND (s.status<>'approved' OR s.views>=coalesce(c.min_payout_views,1000)
    OR NOT (c.status='completed' OR c.end_date<=now())) THEN RETURN jsonb_build_object('success',true,'reversed_earnings',0); END IF;
   IF s.status='approved' THEN
-   IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND status IN ('pending','approved','paid')
-    AND (campaign_id=c.id OR campaign_id IS NULL)) THEN RAISE EXCEPTION 'Cannot reverse clips with a processing or paid payout'; END IF;
+   -- FIN-02: scope the payout guard. A global payout only blocks a
+   -- reversal when it actually settled (or is settling) THIS campaign's
+   -- earnings: (a) a payout for this campaign in any live status; (b) a
+   -- global payout still pending/approved, requested after this
+   -- campaign's final was approved (the final's earnings are inside the
+   -- payout's eligibility basis); (c) a paid global payout requested
+   -- after this campaign's final was approved (that payout consumed the
+   -- final's earnings; a global payout requested before the approval
+   -- cannot have included it). A paid global payout for other campaigns'
+   -- earnings no longer blocks reversals here.
+   IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND status IN ('pending','approved','paid') AND campaign_id=c.id)
+    OR (f.status='approved' AND f.approved_at IS NOT NULL AND EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND campaign_id IS NULL AND status IN ('pending','approved') AND created_at >= f.approved_at))
+    OR (f.status='approved' AND f.approved_at IS NOT NULL AND EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND campaign_id IS NULL AND status='paid' AND created_at >= f.approved_at))
+   THEN RAISE EXCEPTION 'Cannot reverse clips with a processing or paid payout'; END IF;
    -- INVARIANT (H-16): the amount actually in the wallet for this clip.
    -- Approval credited exactly s.earnings to the wallet. If a final review
    -- ran afterwards, the wallet was re-based from this creator's campaign
@@ -499,12 +535,28 @@ EXECUTE FUNCTION public.auto_reject_pending_on_campaign_complete();
 -- inserts submissions).
 -- =====================================================================
 CREATE OR REPLACE FUNCTION public.guard_submission_campaign_open() RETURNS trigger
-LANGUAGE plpgsql SET search_path=public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE c public.campaigns;
 BEGIN
+ -- H-DB-03: banned creators cannot submit. Defence in depth behind the
+ -- RLS INSERT policies (which service_role bypasses): a direct insert for
+ -- a banned creator is refused here too.
+ IF EXISTS(SELECT 1 FROM public.profiles WHERE id=NEW.creator_id AND is_banned) THEN
+  RAISE EXCEPTION 'Creator account is banned';
+ END IF;
  SELECT * INTO c FROM public.campaigns WHERE id=NEW.campaign_id;
  IF NOT FOUND THEN RETURN NEW; END IF;
- IF c.status NOT IN ('active','private') OR (c.end_date IS NOT NULL AND c.end_date<=now()) THEN
+ -- H-DB-04: SECURITY DEFINER so the campaign row is visible regardless
+ -- of the caller's RLS. The old SECURITY INVOKER version was RLS-blind:
+ -- campaigns the caller could not see returned no row, so the gate
+ -- passed silently for paused/private campaigns. Only 'active'
+ -- campaigns accept submissions — the client hook, process-submission
+ -- and the stricter INSERT policy all require 'active'; a clip in a
+ -- paused/completed/private campaign can never be processed, so a submit
+ -- into one is a stuck row by construction. There is no separate
+ -- visibility/private flag column on campaigns ('private' is a
+ -- campaign_status value); the status itself is the gate.
+ IF c.status <> 'active' OR (c.end_date IS NOT NULL AND c.end_date<=now()) THEN
   RAISE EXCEPTION 'Campaign is closed or has ended; new submissions are not accepted';
  END IF;
  RETURN NEW;

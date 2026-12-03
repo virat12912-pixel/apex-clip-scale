@@ -42,7 +42,7 @@ const AdminBrands = () => {
     <AppLayout title="Brand Applications">
       <div className="page-enter">
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-4 mb-8 stagger-enter">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 stagger-enter">
           <div className="p-4 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
             <div className="text-2xl font-display font-bold text-primary">{pendingApps.length}</div>
             <div className="text-sm text-muted-foreground">Pending</div>
@@ -88,16 +88,16 @@ const AdminBrands = () => {
                   key={app.id}
                   className="p-6 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-primary glow-primary-sm flex items-center justify-center">
+                  <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-primary glow-primary-sm flex items-center justify-center flex-shrink-0">
                         <Building2 className="h-6 w-6 text-primary-foreground" />
                       </div>
-                      <div>
-                        <h3 className="font-display font-bold">{app.company_name}</h3>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Mail className="h-3 w-3" />
-                          {app.email}
+                      <div className="min-w-0">
+                        <h3 className="font-display font-bold truncate">{app.company_name}</h3>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground min-w-0">
+                          <Mail className="h-3 w-3 flex-shrink-0" />
+                          <span className="truncate">{app.email}</span>
                         </div>
                       </div>
                     </div>
@@ -111,7 +111,7 @@ const AdminBrands = () => {
                     <p className="text-sm">{app.campaign_goals}</p>
                   </div>
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs text-muted-foreground">
                       Applied {format(new Date(app.created_at), "MMM d, yyyy")}
                     </span>
@@ -151,7 +151,7 @@ const AdminBrands = () => {
               {processedApps.map((app) => (
                 <div
                   key={app.id}
-                  className="p-4 rounded-2xl bg-card/50 border border-border/30 flex items-center justify-between hover:border-primary/15 transition-all duration-300"
+                  className="p-4 rounded-2xl bg-card/50 border border-border/30 flex items-center justify-between gap-3 flex-wrap hover:border-primary/15 transition-all duration-300"
                 >
                   <div className="flex items-center gap-3">
                     <div

@@ -19,7 +19,7 @@ const isVideoUrl = (url: string) => /\.(mp4|mov|webm|m4v|avi|mkv|quicktime)(\?|$
 
 function ScreenshotGallery({ urls, labels, onImageError }: { urls: (string | null)[]; labels: string[]; onImageError?: () => void }) {
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
       {urls.map((url, i) => url ? (
         isVideoUrl(url) ? (
           <div key={i} className="rounded-lg overflow-hidden border border-border/30 aspect-video bg-black">
@@ -213,7 +213,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
           <div className="text-left min-w-0">
             {/* B-ADMIN-07: long creator names truncate with ellipsis. */}
             <div className="font-display font-bold truncate max-w-[220px] sm:max-w-md" title={submission.creator_profile?.full_name || "Unknown"}>{submission.creator_profile?.full_name || "Unknown"}</div>
-            <div className="text-xs text-muted-foreground/50 truncate">{submission.campaign?.name} • {new Date(submission.submitted_at).toLocaleDateString()}</div>
+            <div className="text-xs text-muted-foreground/60 truncate">{submission.campaign?.name} • {new Date(submission.submitted_at).toLocaleDateString()}</div>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -229,24 +229,24 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
           <FinalSubmissionTimeline status={submission.status} />
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/50">Tracked Views</div>
+              <div className="text-xs text-muted-foreground/60">Tracked Views</div>
               <div className="font-bold">{submission.tracked_views.toLocaleString()}</div>
             </div>
             <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/50">Verified Views</div>
+              <div className="text-xs text-muted-foreground/60">Verified Views</div>
               <div className="font-bold">{submission.verified_views?.toLocaleString() ?? "—"}</div>
             </div>
             <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/50">Rate</div>
+              <div className="text-xs text-muted-foreground/60">Rate</div>
               <div className="font-bold">${rate}/{(rateUnit / 1000).toFixed(0)}K</div>
             </div>
           </div>
 
           {/* Video Links */}
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground/50 flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Video Links</Label>
+            <Label className="text-xs text-muted-foreground/60 flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Video Links</Label>
             {[submission.video_link_1, submission.video_link_2, submission.video_link_3].map((link, i) => (
               <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="block text-sm text-primary hover:underline truncate">
                 Video {i + 1}: {link}
@@ -256,7 +256,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 
           {/* Video Recordings */}
           <div>
-            <Label className="text-xs text-muted-foreground/50 flex items-center gap-1 mb-2"><BarChart3 className="h-3 w-3" /> Video Analytics Recordings</Label>
+            <Label className="text-xs text-muted-foreground/60 flex items-center gap-1 mb-2"><BarChart3 className="h-3 w-3" /> Video Analytics Recordings</Label>
             <ScreenshotGallery
               urls={recordingUrls}
               labels={["Video 1 Analytics", "Video 2 Analytics", "Video 3 Analytics"]}
@@ -265,7 +265,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 
           {/* Account Analytics */}
           <div>
-            <Label className="text-xs text-muted-foreground/50 flex items-center gap-1 mb-2"><Users className="h-3 w-3" /> Account Analytics Recording</Label>
+            <Label className="text-xs text-muted-foreground/60 flex items-center gap-1 mb-2"><Users className="h-3 w-3" /> Account Analytics Recording</Label>
             <ScreenshotGallery urls={[accountRecordingUrl]} labels={["Account Analytics"]} onImageError={() => setScreenshotUrlsVersion((v) => v + 1)} />
           </div>
 
@@ -273,7 +273,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
               payouts are verified against this artifact, so the reviewer
               must see it before approving. */}
           <div>
-            <Label className="text-xs text-muted-foreground/50 flex items-center gap-1 mb-2"><Globe className="h-3 w-3" /> Demographics Screenshot</Label>
+            <Label className="text-xs text-muted-foreground/60 flex items-center gap-1 mb-2"><Globe className="h-3 w-3" /> Demographics Screenshot</Label>
             <ScreenshotGallery urls={[demographicsUrl]} labels={["Demographics"]} onImageError={() => setScreenshotUrlsVersion((v) => v + 1)} />
           </div>
 
@@ -294,7 +294,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
                   />
                 </div>
                 <div className="p-3 rounded-xl bg-primary/5 border border-primary/10 flex flex-col justify-center">
-                  <div className="text-xs text-muted-foreground/50">Estimated Earnings</div>
+                  <div className="text-xs text-muted-foreground/60">Estimated Earnings</div>
                   <div className="text-lg font-display font-bold text-primary">${estimatedEarnings.toFixed(2)}</div>
                 </div>
               </div>

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -223,7 +224,13 @@ const Settings = () => {
             </div>
           </ElevatedCardHeader>
           <ElevatedCardContent className="space-y-2">
-            {prefsError ? (
+            {/* U-LOW-09: skeletons while the saved preferences load —
+                the toggles used to render immediately with defaults. */}
+            {prefsLoading ? (
+              <div className="space-y-2">
+                {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-[68px] rounded-xl" />)}
+              </div>
+            ) : prefsError ? (
               <ErrorState
                 title="Couldn't load notification preferences"
                 message="Your saved preferences couldn't be loaded. Check your connection and try again."
@@ -238,7 +245,7 @@ const Settings = () => {
                 <div key={item.key} className="flex items-center justify-between p-4 rounded-xl hover:bg-primary/3 transition-all duration-200">
                   <div>
                     <div className="font-semibold text-sm">{item.title}</div>
-                    <div className="text-xs text-muted-foreground/50">{item.desc}</div>
+                    <div className="text-xs text-muted-foreground/60">{item.desc}</div>
                   </div>
                   <Switch
                     checked={notifications[item.key]}

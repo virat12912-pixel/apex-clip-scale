@@ -214,7 +214,7 @@ const Dashboard = () => {
                         )}
                         <div className="text-right">
                           <div className="font-display font-bold text-primary">${Number(campaign.total_budget).toFixed(0)}</div>
-                          <div className="text-xs text-muted-foreground/50">budget</div>
+                          <div className="text-xs text-muted-foreground/60">budget</div>
                         </div>
                       </div>
                     </div>
@@ -226,7 +226,7 @@ const Dashboard = () => {
                         style={{ width: `${Math.min((Number(campaign.spent_budget) / Number(campaign.total_budget)) * 100, 100)}%` }}
                       />
                     </div>
-                    <div className="mt-1.5 text-xs text-muted-foreground/50 text-right">
+                    <div className="mt-1.5 text-xs text-muted-foreground/60 text-right">
                       ${Number(campaign.spent_budget).toFixed(0)} spent ({((Number(campaign.spent_budget) / Number(campaign.total_budget)) * 100).toFixed(0)}%)
                     </div>
                   </div>
@@ -279,7 +279,7 @@ const Dashboard = () => {
                       {(submission.status === "approved" || submission.status === "paid") && (
                         <p className="text-sm font-bold text-emerald-400">+${Number(submission.earnings).toFixed(2)}</p>
                       )}
-                      <span className="text-xs text-muted-foreground/50 whitespace-nowrap">
+                      <span className="text-xs text-muted-foreground/60 whitespace-nowrap">
                         {new Date(submission.created_at).toLocaleDateString()}
                       </span>
                     </div>

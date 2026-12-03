@@ -90,7 +90,7 @@ export function ExecutiveKPICard({
         <div className="text-3xl font-display font-bold mb-1 tracking-tight">{value}</div>
         <div className="text-sm text-muted-foreground/80">{label}</div>
         {subValue && (
-          <div className="text-xs text-muted-foreground/50 mt-1.5">{subValue}</div>
+          <div className="text-xs text-muted-foreground/60 mt-1.5">{subValue}</div>
         )}
       </div>
     </div>

@@ -21,7 +21,7 @@ export function AppLayout({ children, title }: AppLayoutProps) {
             <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
             
             <div className="flex items-center gap-4">
-              <SidebarTrigger className="lg:hidden hover:bg-primary/10 transition-all duration-200 rounded-lg p-2">
+              <SidebarTrigger className="lg:hidden hover:bg-primary/10 transition-all duration-200 rounded-lg p-2" aria-label="Open menu">
                 <Menu className="h-5 w-5" />
               </SidebarTrigger>
               {title && (

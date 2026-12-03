@@ -147,6 +147,11 @@ const AdminCampaignPayouts = () => {
                       <p className="text-sm text-muted-foreground">
                         ${Number(campaign.spent_budget).toFixed(0)} / ${Number(campaign.total_budget).toFixed(0)} spent
                       </p>
+                      {/* U-LOW-01: same-name campaigns (different ids)
+                          disambiguate by creation date. */}
+                      <p className="text-xs text-muted-foreground/60">
+                        Created {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
+                      </p>
                       {/* A3: visible warning when a campaign has spent more
                           than its budget (historical overspend must never
                           sit silently). */}

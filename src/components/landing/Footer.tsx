@@ -19,13 +19,13 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
               <p className="text-sm text-muted-foreground/70 leading-relaxed max-w-xs">
                 Performance-driven short-form growth for creators and brands.
               </p>
-              <p className="text-xs text-muted-foreground/50">
+              <p className="text-xs text-muted-foreground/60">
                 clippingamplify@gmail.com
               </p>
 
               {/* Social */}
               <div className="pt-2 space-y-2">
-                <p className="text-xs text-muted-foreground/40 uppercase tracking-wider font-medium">
+                <p className="text-xs text-muted-foreground/60 uppercase tracking-wider font-medium">
                   Follow Amplify
                 </p>
                 <div className="flex items-center gap-3">
@@ -60,7 +60,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
             {/* Navigation */}
             <div className="space-y-4">
-              <h4 className="text-xs text-muted-foreground/40 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground/60 uppercase tracking-wider font-medium">
                 Platform
               </h4>
               <nav className="flex flex-col gap-2.5">
@@ -81,7 +81,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
             {/* Resources & Trust */}
             <div className="space-y-4">
-              <h4 className="text-xs text-muted-foreground/40 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground/60 uppercase tracking-wider font-medium">
                 Resources
               </h4>
               <nav className="flex flex-col gap-2.5">
@@ -102,7 +102,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
             {/* CTA */}
             <div className="space-y-4">
-              <h4 className="text-xs text-muted-foreground/40 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground/60 uppercase tracking-wider font-medium">
                 Get Started
               </h4>
               <p className="text-sm text-muted-foreground/60 leading-relaxed">
@@ -120,10 +120,10 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
         {/* Bottom Strip */}
         <div className="border-t border-border/10">
           <div className="container px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground/40">
+            <p className="text-xs text-muted-foreground/60">
               © {new Date().getFullYear()} Amplify. All rights reserved.
             </p>
-            <div className="flex items-center gap-4 text-xs text-muted-foreground/40">
+            <div className="flex items-center gap-4 text-xs text-muted-foreground/60">
               <Link to="/terms" className="hover:text-foreground transition-colors">Terms</Link>
               <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
             </div>

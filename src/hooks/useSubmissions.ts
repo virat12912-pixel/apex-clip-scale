@@ -582,7 +582,9 @@ export function useCreateSubmission() {
               body: { platform: s.platform, username: linkedAccount.username },
             });
             if (error || !data?.success) {
-              clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not check the account's profile link: ${error?.message || data?.error || "unknown error"}. Your clip was saved as pending.` });
+              // U-LOW-05: never surface the raw edge-function error to
+              // the creator — map it like every other submit failure.
+              clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not check the account's profile link: ${mapErrorToUserMessage(error ?? new Error(data?.error || "unknown error"))} Your clip was saved as pending.` });
               onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
               continue;
             }

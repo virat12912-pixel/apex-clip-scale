@@ -19,6 +19,19 @@ export function mapErrorToUserMessage(error: unknown): string {
   // insert path wraps the raw message, so match on the constraint name
   // (and on the generic 23505 code for the submissions table) anywhere
   // in the string, not just on `code`.
+  // FR-NEW-5: a duplicate final must never leak the raw Postgres
+  // constraint name to the creator — same class as B-MED-01, but the
+  // message names the final, not the clip. Matches on the table name
+  // in the message (the constraint name varies by migration) as well
+  // as on the 23505 code for a final_submissions insert.
+  if (
+    (message.includes("violates unique constraint") ||
+      message.includes("duplicate key value")) &&
+    message.includes("final_submissions")
+  ) {
+    return "This final was already submitted.";
+  }
+
   if (
     rawMessage.includes("submissions_one_active_clip_per_creator") ||
     message.includes("submissions_one_active_clip_per_creator") ||

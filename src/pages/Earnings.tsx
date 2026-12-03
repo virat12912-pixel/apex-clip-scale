@@ -150,7 +150,7 @@ const Earnings = () => {
     <AppLayout title="Earnings">
       <div className="page-enter">
         {/* Stats Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-enter">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-enter">
           {walletLoading ? Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />) : (
             statCards.map((stat) => (
               <div key={stat.label} className="p-5 rounded-2xl bg-card/50 border border-border/30 transition-all duration-300 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg group">
@@ -197,7 +197,7 @@ const Earnings = () => {
               <AlertCircle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-semibold text-yellow-500">Payment details required</p>
-                <p className="text-xs text-muted-foreground/50 mt-1">Add your payment details before requesting payouts.</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">Add your payment details before requesting payouts.</p>
                 <Button asChild size="sm" variant="outline" className="mt-3 rounded-lg border-yellow-500/20 hover:bg-yellow-500/10">
                   <Link to="/profile">Update Profile</Link>
                 </Button>
@@ -247,6 +247,16 @@ const Earnings = () => {
                       );
                       const isFinalRejected = fsStatus === "rejected";
                       const canResend = isFinalRejected && (fs?.attempt_count ?? 1) < MAX_FINAL_ATTEMPTS;
+                      // U-MED-08: a rejected CAMPAIGN payout can never be
+                      // re-requested (server blocks it permanently), so a
+                      // rejected payout row must disable the request
+                      // button instead of offering a re-request the server
+                      // will 409. (The "Fix it and resend" hint below is
+                      // about resubmitting a rejected FINAL — up to
+                      // MAX_FINAL_ATTEMPTS — which is a real path, so it
+                      // stays. Global payouts are re-requestable; this
+                      // page only ever requests campaign payouts.)
+                      const hasRejectedPayout = payouts?.some((p) => p.status === "rejected" && p.campaign_id === campaign.campaign_id);
                       const statusLabel = isRelaunchedAndPaid ? "Posting" : !fs ? "Posting" : fsStatus === "submitted" ? "Under Review" : fsStatus === "approved" ? "Approved" : fsStatus === "paid" ? "Paid" : fsStatus === "rejected" ? "Rejected" : "Posting";
                       const statusColor = isRelaunchedAndPaid ? "bg-blue-500/10 text-blue-400" : !fs ? "bg-blue-500/10 text-blue-400" : fsStatus === "submitted" || fsStatus === "under_review" ? "bg-yellow-500/10 text-yellow-400" : fsStatus === "approved" ? "bg-emerald-500/10 text-emerald-400" : fsStatus === "paid" ? "bg-primary/10 text-primary" : "bg-red-500/10 text-red-400";
 
@@ -264,6 +274,10 @@ const Earnings = () => {
                       } else if (isFinalPaid) {
                         payoutButtonLabel = "Paid";
                         payoutButtonDisabled = true;
+                      } else if (hasRejectedPayout && !isFinalRejected) {
+                        payoutButtonLabel = "Payout Rejected";
+                        payoutButtonDisabled = true;
+                        payoutTooltip = "This payout was rejected and can't be re-requested for this campaign.";
                       } else if (canRequestPayout) {
                         payoutButtonLabel = "Request Payout";
                         payoutButtonDisabled = false;
@@ -317,7 +331,7 @@ const Earnings = () => {
                             </div>
                             <div className="text-right">
                               <div className="text-xl font-display font-bold text-primary">${isRelaunchedAndPaid ? "0.00" : campaign.total_earnings.toFixed(2)}</div>
-                              <div className="text-xs text-muted-foreground/40">{isRelaunchedAndPaid ? "0" : formatNumber(campaign.total_views)} views</div>
+                              <div className="text-xs text-muted-foreground/60">{isRelaunchedAndPaid ? "0" : formatNumber(campaign.total_views)} views</div>
                             </div>
                           </div>
 
@@ -325,11 +339,11 @@ const Earnings = () => {
                           {!isRelaunchedAndPaid && (
                             <div className="grid grid-cols-2 gap-2 mb-3">
                               <div className="p-2 rounded-lg bg-secondary/30 border border-border/10">
-                                <div className="text-[10px] text-muted-foreground/40">Tracked Views</div>
+                                <div className="text-[10px] text-muted-foreground/60">Tracked Views</div>
                                 <div className="text-sm font-bold">{formatNumber(fs ? fs.tracked_views : campaign.total_views)}</div>
                               </div>
                               <div className="p-2 rounded-lg bg-secondary/30 border border-border/10">
-                                <div className="text-[10px] text-muted-foreground/40">Verified Views</div>
+                                <div className="text-[10px] text-muted-foreground/60">Verified Views</div>
                                 <div className="text-sm font-bold">{fs && fs.verified_views != null ? formatNumber(fs.verified_views) : "Pending"}</div>
                               </div>
                             </div>
@@ -369,7 +383,7 @@ const Earnings = () => {
                               {requestPayout.isPending && canRequestPayout ? "Requesting..." : payoutButtonLabel}
                             </Button>
                             {payoutTooltip && !canRequestPayout && !hasPending && !isFinalPaid && (
-                              <p className="text-[10px] text-muted-foreground/50 text-center mt-1.5">{payoutTooltip}</p>
+                              <p className="text-[10px] text-muted-foreground/60 text-center mt-1.5">{payoutTooltip}</p>
                             )}
                           </div>
 
@@ -403,7 +417,7 @@ const Earnings = () => {
                     <div key={payout.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/20 hover:bg-secondary/30 transition-all duration-200">
                       <div>
                         <p className="font-display font-bold">${Number(payout.amount).toFixed(2)}</p>
-                        <p className="text-xs text-muted-foreground/40">{new Date(payout.created_at).toLocaleDateString()}</p>
+                        <p className="text-xs text-muted-foreground/60">{new Date(payout.created_at).toLocaleDateString()}</p>
                       </div>
                       <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize ${
                         payout.status === "paid" ? "bg-emerald-500/10 text-emerald-400" :
@@ -429,12 +443,12 @@ const Earnings = () => {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>{profile?.payout_method === "usdc_solana" ? "Solana wallet address" : "PayPal email"}</Label>
-              <Input value={payoutEmail} onChange={(e) => setPayoutEmail(e.target.value)} maxLength={255} />
+              <Label htmlFor="payout-destination">{profile?.payout_method === "usdc_solana" ? "Solana wallet address" : "PayPal email"}</Label>
+              <Input id="payout-destination" value={payoutEmail} onChange={(e) => setPayoutEmail(e.target.value)} maxLength={255} />
             </div>
             <div className="space-y-2">
-              <Label>Discord username <span className="text-muted-foreground">(optional)</span></Label>
-              <Input value={discordUsername} onChange={(e) => setDiscordUsername(e.target.value)} placeholder="yourname" maxLength={64} />
+              <Label htmlFor="payout-discord">Discord username <span className="text-muted-foreground">(optional)</span></Label>
+              <Input id="payout-discord" value={discordUsername} onChange={(e) => setDiscordUsername(e.target.value)} placeholder="yourname" maxLength={64} />
             </div>
           </div>
           <DialogFooter>

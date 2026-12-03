@@ -147,7 +147,7 @@ const ClientUserSubmissions = () => {
         <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6 overflow-x-auto">
           <Link to="/client/submissions" className="hover:text-foreground transition-colors whitespace-nowrap">Campaigns</Link>
           <ChevronRight className="h-4 w-4 flex-shrink-0" />
-          <Link to={`/client/submissions/${campaignId}`} className="hover:text-foreground transition-colors whitespace-nowrap truncate max-w-[120px]">
+          <Link to={`/client/submissions/${campaignId}`} className="hover:text-foreground transition-colors whitespace-nowrap truncate max-w-[120px] sm:max-w-none">
             {campaign?.name}
           </Link>
           <ChevronRight className="h-4 w-4 flex-shrink-0" />

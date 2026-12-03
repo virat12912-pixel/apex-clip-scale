@@ -16,7 +16,7 @@ const Privacy = () => {
           <h1 className="text-2xl sm:text-3xl font-display font-bold">Privacy Policy</h1>
         </div>
 
-        <p className="text-xs text-muted-foreground/50 mb-10">Last updated: February 2026</p>
+        <p className="text-xs text-muted-foreground/60 mb-10">Last updated: February 2026</p>
 
         <div className="prose prose-invert prose-sm max-w-none space-y-8 text-muted-foreground/80 leading-relaxed">
           <section className="space-y-3">

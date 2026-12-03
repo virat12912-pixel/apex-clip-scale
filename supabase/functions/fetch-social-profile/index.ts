@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateRequest } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { z } from "npm:zod@3.25.76";
 import { fetchProfileBioViaViewsScraper, unescapeUnicodeSequences } from "../_shared/scraper-api.ts";
@@ -191,23 +191,16 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ success: false, error: "Method not allowed" }, 405);
 
-  const authorization = req.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return respond({ success: false, error: "Unauthorized" }, 401);
-
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceKey) return respond({ success: false, error: "Profile lookup is unavailable" }, 503);
+  // E4 / V-SEC-2: authenticate via the session-checked helper, not
+  // getClaims. getClaims verifies the JWT locally, so a signed-out token
+  // stayed valid here until its 1-hour expiry; authenticateRequest calls
+  // auth.getUser(), which checks the session store and 401s a revoked
+  // token like every other edge function.
+  const auth = await authenticateRequest(req);
+  if (!auth) return respond({ success: false, error: "Unauthorized" }, 401);
+  const userId = auth.user.id;
 
   try {
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authorization } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(authorization.slice(7));
-    const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
-    if (claimsError || !userId) return respond({ success: false, error: "Unauthorized" }, 401);
-
     let body: unknown;
     try {
       body = await req.json();
@@ -219,9 +212,7 @@ Deno.serve(async (req) => {
 
     const { platform } = parsed.data;
     const username = parsed.data.username.replace(/^@/, "").toLowerCase();
-    const adminClient = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    const adminClient = auth.serviceClient;
     const { data: accounts, error: accountError } = await adminClient
       .from("social_accounts")
       .select("username, verified")

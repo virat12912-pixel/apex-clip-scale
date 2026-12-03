@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, getOwnedSocialAccount, jsonResponse } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
-import { checkRateLimit } from "../_shared/rate-limit.ts";
+import { checkRateLimitDb } from "../_shared/rate-limit-db.ts";
 import { fetchProfileBioViaViewsScraper } from "../_shared/scraper-api.ts";
 
 // Fetch YouTube channel description through our own views-scraper API.
@@ -73,18 +73,18 @@ serve(async (req) => {
     if (!auth) return jsonResponse({ success: false, error: "Unauthorized" }, 401, corsHeaders);
     // M-27: banned callers cannot verify accounts.
     if (auth.banned) return jsonResponse({ success: false, error: "This account is banned" }, 403, corsHeaders);
-    // V2: per-user rate limit, same mechanism as the fetch functions
-    // (in-memory bucket in _shared/rate-limit.ts) but a stricter cap:
+    // V2: DB-backed per-user rate limit (enforced in Postgres, so it
+    // holds across instances and under concurrency) with a stricter cap:
     // each verify burns a full scraper/provider profile read, so 10/min
     // per user and 5/min per account bound the quota burn.
-    const userLimit = checkRateLimit(`verify-youtube-bio:${auth.user.id}`, 10);
+    const userLimit = await checkRateLimitDb(auth.serviceClient, `verify-youtube-bio:${auth.user.id}`, 10);
     if (!userLimit.allowed) {
       return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait a moment and try again." }, 429, { ...corsHeaders, "Retry-After": String(userLimit.retryAfterSeconds) });
     }
     const { account_id } = await req.json();
     const account = await getOwnedSocialAccount(auth.serviceClient, auth.user.id, account_id, "youtube");
     if (!account) return jsonResponse({ success: false, error: "YouTube account was not found or is already verified" }, 400, corsHeaders);
-    const accountLimit = checkRateLimit(`verify-youtube-bio:${auth.user.id}:${account.id}`, 5);
+    const accountLimit = await checkRateLimitDb(auth.serviceClient, `verify-youtube-bio:${auth.user.id}:${account.id}`, 5);
     if (!accountLimit.allowed) {
       return jsonResponse({ success: false, error: "Rate limit exceeded for this account. Please wait a moment and try again." }, 429, { ...corsHeaders, "Retry-After": String(accountLimit.retryAfterSeconds) });
     }

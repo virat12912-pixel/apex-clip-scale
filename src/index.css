@@ -595,4 +595,30 @@
     0%, 100% { background-position: 0% 50%; }
     50% { background-position: 100% 50%; }
   }
+
+  /* U-MED-07: respect prefers-reduced-motion. The entrance animations
+     above all start at opacity: 0, so merely disabling the animation
+     would leave content invisible — the opacity/transform reset below
+     is what makes the content actually appear. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    .page-enter,
+    .animate-fade-up,
+    .stagger-enter > *,
+    .scroll-reveal,
+    .scroll-reveal.revealed {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
 }

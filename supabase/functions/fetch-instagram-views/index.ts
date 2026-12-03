@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { authenticateRequest, jsonResponse, signMetricsAssertion, timingSafeEqualString, type AuthContext } from "../_shared/security.ts";
 import { corsHeadersForRequest } from "../_shared/cors.ts";
-import { checkRateLimit } from "../_shared/rate-limit.ts";
+import { checkRateLimitDb } from "../_shared/rate-limit-db.ts";
 import { fetchVideoViaViewsScraper } from "../_shared/scraper-api.ts";
 
 interface InstagramRequest {
@@ -643,11 +643,12 @@ serve(async (req) => {
     // M-27: banned callers cannot fetch metrics (the trusted internal /
     // cron path has no user and is unaffected).
     if (!trustedInternal && auth?.banned) return jsonResponse({ success: false, error: "This account is banned" }, 403, corsHeaders);
-    // B-11: per-user rate limit BEFORE any paid scraper call. The trusted
+    // B-11 / V-SEC-3: DB-backed per-user rate limit BEFORE any paid
+    // scraper call (30/min per user, enforced in Postgres). The trusted
     // internal / cron path is exempt — the daily refresh legitimately
     // fetches every submission in one run.
     if (!trustedInternal && auth) {
-      const rateLimit = checkRateLimit(`fetch-instagram-views:${auth.user.id}`);
+      const rateLimit = await checkRateLimitDb(auth.serviceClient, `fetch-instagram-views:${auth.user.id}`);
       if (!rateLimit.allowed) {
         return jsonResponse({ success: false, error: "Rate limit exceeded. Please wait a moment and try again." }, 429, { ...corsHeaders, "Retry-After": String(rateLimit.retryAfterSeconds) });
       }

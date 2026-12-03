@@ -79,26 +79,84 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: `Refresh is not supported for platform "${submission.platform}"` }, 400, corsHeaders);
     }
 
-    // Re-fetch fresh metrics via the sibling function (same call the
-    // creator flow uses, including its ownership check — admins pass it).
-    const fetchResponse = await fetch(`${supabaseUrl}/functions/v1/${fetchFn}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: anonKey ?? "",
-        Authorization: auth.authorization,
-      },
-      body: JSON.stringify({ video_url: submission.clip_url }),
-    });
-    if (!fetchResponse.ok) {
-      log.error("refresh: metrics fetch request failed", { submission_id, platform: submission.platform, status: fetchResponse.status });
-      return jsonResponse({ error: "Could not fetch current views" }, 502, corsHeaders);
+    // FIN-03: the sibling fetch used to run with no timeout and no retry,
+    // so under concurrency a slow/hung fetch (or a gateway 502 from the
+    // sibling) surfaced as a raw 502 to the admin. Bound each attempt
+    // (the sibling ladder is capped at ~20s, so 45s leaves ample headroom)
+    // and retry ONCE on a transient failure. Non-transient sibling
+    // statuses are passed through with their meaning instead of being
+    // flattened to 502: 429 = the fetch cap tripped, 400/403 = the
+    // sibling refused the call (bad URL / ownership).
+    // metrics is the sibling's JSON body on success, or a short error
+    // string (from an error body) / undefined on failure.
+    interface SiblingMetrics {
+      success?: boolean;
+      play_count?: number;
+      like_count?: number;
+      comment_count?: number;
     }
-    const metrics = await fetchResponse.json();
-    if (!metrics?.success || !(Number(metrics.play_count) > 0)) {
-      log.warn("refresh: metrics fetch returned no views", { submission_id, platform: submission.platform });
-      return jsonResponse({ error: "Could not fetch current views" }, 502, corsHeaders);
+    const fetchMetrics = async (): Promise<{ ok: boolean; status: number; metrics: SiblingMetrics | string | undefined; retryable: boolean }> => {
+      try {
+        const fetchResponse = await fetch(`${supabaseUrl}/functions/v1/${fetchFn}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: anonKey ?? "",
+            Authorization: auth.authorization,
+          },
+          body: JSON.stringify({ video_url: submission.clip_url }),
+          signal: AbortSignal.timeout(45_000),
+        });
+        if (!fetchResponse.ok) {
+          const retryable = fetchResponse.status >= 500;
+          let message: string | undefined;
+          try {
+            const errBody = await fetchResponse.json();
+            if (typeof errBody?.error === "string") message = errBody.error;
+          } catch {
+            // ignore unparseable error bodies
+          }
+          return { ok: false, status: fetchResponse.status, metrics: message, retryable };
+        }
+        const metrics = await fetchResponse.json();
+        if (!metrics?.success || !(Number(metrics.play_count) > 0)) {
+          return { ok: false, status: 502, metrics: undefined, retryable: true };
+        }
+        return { ok: true, status: 200, metrics, retryable: false };
+      } catch (error) {
+        const timedOut = error instanceof Error && error.name === "TimeoutError";
+        log.warn("refresh: metrics fetch attempt failed", { submission_id, timedOut });
+        return { ok: false, status: timedOut ? 504 : 502, metrics: undefined, retryable: true };
+      }
+    };
+
+    let attempt = await fetchMetrics();
+    if (!attempt.ok && attempt.retryable) {
+      // One retry after a short pause — transient 502s / timeouts under
+      // concurrency usually clear on the second attempt.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      attempt = await fetchMetrics();
     }
+    if (!attempt.ok) {
+      if (attempt.status === 429) {
+        return jsonResponse({ error: "View fetch is rate limited right now. Please try again shortly." }, 429, corsHeaders);
+      }
+      if (attempt.status === 400 || attempt.status === 403) {
+        log.error("refresh: metrics fetch refused by sibling", { submission_id, platform: submission.platform, status: attempt.status });
+        return jsonResponse({ error: attempt.metrics ?? "Could not fetch current views" }, attempt.status, corsHeaders);
+      }
+      log.error("refresh: metrics fetch request failed", { submission_id, platform: submission.platform, status: attempt.status });
+      const timedOut = attempt.status === 504;
+      return jsonResponse({
+        error: timedOut
+          ? "View refresh timed out while fetching current views. Please try again."
+          : "Could not fetch current views. Please try again.",
+        retryable: true,
+      }, attempt.status, corsHeaders);
+    }
+    // Past the early return above, attempt.ok is true, so metrics is the
+    // sibling's JSON body (not an error string).
+    const metrics = attempt.metrics as SiblingMetrics;
 
     // The accounting RPC recomputes earnings and caps against the budget.
     const { data, error } = await supabase.rpc("accounting_clip", {

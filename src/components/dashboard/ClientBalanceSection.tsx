@@ -198,7 +198,7 @@ export function ClientBalanceSection() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{tx.description || tx.type}</p>
-                      <p className="text-xs text-muted-foreground/50">
+                      <p className="text-xs text-muted-foreground/60">
                         {tx.notes && <span>{tx.notes} · </span>}
                         {new Date(tx.created_at).toLocaleDateString()}
                       </p>

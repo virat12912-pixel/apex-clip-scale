@@ -57,21 +57,26 @@ const AdminSubmissions = () => {
                 <Link
                   key={campaign.id}
                   to={`/admin/submissions/${campaign.id}`}
-                  className="flex items-center justify-between p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                  className="flex flex-wrap items-center justify-between gap-3 p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 min-w-0">
                     <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
                       {/* B-LOW-01: failed banner images fall back to a placeholder. */}
                       <CampaignImage imageUrl={campaign.image_url} name={campaign.name} className="w-12 h-12" />
                     </div>
-                    <div>
-                      <h3 className="font-display font-bold">{campaign.name}</h3>
+                    <div className="min-w-0">
+                      <h3 className="font-display font-bold truncate">{campaign.name}</h3>
                       <p className="text-sm text-muted-foreground">
                         {stats.total} submissions
                       </p>
+                      {/* U-LOW-01: same-name campaigns (different ids)
+                          disambiguate by creation date. */}
+                      <p className="text-xs text-muted-foreground/60">
+                        Created {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 flex-wrap">
                     {stats.pending > 0 && (
                       <span className="px-3 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400 backdrop-blur-sm flex items-center gap-1">
                         <Clock className="h-3 w-3" />

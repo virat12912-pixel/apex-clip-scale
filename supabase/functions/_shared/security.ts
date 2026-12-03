@@ -1,11 +1,13 @@
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createLogger } from "./logger.ts";
 
-// A client built by createClient() without database types resolves to exactly
-// this shape. Naming it directly keeps .from()/.rpc() results usable:
-// `Client` instead collapses the schema generics to
-// `never`, which makes every query result untypeable.
-export type Client = SupabaseClient<any, "public", "public", any, any>;
+// A client built by createClient() without database types resolves to
+// exactly this shape. Naming it directly keeps .from()/.rpc() results
+// usable: `Client` instead collapses the schema generics to
+// `never`, which makes every query result untypeable. Deriving it from
+// createClient's own return type keeps that exact shape without
+// spelling out `any` generics by hand.
+export type Client = ReturnType<typeof createClient>;
 
 const log = createLogger("security");
 

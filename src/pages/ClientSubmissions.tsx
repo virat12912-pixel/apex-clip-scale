@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
+import { CampaignImage } from "@/components/campaigns/CampaignImage";
 import { useMyAssignedCampaigns } from "@/hooks/useCampaignAssignments";
 import { useCampaignSubmissions } from "@/hooks/useSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRight, Film, Clock, CheckCircle } from "lucide-react";
 import { useMemo } from "react";
 import type { Database } from "@/integrations/supabase/types";
@@ -27,10 +29,12 @@ const ClientSubmissions = () => {
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
           </div>
         ) : !campaigns?.length ? (
-          <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
-            <Film className="h-10 w-10 mx-auto mb-2 opacity-50" />
-            <p className="font-display">No campaigns assigned</p>
-          </div>
+          <EmptyState
+            icon={Film}
+            title="No campaigns assigned"
+            description="No campaigns have been assigned to you yet. New assignments will show up here."
+            variant="gradient"
+          />
         ) : (
           <div className="space-y-3 stagger-enter">
             {campaigns.map((campaign) => (
@@ -59,22 +63,25 @@ function CampaignRow({ campaign }: { campaign: Database["public"]["Tables"]["cam
   return (
     <Link
       to={`/client/submissions/${campaign.id}`}
-      className="flex items-center justify-between p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+      className="flex flex-wrap items-center justify-between gap-3 p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
     >
-      <div className="flex items-center gap-4">
-        {campaign.image_url ? (
-          <img src={campaign.image_url} alt="" className="w-12 h-12 rounded-xl object-cover" />
-        ) : (
-          <div className="w-12 h-12 rounded-xl bg-gradient-primary glow-primary-sm flex items-center justify-center text-lg font-bold text-primary-foreground">
-            {campaign.name.charAt(0)}
-          </div>
-        )}
-        <div>
-          <h3 className="font-display font-bold">{campaign.name}</h3>
+      <div className="flex items-center gap-4 min-w-0">
+        <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
+          {/* U-HIGH-01: failed banner images fall back to a placeholder
+              instead of a broken thumbnail. */}
+          <CampaignImage imageUrl={campaign.image_url} name={campaign.name} className="w-12 h-12" />
+        </div>
+        <div className="min-w-0">
+          <h3 className="font-display font-bold truncate">{campaign.name}</h3>
           <p className="text-sm text-muted-foreground">{stats.total} submissions</p>
+          {/* U-LOW-01: same-name campaigns (different ids)
+              disambiguate by creation date. */}
+          <p className="text-xs text-muted-foreground/60">
+            Created {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
+          </p>
         </div>
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 flex-wrap">
         {stats.pending > 0 && (
           <span className="px-3 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400 backdrop-blur-sm flex items-center gap-1">
             <Clock className="h-3 w-3" />

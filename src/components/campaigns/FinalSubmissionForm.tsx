@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { mapErrorToUserMessage } from "@/lib/errorMapping";
 import { useAuth } from "@/hooks/useAuth";
 import { useFinalSubmission, useCreateFinalSubmission, useResubmitFinalSubmission, MAX_FINAL_ATTEMPTS, uploadFinalSubmissionScreenshot, getFinalSubmissionFilePath, FinalSubmission } from "@/hooks/useFinalSubmissions";
 import { FinalSubmissionTimeline } from "./FinalSubmissionTimeline";
@@ -262,7 +263,10 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
       });
       toast({ title: "Final submission sent!", description: "Your submission is now under review." });
     } catch (err: unknown) {
-      toast({ title: "Submission failed", description: err instanceof Error ? err.message : "Submission failed", variant: "destructive" });
+      // FR-NEW-5: route the failure through the error mapper so a
+      // duplicate-final 409 reads "This final was already submitted"
+      // instead of leaking the raw Postgres constraint name.
+      toast({ title: "Submission failed", description: mapErrorToUserMessage(err), variant: "destructive" });
     }
   };
 
@@ -445,22 +449,22 @@ function LockedFinalSubmission({ submission }: { submission: FinalSubmission }) 
       {/* Summary */}
       <div className="grid grid-cols-2 gap-3">
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/50">Tracked Views</div>
+          <div className="text-xs text-muted-foreground/60">Tracked Views</div>
           <div className="font-display font-bold">{submission.tracked_views.toLocaleString()}</div>
         </div>
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/50">Verified Views</div>
+          <div className="text-xs text-muted-foreground/60">Verified Views</div>
           <div className="font-display font-bold">{submission.verified_views?.toLocaleString() ?? "Pending"}</div>
         </div>
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/50">Earnings</div>
+          <div className="text-xs text-muted-foreground/60">Earnings</div>
           <div className="font-display font-bold text-primary">${Number(submission.final_earnings || 0).toFixed(2)}</div>
         </div>
       </div>
 
       {/* Video links */}
       <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground/50">Top 3 Videos</Label>
+        <Label className="text-xs text-muted-foreground/60">Top 3 Videos</Label>
         {[submission.video_link_1, submission.video_link_2, submission.video_link_3].map((link, i) => (
           <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="block text-sm text-primary hover:underline truncate">
             {i + 1}. {link}

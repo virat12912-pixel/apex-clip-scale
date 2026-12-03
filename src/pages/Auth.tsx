@@ -382,9 +382,11 @@ const Auth = () => {
         {/* Animated mesh background */}
         <div className="absolute inset-0 mesh-bg" />
         
-        {/* Background glow */}
+        {/* Background glow — capped below xl so the fixed-size circle
+            can't overflow a narrow panel (U-LOW-02). The parent already
+            clips overflow; this keeps the glow inside it. */}
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-[600px] h-[600px] rounded-full bg-primary/15 blur-[150px] animate-pulse-glow" />
+          <div className="w-[400px] h-[400px] xl:w-[600px] xl:h-[600px] rounded-full bg-primary/15 blur-[150px] animate-pulse-glow" />
         </div>
 
         {/* Dot grid overlay */}

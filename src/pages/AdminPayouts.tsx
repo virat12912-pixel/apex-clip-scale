@@ -7,6 +7,19 @@ import { CheckCircle, XCircle, Copy, Wallet, DollarSign } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { logError } from "@/lib/errorMapping";
 
+/**
+ * SUPERSEDED — intentionally unrouted (U-HIGH-03 resolution).
+ *
+ * The routed payouts page is `AdminCampaignPayouts` (`/admin/payouts`):
+ * its "Payout Requests" section lists every pending/approved payout
+ * across all campaigns with the same Approve / Reject / Mark Paid
+ * actions, wired to the same `useProcessPayout` hook this page uses.
+ * This flat list is kept only as a reference implementation — do not
+ * route it alongside `AdminCampaignPayouts` (two competing payout
+ * pages) and do not add new payout actions here; add them to
+ * `AdminCampaignPayouts` instead.
+ */
+
 // Row returned by useAllPayouts, whose embedded profile also carries the
 // optional Solana wallet address the payout cards read below.
 // NOTE: the useAllPayouts query only selects full_name/email for the
@@ -88,7 +101,7 @@ const AdminPayouts = () => {
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs text-muted-foreground flex-shrink-0">PayPal:</span>
                       <code className="text-xs bg-card/50 px-2 py-1 rounded-lg truncate">{payout.payout_email}</code>
-                      <Button size="icon" variant="ghost" className="h-6 w-6 flex-shrink-0" onClick={() => copyToClipboard(payout.payout_email, "PayPal email")}>
+                      <Button size="icon" variant="ghost" className="h-10 w-10 flex-shrink-0" onClick={() => copyToClipboard(payout.payout_email, "PayPal email")} aria-label="Copy PayPal email">
                         <Copy className="h-3 w-3" />
                       </Button>
                     </div>
@@ -100,7 +113,7 @@ const AdminPayouts = () => {
                       <code className="text-xs bg-card/50 px-2 py-1 rounded-lg font-mono truncate">
                         {payout.user_profile.solana_wallet_address}
                       </code>
-                      <Button size="icon" variant="ghost" className="h-6 w-6 flex-shrink-0" onClick={() => copyToClipboard(payout.user_profile.solana_wallet_address, "Wallet address")}>
+                      <Button size="icon" variant="ghost" className="h-10 w-10 flex-shrink-0" onClick={() => copyToClipboard(payout.user_profile.solana_wallet_address, "Wallet address")} aria-label="Copy wallet address">
                         <Copy className="h-3 w-3" />
                       </Button>
                     </div>

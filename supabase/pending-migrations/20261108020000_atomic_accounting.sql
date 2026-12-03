@@ -79,6 +79,13 @@ BEGIN
   RAISE EXCEPTION 'Forbidden';
  END IF;
  SELECT * INTO f FROM public.final_submissions WHERE user_id=s.creator_id AND campaign_id=c.id FOR UPDATE;
+ -- H-DB-03: a banned creator's pending clips can no longer be approved
+ -- and wallet-credited. Reject/delete still work (cleanup must stay
+ -- possible); the ban is checked here and in the submit gate, so a banned
+ -- creator cannot get new earnings into the wallet.
+ IF p_action='approve' AND EXISTS(SELECT 1 FROM public.profiles WHERE id=s.creator_id AND is_banned) THEN
+  RAISE EXCEPTION 'Creator account is banned';
+ END IF;
  -- Accepted-only spend (B-05): read through the shared helper so a final
  -- review that lowered earnings is honoured here too.
  SELECT public.campaign_accepted_spend(c.id) INTO spent;
@@ -125,8 +132,20 @@ BEGIN
   IF p_action='threshold' AND (s.status<>'approved' OR s.views>=coalesce(c.min_payout_views,1000)
    OR NOT (c.status='completed' OR c.end_date<=now())) THEN RETURN jsonb_build_object('success',true,'reversed_earnings',0); END IF;
   IF s.status='approved' THEN
-   IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND status IN ('pending','approved','paid')
-    AND (campaign_id=c.id OR campaign_id IS NULL)) THEN RAISE EXCEPTION 'Cannot reverse clips with a processing or paid payout'; END IF;
+   -- FIN-02: scope the payout guard. A global payout only blocks a
+   -- reversal when it actually settled (or is settling) THIS campaign's
+   -- earnings: (a) a payout for this campaign in any live status; (b) a
+   -- global payout still pending/approved, requested after this
+   -- campaign's final was approved (the final's earnings are inside the
+   -- payout's eligibility basis); (c) a paid global payout requested
+   -- after this campaign's final was approved (that payout consumed the
+   -- final's earnings; a global payout requested before the approval
+   -- cannot have included it). A paid global payout for other campaigns'
+   -- earnings no longer blocks reversals here.
+   IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND status IN ('pending','approved','paid') AND campaign_id=c.id)
+    OR (f.status='approved' AND f.approved_at IS NOT NULL AND EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND campaign_id IS NULL AND status IN ('pending','approved') AND created_at >= f.approved_at))
+    OR (f.status='approved' AND f.approved_at IS NOT NULL AND EXISTS(SELECT 1 FROM public.payouts WHERE user_id=s.creator_id AND campaign_id IS NULL AND status='paid' AND created_at >= f.approved_at))
+   THEN RAISE EXCEPTION 'Cannot reverse clips with a processing or paid payout'; END IF;
    -- INVARIANT (H-16): the amount actually in the wallet for this clip.
    -- Approval credited exactly s.earnings to the wallet. If a final review
    -- ran afterwards, the wallet was re-based from this creator's campaign
@@ -241,8 +260,16 @@ BEGIN
   -- apply to the requested amount.
   amount:=round(p_amount,2);
   IF amount>coalesce(f.final_earnings,0) THEN RAISE EXCEPTION 'Insufficient available balance'; END IF;
-  -- Historic global payments cannot be assigned to a campaign safely.
-  IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=p_user AND campaign_id IS NULL AND status='paid') THEN
+  -- FIN-02: a paid global payout only blocks a campaign payout when it
+  -- may have settled THIS campaign's final — i.e. the final was approved
+  -- at or before the global payout was requested (its earnings were
+  -- inside the global payout's eligibility basis). A final approved after
+  -- the global payout was requested cannot have been settled by it, so a
+  -- campaign payout for it is allowed. (approved_at NULL is treated
+  -- conservatively as possibly settled.) Without this scoping, one paid
+  -- global payout permanently blocked every future campaign payout.
+  IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=p_user AND campaign_id IS NULL AND status='paid'
+   AND (f.approved_at IS NULL OR created_at >= f.approved_at)) THEN
    RAISE EXCEPTION 'Previous global payout needs campaign reconciliation before requesting a campaign payout'; END IF;
  ELSE
   amount:=round(p_amount,2);
@@ -362,7 +389,16 @@ BEGIN
  SELECT * INTO f FROM public.final_submissions WHERE id=p_final FOR UPDATE;
  IF f.status NOT IN ('submitted','under_review') THEN RAISE EXCEPTION 'Analytics already reviewed'; END IF;
  IF EXISTS(SELECT 1 FROM public.campaign_disqualifications WHERE user_id=f.user_id AND campaign_id=f.campaign_id) THEN RAISE EXCEPTION 'Creator disqualified from this campaign'; END IF;
- IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=f.user_id AND status IN ('pending','approved','paid') AND (campaign_id=f.campaign_id OR campaign_id IS NULL)) THEN RAISE EXCEPTION 'Cannot reconcile analytics while payout is processing or paid'; END IF;
+ -- FIN-02: scope the payout guard to THIS campaign. A global payout
+ -- (campaign_id IS NULL) never settles a specific final submission: the
+ -- final under review is submitted/under_review, so it never contributed
+ -- to any payout's eligibility (only approved finals do), and a paid
+ -- global payout leaves finals 'approved' while future global eligibility
+ -- subtracts paid globals. The old (campaign_id = f.campaign_id OR
+ -- campaign_id IS NULL) leg meant one paid global payout permanently
+ -- blocked every future final review for the user. The wallet delta check
+ -- below still guards the arithmetic.
+ IF EXISTS(SELECT 1 FROM public.payouts WHERE user_id=f.user_id AND status IN ('pending','approved','paid') AND campaign_id=f.campaign_id) THEN RAISE EXCEPTION 'Cannot reconcile analytics while payout is processing or paid'; END IF;
  SELECT coalesce(sum(earnings),0) INTO baseline FROM public.submissions WHERE creator_id=f.user_id AND campaign_id=f.campaign_id AND status IN ('approved','paid');
  IF p_action='approve' THEN
   IF p_views IS NULL OR p_views<=0 THEN RAISE EXCEPTION 'Verified views must be positive'; END IF;
@@ -438,6 +474,19 @@ BEGIN
  ELSIF TG_TABLE_NAME='submissions' THEN
   IF TG_OP='DELETE' OR NEW.status IS DISTINCT FROM OLD.status OR
    (OLD.status IN ('approved','paid') AND NEW.earnings IS DISTINCT FROM OLD.earnings) THEN RAISE EXCEPTION 'Clip accounting must use transactional RPC'; END IF;
+  -- H-DB-01: metric changes on a pending row are accounting writes too.
+  -- The one legitimate direct write is process-submission's pristine
+  -- transition (a zeroed pending row -> fetched metrics, with
+  -- submitted_views = views and a freshly set assertion hash). Anything
+  -- else must go through the accounting RPCs (app.accounting_rpc flag).
+  IF (NEW.views IS DISTINCT FROM OLD.views OR NEW.earnings IS DISTINCT FROM OLD.earnings
+   OR NEW.likes IS DISTINCT FROM OLD.likes OR NEW.comments IS DISTINCT FROM OLD.comments
+   OR NEW.submitted_views IS DISTINCT FROM OLD.submitted_views)
+   AND NOT (OLD.status='pending' AND OLD.views=0 AND OLD.earnings=0 AND OLD.submitted_views=0
+    AND NEW.status='pending' AND NEW.submitted_views=NEW.views
+    AND NEW.processed_assertion_hash IS NOT NULL
+    AND NEW.processed_assertion_hash IS DISTINCT FROM OLD.processed_assertion_hash)
+  THEN RAISE EXCEPTION 'Clip accounting must use transactional RPC'; END IF;
  ELSIF TG_TABLE_NAME='campaigns' THEN
   IF NEW.spent_budget IS DISTINCT FROM OLD.spent_budget THEN RAISE EXCEPTION 'Campaign spending must use transactional RPC'; END IF;
   IF OLD.status='completed' AND NEW.status<>'completed' AND NOT public.has_role(auth.uid(),'admin') THEN RAISE EXCEPTION 'Only an admin may manually reopen a campaign'; END IF;

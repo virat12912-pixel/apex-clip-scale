@@ -155,12 +155,14 @@ export function AppSidebar() {
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold truncate">{profile?.full_name || "User"}</span>
+                {/* U-MED-04: truncated name/email expose the full value
+                    on hover — the sidebar is the only place it shows. */}
+                <span className="text-sm font-semibold truncate" title={profile?.full_name || "User"}>{profile?.full_name || "User"}</span>
                 {isClipperRole(role) && (
                   <ClipperTierBadge tier={profile?.clipper_tier || "standard"} size="sm" showLabel={false} />
                 )}
               </div>
-              <div className="text-xs text-muted-foreground/60 truncate">{profile?.email}</div>
+              <div className="text-xs text-muted-foreground/60 truncate" title={profile?.email || ""}>{profile?.email}</div>
             </div>
           )}
         </NavLink>
