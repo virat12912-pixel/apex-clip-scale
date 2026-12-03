@@ -8,7 +8,6 @@ import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase, supabaseConfigured } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { z } from "zod";
 
 const emailSchema = z.string().email("Invalid email address");
@@ -300,8 +299,9 @@ const Auth = () => {
                 // remember the role the user picked here; useAuth claims
                 // it on first profile load if no role row exists yet.
                 try { window.localStorage.setItem("amplify_pending_oauth_role", role); } catch { /* storage unavailable — role claim skipped */ }
-                const { error } = await lovable.auth.signInWithOAuth("google", {
-                  redirect_uri: `${window.location.origin}/dashboard`,
+                const { error } = await supabase.auth.signInWithOAuth({
+                  provider: "google",
+                  options: { redirectTo: `${window.location.origin}/dashboard` },
                 });
                 if (error) {
                   toast({ title: "Error", description: error.message, variant: "destructive" });
