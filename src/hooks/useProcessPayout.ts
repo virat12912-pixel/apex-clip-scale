@@ -4,6 +4,35 @@ import { extractEdgeFunctionError } from "@/lib/edgeFunctionError";
 
 export type PayoutAction = "approve" | "reject" | "paid";
 
+export interface ProcessPayoutInput {
+  payoutId: string;
+  action: PayoutAction;
+  /** External payment reference — only sent for "paid". */
+  paymentReference?: string;
+}
+
+/**
+ * The body sent to the process-payout edge function. The reference is
+ * included only when supplied, so approve/reject bodies are unchanged
+ * and a paid action always carries the reference the server requires
+ * (A-ARCH-05).
+ */
+export function buildProcessPayoutBody(input: ProcessPayoutInput): {
+  payout_id: string;
+  action: PayoutAction;
+  payment_reference?: string;
+} {
+  const body: {
+    payout_id: string;
+    action: PayoutAction;
+    payment_reference?: string;
+  } = { payout_id: input.payoutId, action: input.action };
+  if (input.paymentReference) {
+    body.payment_reference = input.paymentReference;
+  }
+  return body;
+}
+
 /**
  * Shared admin payout action (B-ADMIN-02).
  *
@@ -18,9 +47,9 @@ export function useProcessPayout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ payoutId, action }: { payoutId: string; action: PayoutAction }) => {
+    mutationFn: async ({ payoutId, action, paymentReference }: ProcessPayoutInput) => {
       const { data, error } = await supabase.functions.invoke("process-payout", {
-        body: { payout_id: payoutId, action },
+        body: buildProcessPayoutBody({ payoutId, action, paymentReference }),
       });
       if (error) {
         throw new Error(await extractEdgeFunctionError(error, data));

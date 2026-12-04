@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { extractEdgeFunctionError } from "@/lib/edgeFunctionError";
 import { CampaignImage } from "@/components/campaigns/CampaignImage";
 import { formatCompactNumber } from "@/lib/formatNumber";
+import { autoPaymentReference, effectivePaymentReference } from "@/lib/paymentReference";
 import {
   useCampaignParticipants,
   useUpdateUserStatus,
@@ -83,15 +84,16 @@ const AdminCampaignPayouts = () => {
   };
 
   // A-ARCH-05: "paid" is no longer a self-asserted flag — the admin must
-  // record where the money actually went. Mark Paid goes through
-  // process-payout directly (useProcessPayout takes no reference), and
-  // the RPC refuses the action without a non-empty payment_reference.
-  const handleMarkPaid = async (payoutId: string) => {
-    const reference = (paymentReferences[payoutId] ?? "").trim();
-    if (!reference) {
-      toast({ title: "Payment reference required", description: "Enter the PayPal payout-batch id, transaction hash, or payment note before marking this payout paid.", variant: "destructive" });
-      return;
-    }
+  // record where the money actually went. The reference box comes
+  // pre-filled with the payout's auto reference (AMP-YYYYMMDD-XXXXXX);
+  // the admin can paste the real PayPal payout-batch id / transaction
+  // hash over it, and clearing the box falls back to the auto reference
+  // on submit, so Mark Paid never goes out empty. Mark Paid goes through
+  // process-payout directly, and the RPC refuses the action without a
+  // non-empty payment_reference.
+  const handleMarkPaid = async (payout: { id: string; created_at: string }) => {
+    const payoutId = payout.id;
+    const reference = effectivePaymentReference(paymentReferences[payoutId], payout);
     setProcessingPayoutId(payoutId);
     try {
       const { data, error } = await supabase.functions.invoke("process-payout", {
@@ -308,18 +310,20 @@ const AdminCampaignPayouts = () => {
                     )}
                     {payout.status === "approved" && (
                       <>
-                        {/* A-ARCH-05: the external payment reference is
-                            required before a payout can be marked paid. */}
+                        {/* A-ARCH-05: the reference box comes pre-filled
+                            with the payout's auto reference — the admin
+                            can paste the real batch id / hash over it,
+                            or clear it and the auto reference is used. */}
                         <Input
-                          value={paymentReferences[payout.id] ?? ""}
+                          value={paymentReferences[payout.id] ?? autoPaymentReference(payout)}
                           onChange={(e) => setPaymentReferences((prev) => ({ ...prev, [payout.id]: e.target.value }))}
                           placeholder="Payment reference — PayPal batch id, transaction hash, or note"
                           className="rounded-xl text-sm"
                         />
                         <Button
                           size="sm"
-                          disabled={processingPayoutId === payout.id || !(paymentReferences[payout.id] ?? "").trim()}
-                          onClick={() => void handleMarkPaid(payout.id)}
+                          disabled={processingPayoutId === payout.id}
+                          onClick={() => void handleMarkPaid(payout)}
                         >
                           <DollarSign className="h-3.5 w-3.5 mr-1" /> Mark Paid
                         </Button>

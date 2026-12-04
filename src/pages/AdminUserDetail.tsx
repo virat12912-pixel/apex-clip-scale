@@ -13,7 +13,9 @@ import { useAllPayouts } from "@/hooks/useWallet";
 import { useProcessPayout, payoutActionLabel, type PayoutAction } from "@/hooks/useProcessPayout";
 import { supabaseConfigured } from "@/integrations/supabase/client";
 import { formatCompactMoney } from "@/lib/formatNumber";
+import { autoPaymentReference, effectivePaymentReference } from "@/lib/paymentReference";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -82,6 +84,11 @@ const AdminUserDetail = () => {
   const changeRole = useChangeUserRole();
   const processPayout = useProcessPayout();
   const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
+  // A-ARCH-05: per-payout reference text for Mark as Paid. The box comes
+  // pre-filled with the payout's auto reference; the admin can paste the
+  // real batch id / hash over it, or clear it and the auto reference is
+  // used on submit.
+  const [paymentReferences, setPaymentReferences] = useState<Record<string, string>>({});
 
   // I-DB-04: payouts are fetched server-side for this user only (the
   // old code fetched every payout and filtered in the browser).
@@ -185,7 +192,8 @@ const AdminUserDetail = () => {
 
   const handlePayoutAction = async (
     payoutId: string,
-    action: PayoutAction
+    action: PayoutAction,
+    paymentReference?: string
   ) => {
     // B-ADMIN-02: all payout actions go through the shared
     // useProcessPayout hook (process-payout edge function, real server
@@ -196,8 +204,15 @@ const AdminUserDetail = () => {
     }
     setProcessingPayoutId(payoutId);
     try {
-      await processPayout.mutateAsync({ payoutId, action });
+      await processPayout.mutateAsync({ payoutId, action, paymentReference });
       toast({ title: `Payout ${payoutActionLabel(action)}` });
+      if (action === "paid") {
+        setPaymentReferences((prev) => {
+          const next = { ...prev };
+          delete next[payoutId];
+          return next;
+        });
+      }
     } catch (error) {
       toast({
         title: "Error",
@@ -566,12 +581,10 @@ const AdminUserDetail = () => {
                       <div className="flex gap-2 flex-wrap">
                         {payout.status === "pending" && (
                           <>
-                            {!user.payment_verified ? (
-                              <div className="text-xs text-yellow-500 flex items-center gap-1">
-                                <AlertCircle className="h-4 w-4" />
-                                Verify payment first
-                              </div>
-                            ) : user.is_banned ? (
+                            {/* Payment verification is informational only:
+                                it never blocks approving or rejecting a
+                                payout. Only a banned user blocks action. */}
+                            {user.is_banned ? (
                               <div className="text-xs text-red-500 flex items-center gap-1">
                                 <AlertCircle className="h-4 w-4" />
                                 User is banned
@@ -604,13 +617,25 @@ const AdminUserDetail = () => {
                         )}
 
                         {payout.status === "approved" && (
-                          <Button
-                            size="sm"
-                            disabled={processingPayoutId === payout.id}
-                            onClick={() => handlePayoutAction(payout.id, "paid")}
-                          >
-                            <DollarSign className="h-4 w-4 mr-1" /> Mark as Paid
-                          </Button>
+                          <>
+                            {/* A-ARCH-05: the reference box comes pre-filled
+                                with the payout's auto reference — the admin
+                                can paste the real batch id / hash over it,
+                                or clear it and the auto reference is used. */}
+                            <Input
+                              value={paymentReferences[payout.id] ?? autoPaymentReference(payout)}
+                              onChange={(e) => setPaymentReferences((prev) => ({ ...prev, [payout.id]: e.target.value }))}
+                              placeholder="Payment reference — PayPal batch id, transaction hash, or note"
+                              className="rounded-xl text-sm"
+                            />
+                            <Button
+                              size="sm"
+                              disabled={processingPayoutId === payout.id}
+                              onClick={() => handlePayoutAction(payout.id, "paid", effectivePaymentReference(paymentReferences[payout.id], payout))}
+                            >
+                              <DollarSign className="h-4 w-4 mr-1" /> Mark as Paid
+                            </Button>
+                          </>
                         )}
                       </div>
                     </div>
