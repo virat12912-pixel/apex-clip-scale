@@ -127,7 +127,7 @@ const ResetPassword = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="h-12 bg-card/50 border-border/30 rounded-xl pr-12"
+                  className="h-12 bg-matte border-border/30 rounded-xl pr-12"
                 />
                 <button
                   type="button"
@@ -148,7 +148,7 @@ const ResetPassword = () => {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                className="h-12 bg-card/50 border-border/30 rounded-xl"
+                className="h-12 bg-matte border-border/30 rounded-xl"
               />
             </div>
 

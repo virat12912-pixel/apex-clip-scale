@@ -270,7 +270,7 @@ const AdminUserDetail = () => {
 
       {/* User Header Card */}
       <div className="page-enter">
-      <div className="p-4 sm:p-6 rounded-2xl bg-card/50 border border-border/30 mb-6">
+      <div className="p-4 sm:p-6 rounded-2xl bg-matte border border-border/30 mb-6">
         <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
             <div className="relative flex-shrink-0">
@@ -343,20 +343,20 @@ const AdminUserDetail = () => {
         </div>
 
         {/* Campaign Stats */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-4 mt-5 pt-5 border-t border-border/30">
-          <div className="text-center">
-            <div className="text-xl sm:text-2xl font-display font-bold">{submissions?.length || 0}</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-5 pt-5 border-t border-border/30">
+          <div className="text-center min-w-0">
+            <div className="text-xl sm:text-2xl font-display font-bold truncate">{submissions?.length || 0}</div>
             <div className="text-xs sm:text-sm text-muted-foreground">Submissions</div>
           </div>
-          <div className="text-center">
+          <div className="text-center min-w-0">
             <div className="text-xl sm:text-2xl font-bold flex items-center justify-center gap-1">
               <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
               {formatNumber(totalViews)}
             </div>
             <div className="text-xs sm:text-sm text-muted-foreground">Total Views</div>
           </div>
-          <div className="text-center">
-            <div className="text-xl sm:text-2xl font-bold text-primary flex items-center justify-center gap-1">
+          <div className="text-center min-w-0">
+            <div className="text-xl sm:text-2xl font-bold text-primary truncate flex items-center justify-center gap-1">
               <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
               {totalEarnings.toFixed(2)}
             </div>

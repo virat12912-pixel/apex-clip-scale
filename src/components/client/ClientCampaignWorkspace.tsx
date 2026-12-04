@@ -17,10 +17,11 @@ const formatNumber = (num: number) => {
   return num.toString();
 };
 
+// Titanium board: monochrome metal shades, not platform brand colours.
 const PLATFORM_COLORS: Record<string, string> = {
-  tiktok: "hsl(var(--primary))",
-  instagram: "hsl(320, 70%, 55%)",
-  youtube: "hsl(0, 72%, 51%)",
+  tiktok: "#F4F4F4",
+  instagram: "#9C9CA8",
+  youtube: "#6B7075",
 };
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -115,10 +116,10 @@ export function ClientCampaignWorkspace({ campaignId, campaigns }: Props) {
 
       {/* ─── Best Performing Clip ─── */}
       {bestClip && (
-        <ElevatedCard variant="elevated" className="rounded-2xl border-primary/20">
+        <ElevatedCard variant="elevated" className="rounded-2xl border-platinum/30">
           <ElevatedCardHeader>
             <ElevatedCardTitle className="font-display flex items-center gap-2">
-              <Trophy className="h-5 w-5 text-amber-400" />
+              <Trophy className="h-5 w-5 text-platinum" />
               Best Performing Clip
             </ElevatedCardTitle>
           </ElevatedCardHeader>
@@ -219,7 +220,7 @@ export function ClientCampaignWorkspace({ campaignId, campaigns }: Props) {
           ) : (
             <div className="space-y-3">
               {submissions.map((sub) => (
-                <div key={sub.id} className="flex items-center gap-4 p-4 rounded-xl bg-secondary/30 border border-border/20 hover:bg-secondary/50 transition-all">
+                <div key={sub.id} className="flex items-center gap-4 p-4 rounded-xl bg-secondary/30 border border-steel hover:bg-secondary/50 transition-all">
                   <div className={`p-2 rounded-lg ${
                     sub.status === "approved" || sub.status === "paid"
                       ? "bg-emerald-500/10 text-emerald-400"

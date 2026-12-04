@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowRight, Eye, EyeOff, ArrowLeft, Shield, TrendingUp, Mail } from "lucide-react";
-import { Wordmark } from "@/components/Wordmark";
+import logo from "@/assets/logo.png";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -78,7 +78,7 @@ const Auth = () => {
   if (authLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="h-8 w-8 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
       </div>
     );
   }
@@ -179,21 +179,22 @@ const Auth = () => {
         <div className="mx-auto w-full max-w-sm animate-fade-up">
           <Link
             to="/"
-            className="inline-flex items-center gap-2 text-sm text-white/50 hover:text-white transition-colors duration-200 mb-8 group"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground/60 hover:text-foreground transition-colors duration-200 mb-8 group"
           >
             <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
             Back to home
           </Link>
 
-          <div className="mb-10">
-            <Wordmark size="lg" />
+          <div className="flex items-center gap-2.5 mb-10">
+            <img src={logo} alt="Amplify" className="w-11 h-11 rounded-xl" />
+            <span className="font-display font-bold text-2xl tracking-tight">Amplify</span>
           </div>
 
           <div className="mb-8">
-            <h1 className="text-3xl font-display font-bold mb-2 tracking-tight text-white">
+            <h1 className="text-3xl font-display font-bold mb-2 tracking-tight">
               {isLogin ? "Welcome back" : "Create your account"}
             </h1>
-            <p className="text-white/50">
+            <p className="text-muted-foreground/60">
               {isLogin
                 ? "Sign in to pick up where you left off"
                 : "Start earning or scaling your content today"}
@@ -201,12 +202,12 @@ const Auth = () => {
           </div>
 
           {/* Password / email-code toggle */}
-          <div className="mb-6 flex gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
+          <div className="mb-6 flex gap-1 rounded-full border border-border/30 bg-secondary/40 p-1">
             <button
               type="button"
               onClick={() => setMode("password")}
               className={`flex-1 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                mode === "password" ? "bg-white text-black" : "text-white/60 hover:text-white"
+                mode === "password" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               Password
@@ -215,7 +216,7 @@ const Auth = () => {
               type="button"
               onClick={() => setMode("code")}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                mode === "code" ? "bg-white text-black" : "text-white/60 hover:text-white"
+                mode === "code" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Mail className="h-3.5 w-3.5" />
@@ -230,36 +231,36 @@ const Auth = () => {
               {!isLogin && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="name" className="text-sm text-white/50">Full Name</Label>
-                    <Input id="name" type="text" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} required={!isLogin} className="h-12 bg-white/[0.04] border-white/10 rounded-xl focus:border-white/40 transition-all duration-200" />
+                    <Label htmlFor="name" className="text-sm text-muted-foreground">Full Name</Label>
+                    <Input id="name" type="text" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} required={!isLogin} className="h-12 bg-card/50 border-border/30 rounded-xl focus:border-primary/40 focus:bg-card transition-all duration-200" />
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm text-white/50">I want to...</Label>
+                    <Label className="text-sm text-muted-foreground">I want to...</Label>
                     <div className="grid grid-cols-2 gap-3">
                       <button
                         type="button"
                         onClick={() => setRole("creator")}
                         className={`p-4 rounded-xl border-2 text-left transition-all duration-300 ${
                           role === "creator"
-                            ? "border-white bg-white/10 shadow-[0_0_20px_hsl(0_0%_100%/0.15)]"
-                            : "border-white/15 hover:border-white/30 hover:bg-white/5"
+                            ? "border-platinum bg-platinum/10 shadow-[0_0_20px_hsl(0_0%_100%/0.08)]"
+                            : "border-border/30 hover:border-platinum/40 hover:bg-white/5"
                         }`}
                       >
-                        <div className="font-display font-bold mb-1 text-white">Create Clips</div>
-                        <div className="text-xs text-white/50">Earn money by clipping content</div>
+                        <div className="font-display font-bold mb-1">Create Clips</div>
+                        <div className="text-xs text-muted-foreground/60">Earn money by clipping content</div>
                       </button>
                       <button
                         type="button"
                         onClick={() => setRole("brand")}
                         className={`p-4 rounded-xl border-2 text-left transition-all duration-300 ${
                           role === "brand"
-                            ? "border-white bg-white/10 shadow-[0_0_20px_hsl(0_0%_100%/0.15)]"
-                            : "border-white/15 hover:border-white/30 hover:bg-white/5"
+                            ? "border-platinum bg-platinum/10 shadow-[0_0_20px_hsl(0_0%_100%/0.08)]"
+                            : "border-border/30 hover:border-platinum/40 hover:bg-white/5"
                         }`}
                       >
-                        <div className="font-display font-bold mb-1 text-white">Launch Campaigns</div>
-                        <div className="text-xs text-white/50">Scale your content reach</div>
+                        <div className="font-display font-bold mb-1">Launch Campaigns</div>
+                        <div className="text-xs text-muted-foreground/60">Scale your content reach</div>
                       </button>
                     </div>
                   </div>
@@ -267,26 +268,26 @@ const Auth = () => {
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="email" className="text-sm text-white/50">Email</Label>
+                <Label htmlFor="email" className="text-sm text-muted-foreground">Email</Label>
                 <Input
                   id="email" type="email" placeholder="you@example.com" value={email}
                   onChange={(e) => { setEmail(e.target.value); setErrors(prev => ({ ...prev, email: undefined })); }}
                   required
-                  className={`h-12 bg-white/[0.04] border-white/10 rounded-xl focus:border-white/40 transition-all duration-200 ${errors.email ? "border-destructive" : ""}`}
+                  className={`h-12 bg-card/50 border-border/30 rounded-xl focus:border-primary/40 focus:bg-card transition-all duration-200 ${errors.email ? "border-destructive" : ""}`}
                 />
                 {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password" className="text-sm text-white/50">Password</Label>
+                <Label htmlFor="password" className="text-sm text-muted-foreground">Password</Label>
                 <div className="relative">
                   <Input
                     id="password" type={showPassword ? "text" : "password"} placeholder="••••••••" value={password}
                     onChange={(e) => { setPassword(e.target.value); setErrors(prev => ({ ...prev, password: undefined })); }}
                     required
-                    className={`h-12 bg-white/[0.04] border-white/10 rounded-xl pr-12 focus:border-white/40 transition-all duration-200 ${errors.password ? "border-destructive" : ""}`}
+                    className={`h-12 bg-card/50 border-border/30 rounded-xl pr-12 focus:border-primary/40 focus:bg-card transition-all duration-200 ${errors.password ? "border-destructive" : ""}`}
                   />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors duration-200">
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 hover:text-foreground transition-colors duration-200">
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </div>
@@ -295,7 +296,7 @@ const Auth = () => {
 
               {isLogin && (
                 <div className="flex justify-end">
-                  <button type="button" onClick={handleForgotPassword} className="text-sm text-white/60 hover:text-white transition-colors duration-200">
+                  <button type="button" onClick={handleForgotPassword} className="text-sm text-primary/70 hover:text-primary transition-colors duration-200">
                     Forgot password?
                   </button>
                 </div>
@@ -303,12 +304,12 @@ const Auth = () => {
 
               <Button
                 type="submit" size="lg"
-                className="w-full h-12 bg-white text-black hover:bg-white/90 transition-all duration-300 rounded-xl font-display font-bold text-base"
+                className="w-full h-12 bg-gradient-primary hover:opacity-90 transition-all duration-300 glow-primary-sm btn-shimmer rounded-xl font-display font-bold text-base"
                 disabled={isLoading}
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
-                    <span className="h-4 w-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                    <span className="h-4 w-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
                     {isLogin ? "Signing in..." : "Creating account..."}
                   </span>
                 ) : (
@@ -324,10 +325,10 @@ const Auth = () => {
           {/* Divider */}
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-white/10" />
+              <div className="w-full border-t border-border/30" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-background px-3 text-white/40">or continue with</span>
+              <span className="bg-background px-3 text-muted-foreground/50">or continue with</span>
             </div>
           </div>
 
@@ -336,7 +337,7 @@ const Auth = () => {
             <Button
               type="button"
               variant="outline"
-              className="w-full h-12 rounded-xl border-white/15 bg-white/[0.04] hover:bg-white/10 hover:text-white transition-all duration-200 font-medium text-white"
+              className="w-full h-12 rounded-xl border-border/30 bg-card/50 hover:bg-card transition-all duration-200 font-medium"
               onClick={() => void handleOAuth("google")}
               disabled={isLoading}
             >
@@ -346,7 +347,7 @@ const Auth = () => {
             <Button
               type="button"
               variant="outline"
-              className="w-full h-12 rounded-xl border-white/15 bg-white/[0.04] hover:bg-white/10 hover:text-white transition-all duration-200 font-medium text-white"
+              className="w-full h-12 rounded-xl border-border/30 bg-card/50 hover:bg-card transition-all duration-200 font-medium"
               onClick={() => void handleOAuth("apple")}
               disabled={isLoading}
             >
@@ -356,7 +357,7 @@ const Auth = () => {
             <Button
               type="button"
               variant="outline"
-              className="w-full h-12 rounded-xl border-white/15 bg-white/[0.04] hover:bg-white/10 hover:text-white transition-all duration-200 font-medium text-white"
+              className="w-full h-12 rounded-xl border-border/30 bg-card/50 hover:bg-card transition-all duration-200 font-medium"
               onClick={() => void handleOAuth("discord")}
               disabled={isLoading}
             >
@@ -365,12 +366,12 @@ const Auth = () => {
             </Button>
           </div>
 
-          <p className="mt-8 text-center text-white/50">
+          <p className="mt-8 text-center text-muted-foreground/60">
             {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
             <button
               type="button"
               onClick={() => { setIsLogin(!isLogin); setErrors({}); }}
-              className="text-white hover:underline font-semibold"
+              className="text-primary hover:underline font-semibold"
             >
               {isLogin ? "Sign up" : "Sign in"}
             </button>
@@ -378,54 +379,53 @@ const Auth = () => {
         </div>
       </div>
 
-      {/* Right side - Visual */}
-      <div className="hidden lg:flex flex-1 relative overflow-hidden">
-        <div className="absolute inset-0 mesh-bg" />
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-[600px] h-[600px] rounded-full bg-white/[0.07] blur-[150px]" />
-        </div>
+      {/* Right side - Visual: titanium statue panel */}
+      <div className="hidden lg:flex flex-1 relative overflow-hidden bg-obsidian">
+        <img src="/images/hero-statue.jpg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+        <div className="absolute inset-0 bg-gradient-to-b from-obsidian/70 via-obsidian/20 to-obsidian/90" />
+        <div className="absolute inset-0 texture-mesh opacity-40" />
         <div className="absolute inset-0 dot-grid opacity-30" />
 
         <div className="relative z-10 flex flex-col justify-center px-16">
-          <h2 className="text-5xl font-display font-bold mb-5 leading-tight text-white">
+          <h2 className="text-5xl font-display font-bold mb-5 leading-tight">
             Clip. Post.
             <br />
             <span className="text-gradient">Get paid.</span>
           </h2>
-          <p className="text-lg text-white/50 mb-10 max-w-md">
+          <p className="text-lg text-muted-foreground/60 mb-10 max-w-md">
             Pick a campaign, post a clip, and watch verified views turn into money.
             Brands see every view as it lands.
           </p>
 
           <div className="space-y-5 mb-10">
             <div className="flex items-center gap-4 group">
-              <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center transition-all duration-300 group-hover:bg-white/20 group-hover:scale-110">
-                <Shield className="w-5 h-5 text-white" />
+              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110">
+                <Shield className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <div className="font-display font-bold text-white">Views are checked, not claimed</div>
-                <div className="text-sm text-white/40">We read views from the platform, not from screenshots</div>
+                <div className="font-display font-bold">Views are checked, not claimed</div>
+                <div className="text-sm text-muted-foreground/50">We read views from the platform, not from screenshots</div>
               </div>
             </div>
             <div className="flex items-center gap-4 group">
-              <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center transition-all duration-300 group-hover:bg-white/20 group-hover:scale-110">
-                <TrendingUp className="w-5 h-5 text-white" />
+              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110">
+                <TrendingUp className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <div className="font-display font-bold text-white">Pay you can work out by hand</div>
-                <div className="text-sm text-white/40">The rate, the minimums and the caps are on every campaign card</div>
+                <div className="font-display font-bold">Pay you can work out by hand</div>
+                <div className="text-sm text-muted-foreground/50">The rate, the minimums and the caps are on every campaign card</div>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-sm transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06]">
-              <div className="text-3xl font-display font-bold text-white mb-1">2.4M+</div>
-              <div className="text-sm text-white/40">Views Delivered <span className="text-white/30">(demo)</span></div>
+            <div className="p-5 rounded-2xl bg-obsidian/60 border border-steel backdrop-blur-sm effect-metal-frame transition-all duration-300 hover:border-platinum/30">
+              <div className="text-3xl font-display font-bold text-primary mb-1">2.4M+</div>
+              <div className="text-sm text-muted-foreground/50">Views Delivered</div>
             </div>
-            <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-sm transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06]">
-              <div className="text-3xl font-display font-bold text-white mb-1">500+</div>
-              <div className="text-sm text-white/40">Active Creators <span className="text-white/30">(demo)</span></div>
+            <div className="p-5 rounded-2xl bg-obsidian/60 border border-steel backdrop-blur-sm effect-metal-frame transition-all duration-300 hover:border-platinum/30">
+              <div className="text-3xl font-display font-bold text-primary mb-1">500+</div>
+              <div className="text-sm text-muted-foreground/50">Active Creators</div>
             </div>
           </div>
         </div>

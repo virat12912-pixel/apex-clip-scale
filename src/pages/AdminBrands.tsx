@@ -4,12 +4,25 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAllBrandApplications, useUpdateBrandApplication } from "@/hooks/useBrandApplications";
 import { CheckCircle, XCircle, Clock, Building2, Mail } from "lucide-react";
+import { useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
 
 const AdminBrands = () => {
   const { data: applications, isLoading } = useAllBrandApplications();
   const updateApplication = useUpdateBrandApplication();
   const { toast } = useToast();
+  // P2-12: Approve/Reject upgrades or refuses a brand role — confirm first.
+  const [pendingAction, setPendingAction] = useState<{ id: string; userId: string; status: "approved" | "rejected"; company: string } | null>(null);
 
   const handleAction = async (
     id: string,
@@ -42,17 +55,17 @@ const AdminBrands = () => {
       <div className="page-enter">
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4 mb-8 stagger-enter">
-          <div className="p-4 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+          <div className="p-4 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
             <div className="text-2xl font-display font-bold text-primary">{pendingApps.length}</div>
             <div className="text-sm text-muted-foreground">Pending</div>
           </div>
-          <div className="p-4 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+          <div className="p-4 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
             <div className="text-2xl font-display font-bold text-emerald-400">
               {applications?.filter((a) => a.status === "approved").length || 0}
             </div>
             <div className="text-sm text-muted-foreground">Approved</div>
           </div>
-          <div className="p-4 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+          <div className="p-4 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
             <div className="text-2xl font-display font-bold text-red-400">
               {applications?.filter((a) => a.status === "rejected").length || 0}
             </div>
@@ -70,7 +83,7 @@ const AdminBrands = () => {
               ))}
             </div>
           ) : pendingApps.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center">
+            <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center">
               <Clock className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground">No pending applications</p>
             </div>
@@ -79,7 +92,7 @@ const AdminBrands = () => {
               {pendingApps.map((app) => (
                 <div
                   key={app.id}
-                  className="p-6 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                  className="p-6 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-4">
@@ -112,7 +125,7 @@ const AdminBrands = () => {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => handleAction(app.id, app.user_id, "rejected")}
+                        onClick={() => setPendingAction({ id: app.id, userId: app.user_id, status: "rejected", company: app.company_name })}
                         disabled={updateApplication.isPending}
                         className="text-red-400 hover:text-red-300 rounded-xl border-border/30"
                       >
@@ -121,7 +134,7 @@ const AdminBrands = () => {
                       </Button>
                       <Button
                         size="sm"
-                        onClick={() => handleAction(app.id, app.user_id, "approved")}
+                        onClick={() => setPendingAction({ id: app.id, userId: app.user_id, status: "approved", company: app.company_name })}
                         disabled={updateApplication.isPending}
                         className="bg-emerald-500 hover:bg-emerald-600 rounded-xl btn-shimmer"
                       >
@@ -144,7 +157,7 @@ const AdminBrands = () => {
               {processedApps.map((app) => (
                 <div
                   key={app.id}
-                  className="p-4 rounded-2xl bg-card/50 border border-border/30 flex items-center justify-between hover:border-primary/15 transition-all duration-300"
+                  className="p-4 rounded-2xl bg-matte border border-border/30 flex items-center justify-between hover:border-platinum/30 transition-all duration-300"
                 >
                   <div className="flex items-center gap-3">
                     <div
@@ -180,6 +193,33 @@ const AdminBrands = () => {
           </div>
         )}
       </div>
+      <AlertDialog open={pendingAction !== null} onOpenChange={(open) => { if (!open) setPendingAction(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingAction?.status === "approved" ? "Approve this brand application?" : "Reject this brand application?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingAction?.status === "approved"
+                ? `"${pendingAction?.company}" will be upgraded to the brand role and can launch campaigns.`
+                : `"${pendingAction?.company}" will be rejected and will not get the brand role.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const action = pendingAction;
+                setPendingAction(null);
+                if (action) void handleAction(action.id, action.userId, action.status);
+              }}
+              className={pendingAction?.status === "rejected" ? "bg-destructive hover:bg-destructive/90" : "bg-emerald-500 hover:bg-emerald-600"}
+            >
+              {pendingAction?.status === "approved" ? "Approve" : "Reject"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 };

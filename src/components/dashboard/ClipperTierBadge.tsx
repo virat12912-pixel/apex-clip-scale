@@ -23,7 +23,7 @@ export function ClipperTierBadge({ tier, size = "default", showLabel = true }: C
     elite: {
       icon: Crown,
       label: "Elite",
-      className: "bg-primary/10 text-primary border-primary/20"
+      className: "bg-primary/10 text-primary border-platinum/30"
     }
   };
 

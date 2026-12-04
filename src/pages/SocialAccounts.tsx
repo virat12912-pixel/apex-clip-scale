@@ -45,7 +45,7 @@ const AccountCard = ({ account, onVerify, onDelete, onCopy, copiedCode, verifyin
   copiedCode: string | null;
   verifyingId: string | null;
 }) => (
-  <div className="p-4 rounded-2xl bg-card/40 border border-border/20 transition-all duration-300 hover:border-primary/15 hover:shadow-lg group">
+  <div className="p-4 rounded-2xl bg-matte border border-border/20 transition-all duration-300 hover:border-platinum/30 hover:shadow-lg group">
     <div className="flex items-center gap-3 mb-3">
       <div className={`p-2.5 rounded-xl transition-all duration-300 group-hover:scale-110 flex-shrink-0 ${account.verified ? "bg-emerald-500/10" : "bg-primary/10"}`}>
         <span className={account.verified ? "text-emerald-400" : "text-primary"}>
@@ -173,7 +173,7 @@ const SocialAccounts = () => {
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Platform</Label>
                   <Select value={formData.platform} onValueChange={(value) => setFormData({ ...formData, platform: value as PlatformType })}>
-                    <SelectTrigger className="rounded-xl bg-card/50 border-border/30"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="rounded-xl bg-matte border-border/30"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="tiktok">TikTok</SelectItem>
                       <SelectItem value="instagram">Instagram</SelectItem>
@@ -183,11 +183,11 @@ const SocialAccounts = () => {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Username</Label>
-                  <Input placeholder="@yourusername" value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="bg-card/50 border-border/30 rounded-xl" />
+                  <Input placeholder="@yourusername" value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="bg-matte border-border/30 rounded-xl" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Profile URL (optional)</Label>
-                  <Input placeholder="https://tiktok.com/@yourusername" value={formData.profile_url} onChange={(e) => setFormData({ ...formData, profile_url: e.target.value })} className="bg-card/50 border-border/30 rounded-xl" />
+                  <Input placeholder="https://tiktok.com/@yourusername" value={formData.profile_url} onChange={(e) => setFormData({ ...formData, profile_url: e.target.value })} className="bg-matte border-border/30 rounded-xl" />
                 </div>
                 <Button type="submit" className="w-full bg-gradient-primary hover:opacity-90 btn-shimmer rounded-xl font-display font-bold" disabled={createAccount.isPending}>
                   {createAccount.isPending ? "Adding..." : "Add Account"}
@@ -198,7 +198,7 @@ const SocialAccounts = () => {
         </div>
 
         {/* Info box */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-primary/5 border border-primary/15 mb-6 flex items-start gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-platinum/25 mb-6 flex items-start gap-3">
           <Info className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
           <div className="text-sm">
             <p className="font-display font-bold mb-1">How verification works</p>
@@ -221,7 +221,7 @@ const SocialAccounts = () => {
             onRetry={() => void refetch()}
           />
         ) : accounts?.length === 0 ? (
-          <div className="text-center py-16 px-4 rounded-2xl bg-card/30 border border-border/20">
+          <div className="text-center py-16 px-4 rounded-2xl bg-matte border border-border/20">
             <Smartphone className="h-12 w-12 mx-auto mb-4 text-muted-foreground/30" />
             <h3 className="text-lg font-display font-bold mb-2">No accounts linked</h3>
             <p className="text-muted-foreground/50 mb-4">Add your social media accounts to verify ownership</p>
@@ -238,7 +238,7 @@ const SocialAccounts = () => {
                 <h2 className="text-sm font-display font-bold text-yellow-400 uppercase tracking-wider">Pending ({pendingAccounts.length})</h2>
               </div>
               {pendingAccounts.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-card/30 border border-border/20 border-dashed">
+                <div className="p-8 text-center rounded-2xl bg-matte border border-border/20 border-dashed">
                   <CheckCircle className="h-8 w-8 mx-auto mb-2 text-emerald-400/40" />
                   <p className="text-sm text-muted-foreground/50">All accounts verified!</p>
                 </div>
@@ -266,7 +266,7 @@ const SocialAccounts = () => {
                 <h2 className="text-sm font-display font-bold text-emerald-400 uppercase tracking-wider">Verified ({verifiedAccounts.length})</h2>
               </div>
               {verifiedAccounts.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-card/30 border border-border/20 border-dashed">
+                <div className="p-8 text-center rounded-2xl bg-matte border border-border/20 border-dashed">
                   <Clock className="h-8 w-8 mx-auto mb-2 text-yellow-400/40" />
                   <p className="text-sm text-muted-foreground/50">No verified accounts yet</p>
                 </div>

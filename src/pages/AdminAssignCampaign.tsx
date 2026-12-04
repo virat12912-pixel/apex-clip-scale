@@ -158,7 +158,7 @@ const AdminAssignCampaign = () => {
         </div>
 
         {/* Assign form */}
-        <div className="p-5 rounded-2xl bg-card/50 border border-border/30 space-y-4">
+        <div className="p-5 rounded-2xl bg-matte border border-border/30 space-y-4">
           <h3 className="font-semibold text-sm">New Assignment</h3>
           <div className="flex flex-col sm:flex-row gap-3">
             <Select value={selectedCampaign} onValueChange={setSelectedCampaign}>
@@ -211,7 +211,7 @@ const AdminAssignCampaign = () => {
         ) : (
           <div className="space-y-2">
             {filteredAssignments.map((a) => (
-              <div key={a.id} className="flex items-center justify-between p-4 rounded-xl bg-card/50 border border-border/30 hover:bg-card/80 transition-colors">
+              <div key={a.id} className="flex items-center justify-between p-4 rounded-xl bg-matte border border-border/30 hover:bg-card/80 transition-colors">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="min-w-0">
                     <span className="font-medium text-sm">{a.campaign_name}</span>

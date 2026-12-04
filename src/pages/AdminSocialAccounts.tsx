@@ -32,6 +32,9 @@ const platformLabels: Record<PlatformType, string> = {
 const AdminSocialAccounts = () => {
   const { data: accounts, isLoading } = useAllSocialAccounts();
   const [search, setSearch] = useState("");
+  // P2-11: the verified list was silently capped at 20 rows. Show the
+  // first 20 with the total count, and let the admin expand to all.
+  const [showAllVerified, setShowAllVerified] = useState(false);
 
   const filteredAccounts = accounts?.filter(account => 
     account.username.toLowerCase().includes(search.toLowerCase()) ||
@@ -53,7 +56,7 @@ const AdminSocialAccounts = () => {
               placeholder="Search by username or email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-10 bg-card/50 border-border/30 rounded-xl"
+              className="pl-10 bg-matte border-border/30 rounded-xl"
             />
           </div>
         </div>
@@ -82,7 +85,7 @@ const AdminSocialAccounts = () => {
               </h2>
               
               {pendingAccounts.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-card/50 border border-border/30">
+                <div className="p-8 text-center rounded-2xl bg-matte border border-border/30">
                   <CheckCircle className="h-12 w-12 mx-auto mb-3 text-emerald-400" />
                   <p className="text-muted-foreground">No pending verifications</p>
                 </div>
@@ -91,7 +94,7 @@ const AdminSocialAccounts = () => {
                   {pendingAccounts.map((account) => (
                     <div 
                       key={account.id}
-                      className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                      className="p-4 sm:p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                     >
                       <div className="flex items-start gap-3 sm:gap-4">
                         <div className="p-2.5 sm:p-3 rounded-xl bg-yellow-500/10 flex-shrink-0">
@@ -147,15 +150,15 @@ const AdminSocialAccounts = () => {
               </h2>
               
               {verifiedAccounts.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-card/50 border border-border/30">
+                <div className="p-8 text-center rounded-2xl bg-matte border border-border/30">
                   <p className="text-muted-foreground">No verified accounts yet</p>
                 </div>
               ) : (
                 <div className="space-y-3 stagger-enter">
-                  {verifiedAccounts.slice(0, 20).map((account) => (
+                  {(showAllVerified ? verifiedAccounts : verifiedAccounts.slice(0, 20)).map((account) => (
                     <div 
                       key={account.id}
-                      className="p-4 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 transition-all duration-300"
+                      className="p-4 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 transition-all duration-300"
                     >
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -188,6 +191,17 @@ const AdminSocialAccounts = () => {
                     </div>
                   ))}
                 </div>
+              )}
+              {verifiedAccounts.length > 20 && (
+                <Button
+                  variant="outline"
+                  onClick={() => setShowAllVerified((v) => !v)}
+                  className="mt-3 w-full rounded-xl border-border/30"
+                >
+                  {showAllVerified
+                    ? "Show fewer"
+                    : `Show all (${verifiedAccounts.length})`}
+                </Button>
               )}
             </div>
           </div>

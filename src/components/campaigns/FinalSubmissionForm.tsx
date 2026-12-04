@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useFinalSubmission, useCreateFinalSubmission, useResubmitFinalSubmission, MAX_FINAL_ATTEMPTS, uploadFinalSubmissionScreenshot, getFinalSubmissionFilePath, FinalSubmission } from "@/hooks/useFinalSubmissions";
 import { FinalSubmissionTimeline } from "./FinalSubmissionTimeline";
+import { Skeleton } from "@/components/ui/skeleton";
 import { validateClipUrl, SocialPlatform } from "@/lib/urlValidation";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -67,7 +68,7 @@ function RecordingUploader({ label, onUpload, onRemove, uploading, url }: {
           type="button"
           onClick={() => ref.current?.click()}
           disabled={uploading}
-          className="w-full h-32 border-2 border-dashed border-border/50 rounded-lg flex flex-col items-center justify-center gap-2 text-muted-foreground/60 hover:border-primary/30 hover:text-primary/60 transition-all"
+          className="w-full h-32 border-2 border-dashed border-steel rounded-lg bg-matte flex flex-col items-center justify-center gap-2 text-muted-foreground/60 hover:border-platinum/40 hover:text-primary/60 transition-all"
         >
           {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
           <span className="text-xs">{uploading ? "Uploading..." : "Upload screen recording"}</span>
@@ -107,7 +108,7 @@ function ImageUploader({ label, onUpload, onRemove, uploading, url }: {
           type="button"
           onClick={() => ref.current?.click()}
           disabled={uploading}
-          className="w-full h-32 border-2 border-dashed border-border/50 rounded-lg flex flex-col items-center justify-center gap-2 text-muted-foreground/60 hover:border-primary/30 hover:text-primary/60 transition-all"
+          className="w-full h-32 border-2 border-dashed border-steel rounded-lg bg-matte flex flex-col items-center justify-center gap-2 text-muted-foreground/60 hover:border-platinum/40 hover:text-primary/60 transition-all"
         >
           {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
           <span className="text-xs">{uploading ? "Uploading..." : "Upload screenshot"}</span>
@@ -147,7 +148,29 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
   const [contentIsOriginal, setContentIsOriginal] = useState(false);
   const [uploading, setUploading] = useState<Record<string, boolean>>({});
 
-  if (isLoading) return null;
+  // P0-2 (partial): a skeleton while the existing submission loads —
+  // the old `return null` left a blank page that read as broken.
+  if (isLoading) {
+    return (
+      <div className="p-6 rounded-2xl bg-matte border border-steel effect-metal-frame space-y-6" aria-busy="true">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-10 w-10 rounded-xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+        </div>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-3">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-32 w-full rounded-lg" />
+          </div>
+        ))}
+        <Skeleton className="h-12 w-full rounded-xl" />
+      </div>
+    );
+  }
 
   // If not completed campaign, don't show
   if (!isCampaignEnded) return null;
@@ -272,7 +295,7 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
   }
 
   return (
-    <div className="p-6 rounded-2xl bg-card/50 border border-primary/20 space-y-6">
+    <div className="p-6 rounded-2xl bg-matte border border-steel effect-metal-frame space-y-6">
       <div className="flex items-center gap-3">
         <div className="p-2.5 rounded-xl bg-primary/10">
           <CheckCircle className="h-5 w-5 text-primary" />
@@ -294,21 +317,50 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         </div>
       )}
 
-      {/* Top 3 Performing Videos */}
+      {/* Upload Studio steps — this form is step 1 (upload); details and
+          review happen in the same flow below. */}
+      <ol className="flex items-center gap-2 text-xs font-semibold">
+        {["Upload", "Details", "Review"].map((step, i) => (
+          <li key={step} className="flex items-center gap-2">
+            <span className={`flex h-6 w-6 items-center justify-center rounded-full ${i === 0 ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>
+              {i + 1}
+            </span>
+            <span className={i === 0 ? "text-foreground" : "text-muted-foreground"}>{step}</span>
+            {i < 2 && <span className="h-px w-6 bg-border" aria-hidden="true" />}
+          </li>
+        ))}
+      </ol>
+
+      {/* Top 3 Performing Videos — each block is labelled distinctly and
+          shows its own link next to its recording uploader, so uploads
+          cannot be mis-filed between the three identical-looking blocks. */}
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Link2 className="h-4 w-4 text-primary" /> Top 3 Performing Videos
         </div>
         {[
-          { val: videoLink1, set: setVideoLink1, ss: videoScreenshot1, setSs: setVideoScreenshot1, label: "video-1" },
-          { val: videoLink2, set: setVideoLink2, ss: videoScreenshot2, setSs: setVideoScreenshot2, label: "video-2" },
-          { val: videoLink3, set: setVideoLink3, ss: videoScreenshot3, setSs: setVideoScreenshot3, label: "video-3" },
+          { val: videoLink1, set: setVideoLink1, ss: videoScreenshot1, setSs: setVideoScreenshot1, label: "video-1", ordinal: "Best performing clip" },
+          { val: videoLink2, set: setVideoLink2, ss: videoScreenshot2, setSs: setVideoScreenshot2, label: "video-2", ordinal: "Second best clip" },
+          { val: videoLink3, set: setVideoLink3, ss: videoScreenshot3, setSs: setVideoScreenshot3, label: "video-3", ordinal: "Third best clip" },
         ].map((v, i) => (
           <div key={i} className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-3">
-            <Label className="text-xs">Video {i + 1} Link</Label>
-            <Input placeholder="https://tiktok.com/..." value={v.val} onChange={(e) => v.set(e.target.value)} className="bg-secondary border-border" />
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-platinum/15 font-display text-xs font-bold text-platinum">
+                {i + 1}
+              </span>
+              <Label className="text-xs font-semibold">Video {i + 1} — {v.ordinal}</Label>
+            </div>
+            <Input placeholder="https://tiktok.com/..." value={v.val} onChange={(e) => v.set(e.target.value)} className="bg-secondary border-border" aria-label={`Video ${i + 1} link, ${v.ordinal}`} />
+            {v.val.trim() ? (
+              <a href={v.val.trim()} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-xs text-platinum hover:underline truncate">
+                <Link2 className="h-3 w-3 shrink-0" />
+                <span className="truncate">{v.val.trim()}</span>
+              </a>
+            ) : (
+              <p className="text-xs text-muted-foreground/50">Paste the clip link above — it shows here, next to its recording.</p>
+            )}
             <RecordingUploader
-              label={`Analytics screen recording (Video ${i + 1})`}
+              label={`Analytics screen recording (Video ${i + 1} — ${v.ordinal})`}
               onUpload={(f) => handleUpload(f, v.label, v.setSs, "recording")}
               onRemove={() => v.setSs(null)}
               uploading={!!uploading[v.label]}
@@ -401,7 +453,7 @@ function LockedFinalSubmission({ submission }: { submission: FinalSubmission }) 
   const isRejected = submission.status === "rejected";
 
   return (
-    <div className={`p-6 rounded-2xl bg-card/50 border space-y-5 ${isApproved ? "border-emerald-500/30" : isRejected ? "border-destructive/30" : "border-border/30"}`}>
+    <div className={`p-6 rounded-2xl bg-matte border space-y-5 ${isApproved ? "border-emerald-500/30" : isRejected ? "border-destructive/30" : "border-border/30"}`}>
       {/* Approval / Rejection Banner */}
       {isApproved && (
         <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">

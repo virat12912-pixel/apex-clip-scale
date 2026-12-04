@@ -74,7 +74,7 @@ export function NotificationBell() {
                 <div
                   key={notification.id}
                   className={`p-4 hover:bg-secondary/50 transition-colors cursor-pointer ${
-                    !notification.read ? "bg-primary/5" : ""
+                    !notification.read ? "bg-white/5" : ""
                   }`}
                   onClick={() => {
                     if (!notification.read) {

@@ -1,28 +1,31 @@
 import { forwardRef } from "react";
 import { Link } from "react-router-dom";
-import { Wordmark } from "@/components/Wordmark";
+import logo from "@/assets/logo.png";
 import { Button } from "@/components/ui/button";
 
 const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
   (props, ref) => {
     return (
-      <footer ref={ref} className="border-t border-white/10 bg-black" {...props}>
+      <footer ref={ref} className="border-t border-border/20" {...props}>
         {/* Main Footer */}
         <div className="container py-12 sm:py-16 px-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-8">
             {/* Brand Section */}
             <div className="lg:col-span-1 space-y-4">
-              <Wordmark />
-              <p className="text-sm text-white/50 leading-relaxed max-w-xs">
+              <div className="flex items-center gap-2">
+                <img src={logo} alt="Amplify" className="w-8 h-8 rounded-md" />
+                <span className="font-display font-bold text-lg">Amplify</span>
+              </div>
+              <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
                 Performance-driven short-form growth for creators and brands.
               </p>
-              <p className="text-xs text-white/40">
+              <p className="text-xs text-muted-foreground">
                 clippingamplify@gmail.com
               </p>
 
               {/* Social */}
               <div className="pt-2 space-y-2">
-                <p className="text-xs text-white/30 uppercase tracking-wider font-medium">
+                <p className="text-xs text-muted-foreground/70 uppercase tracking-wider font-medium">
                   Follow Amplify
                 </p>
                 <div className="flex items-center gap-3">
@@ -30,7 +33,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
                     href="https://instagram.com/amplifyclipping"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-white/40 hover:text-white transition-colors"
+                    className="text-muted-foreground hover:text-foreground transition-colors"
                     aria-label="Instagram"
                   >
                     <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
@@ -41,7 +44,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
                     href="https://x.com/amplifyclipping"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-white/40 hover:text-white transition-colors"
+                    className="text-muted-foreground hover:text-foreground transition-colors"
                     aria-label="X"
                   >
                     <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
@@ -49,7 +52,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
                     </svg>
                   </a>
                 </div>
-                <p className="text-[10px] text-white/25">
+                <p className="text-xs text-muted-foreground/70">
                   Content distributed across major short-form platforms
                 </p>
               </div>
@@ -57,41 +60,41 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
             {/* Navigation */}
             <div className="space-y-4">
-              <h4 className="text-xs text-white/30 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground/70 uppercase tracking-wider font-medium">
                 Platform
               </h4>
               <nav className="flex flex-col gap-2.5">
-                <a href="/#feed" className="text-sm text-white/50 hover:text-white transition-colors">
+                <a href="#campaigns" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Campaigns
                 </a>
-                <a href="/#how-it-works" className="text-sm text-white/50 hover:text-white transition-colors">
+                <a href="#how-it-works" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   How It Works
                 </a>
-                <a href="/#faq" className="text-sm text-white/50 hover:text-white transition-colors">
+                <a href="#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   FAQ
                 </a>
-                <Link to="/auth" className="text-sm text-white/50 hover:text-white transition-colors">
-                  Client Portal Login
+                <Link to="/auth" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  Sign in
                 </Link>
               </nav>
             </div>
 
             {/* Resources & Trust */}
             <div className="space-y-4">
-              <h4 className="text-xs text-white/30 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground/70 uppercase tracking-wider font-medium">
                 Resources
               </h4>
               <nav className="flex flex-col gap-2.5">
-                <Link to="/terms" className="text-sm text-white/50 hover:text-white transition-colors">
+                <Link to="/terms" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Terms of Service
                 </Link>
-                <Link to="/privacy" className="text-sm text-white/50 hover:text-white transition-colors">
+                <Link to="/privacy" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Privacy Policy
                 </Link>
-                <Link to="/contact" className="text-sm text-white/50 hover:text-white transition-colors">
+                <Link to="/contact" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Contact Us
                 </Link>
-                <a href="/#faq" className="text-sm text-white/50 hover:text-white transition-colors">
+                <a href="#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   FAQ
                 </a>
               </nav>
@@ -99,14 +102,14 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
             {/* CTA */}
             <div className="space-y-4">
-              <h4 className="text-xs text-white/30 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground/70 uppercase tracking-wider font-medium">
                 Get Started
               </h4>
-              <p className="text-sm text-white/50 leading-relaxed">
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 Ready to scale your brand with short-form content? Launch your first campaign today.
               </p>
               <Link to="/brand-application">
-                <Button className="bg-white hover:bg-white/90 text-black font-medium w-full sm:w-auto">
+                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium w-full sm:w-auto">
                   Launch a Campaign
                 </Button>
               </Link>
@@ -115,14 +118,14 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
         </div>
 
         {/* Bottom Strip */}
-        <div className="border-t border-white/10">
+        <div className="border-t border-border/10">
           <div className="container px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-white/30">
+            <p className="text-xs text-muted-foreground/70">
               © {new Date().getFullYear()} Amplify. All rights reserved.
             </p>
-            <div className="flex items-center gap-4 text-xs text-white/30">
-              <Link to="/terms" className="hover:text-white transition-colors">Terms</Link>
-              <Link to="/privacy" className="hover:text-white transition-colors">Privacy</Link>
+            <div className="flex items-center gap-4 text-xs text-muted-foreground/70">
+              <Link to="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+              <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
             </div>
           </div>
         </div>

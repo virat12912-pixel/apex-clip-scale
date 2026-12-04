@@ -45,15 +45,15 @@ const ClientCampaignSubmissions = () => {
         {/* Campaign Stats */}
         {campaign && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 stagger-enter">
-            <div className="p-4 rounded-2xl bg-card/50 border border-border/30">
+            <div className="p-4 rounded-2xl bg-matte border border-border/30">
               <div className="text-sm text-muted-foreground">Total Budget</div>
               <div className="text-xl font-display font-bold">${Number(campaign.total_budget).toFixed(0)}</div>
             </div>
-            <div className="p-4 rounded-2xl bg-card/50 border border-border/30">
+            <div className="p-4 rounded-2xl bg-matte border border-border/30">
               <div className="text-sm text-muted-foreground">Spent</div>
               <div className="text-xl font-display font-bold text-primary">${Number(campaign.spent_budget).toFixed(2)}</div>
             </div>
-            <div className="p-4 rounded-2xl bg-card/50 border border-border/30">
+            <div className="p-4 rounded-2xl bg-matte border border-border/30">
               <div className="text-sm text-muted-foreground">Status</div>
               <div className={`text-xl font-display font-bold capitalize ${
                 campaign.status === "active" ? "text-emerald-400" :
@@ -77,7 +77,7 @@ const ClientCampaignSubmissions = () => {
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
           </div>
         ) : participants?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
             <Users className="h-10 w-10 mx-auto mb-2 opacity-50" />
             <p>No participants in this campaign</p>
           </div>
@@ -87,7 +87,7 @@ const ClientCampaignSubmissions = () => {
               <Link
                 key={participant.creator_id}
                 to={`/client/submissions/${campaignId}/user/${participant.creator_id}`}
-                className="block p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="block p-4 sm:p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="flex items-center gap-3 mb-3 sm:mb-0">
                   <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-primary glow-primary-sm flex items-center justify-center text-base sm:text-lg font-bold text-primary-foreground overflow-hidden flex-shrink-0">

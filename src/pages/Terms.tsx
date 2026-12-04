@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { Mark } from "@/components/Wordmark";
+import logo from "@/assets/logo.png";
 
 const Terms = () => {
   return (
@@ -12,7 +12,7 @@ const Terms = () => {
         </Link>
 
         <div className="flex items-center gap-3 mb-8">
-          <Mark size="sm" />
+          <img src={logo} alt="Amplify" className="w-8 h-8 rounded-md" />
           <h1 className="text-2xl sm:text-3xl font-display font-bold">Terms of Service</h1>
         </div>
 

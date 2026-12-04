@@ -143,7 +143,7 @@ const BrandApplication = () => {
           </div>
         </div>
 
-        <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
+        <div className="p-6 rounded-2xl bg-matte border border-border/30">
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="company_name">Your Name</Label>
@@ -152,7 +152,7 @@ const BrandApplication = () => {
                 placeholder="Your full name"
                 value={formData.company_name}
                 onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
-                className={`h-12 bg-card/50 border-border/30 rounded-xl ${errors.company_name ? "border-destructive" : ""}`}
+                className={`h-12 bg-matte border-border/30 rounded-xl ${errors.company_name ? "border-destructive" : ""}`}
               />
               {errors.company_name && (
                 <p className="text-xs text-destructive">{errors.company_name}</p>
@@ -167,7 +167,7 @@ const BrandApplication = () => {
                 placeholder="your@email.com"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className={`h-12 bg-card/50 border-border/30 rounded-xl ${errors.email ? "border-destructive" : ""}`}
+                className={`h-12 bg-matte border-border/30 rounded-xl ${errors.email ? "border-destructive" : ""}`}
               />
               {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
             </div>
@@ -179,7 +179,7 @@ const BrandApplication = () => {
                 placeholder="Tell us about your brand and what you're looking to achieve with clip campaigns..."
                 value={formData.campaign_goals}
                 onChange={(e) => setFormData({ ...formData, campaign_goals: e.target.value })}
-                className={`min-h-[120px] bg-card/50 border-border/30 rounded-xl resize-none ${
+                className={`min-h-[120px] bg-matte border-border/30 rounded-xl resize-none ${
                   errors.campaign_goals ? "border-destructive" : ""
                 }`}
               />
@@ -188,7 +188,7 @@ const BrandApplication = () => {
               )}
             </div>
 
-            <div className="p-4 rounded-xl bg-primary/5 border border-primary/10">
+            <div className="p-4 rounded-xl bg-white/5 border border-primary/10">
               <p className="text-sm text-muted-foreground">
                 <strong className="text-foreground">What happens next?</strong>
                 <br />

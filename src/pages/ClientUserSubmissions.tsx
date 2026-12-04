@@ -154,21 +154,21 @@ const ClientUserSubmissions = () => {
         </div>
 
         {/* Summary Stats */}
-        <div className="p-4 sm:p-6 rounded-2xl bg-card/50 border border-border/30 mb-6">
-          <div className="grid grid-cols-3 gap-2 sm:gap-4">
-            <div className="text-center">
-              <div className="text-xl sm:text-2xl font-display font-bold">{submissions?.length || 0}</div>
+        <div className="p-4 sm:p-6 rounded-2xl bg-matte border border-border/30 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
+            <div className="text-center min-w-0">
+              <div className="text-xl sm:text-2xl font-display font-bold truncate">{submissions?.length || 0}</div>
               <div className="text-xs sm:text-sm text-muted-foreground">Clips</div>
             </div>
-            <div className="text-center">
-              <div className="text-xl sm:text-2xl font-display font-bold flex items-center justify-center gap-1">
+            <div className="text-center min-w-0">
+              <div className="text-xl sm:text-2xl font-display font-bold truncate flex items-center justify-center gap-1">
                 <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
                 {formatNumber(totalViews)}
               </div>
               <div className="text-xs sm:text-sm text-muted-foreground">Views</div>
             </div>
-            <div className="text-center">
-              <div className="text-xl sm:text-2xl font-display font-bold text-primary flex items-center justify-center gap-1">
+            <div className="text-center min-w-0">
+              <div className="text-xl sm:text-2xl font-display font-bold text-primary truncate flex items-center justify-center gap-1">
                 <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
                 {totalEarnings.toFixed(2)}
               </div>
@@ -185,7 +185,7 @@ const ClientUserSubmissions = () => {
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
           </div>
         ) : submissions?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
             No submissions for this campaign
           </div>
         ) : (
@@ -194,7 +194,7 @@ const ClientUserSubmissions = () => {
               const currentViews = Number(sub.views) || Number(sub.submitted_views) || 0;
 
               return (
-                <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 transition-all duration-300">
+                <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 transition-all duration-300">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className={`p-2 rounded-xl flex-shrink-0 ${
@@ -226,28 +226,28 @@ const ClientUserSubmissions = () => {
 
                   {/* Stats Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 sm:p-4 rounded-xl bg-secondary/20 border border-border/15 mb-3">
-                    <div className="text-center">
+                    <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-base sm:text-lg font-display font-bold">
                         <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
                         {currentViews.toLocaleString()}
                       </div>
                       <div className="text-xs text-muted-foreground">Views</div>
                     </div>
-                    <div className="text-center">
+                    <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-base sm:text-lg font-display font-bold">
                         <Heart className="h-4 w-4 sm:h-5 sm:w-5 text-red-400" />
                         {Number(sub.likes || 0).toLocaleString()}
                       </div>
                       <div className="text-xs text-muted-foreground">Likes</div>
                     </div>
-                    <div className="text-center">
+                    <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-base sm:text-lg font-display font-bold">
                         <MessageCircle className="h-4 w-4 sm:h-5 sm:w-5 text-blue-400" />
                         {Number(sub.comments || 0).toLocaleString()}
                       </div>
                       <div className="text-xs text-muted-foreground">Comments</div>
                     </div>
-                    <div className="text-center">
+                    <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-base sm:text-lg font-display font-bold text-primary">
                         <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
                         {Number(sub.earnings || 0).toFixed(2)}

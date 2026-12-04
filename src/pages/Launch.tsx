@@ -561,7 +561,7 @@ const Launch = () => {
                   type="button"
                   onClick={advanceStep}
                   disabled={!formData.name || formData.platforms.length === 0}
-                  className="bg-gradient-primary hover:opacity-90 btn-glow"
+                  className="bg-gradient-primary hover:opacity-90"
                 >
                   Continue
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -761,7 +761,7 @@ const Launch = () => {
                 </div>
 
                 {/* Info box */}
-                <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/5 border border-primary/20">
+                <div className="flex items-start gap-3 p-4 rounded-lg bg-white/5 border border-platinum/30">
                   <Info className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
                   <div className="text-sm">
                     <p className="font-medium mb-1">How payouts work</p>
@@ -786,7 +786,7 @@ const Launch = () => {
                   type="button"
                   onClick={advanceStep}
                   disabled={!formData.total_budget}
-                  className="bg-gradient-primary hover:opacity-90 btn-glow"
+                  className="bg-gradient-primary hover:opacity-90"
                 >
                   Continue
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -846,7 +846,7 @@ const Launch = () => {
                 </div>
 
                 <div className="grid sm:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-lg bg-primary/10 border border-primary/20">
+                  <div className="p-4 rounded-lg bg-primary/10 border border-platinum/30">
                     <div className="text-sm text-muted-foreground mb-1">Total Budget</div>
                     <div className="font-bold text-primary text-lg">
                       ${formData.total_budget || "0"}
@@ -897,7 +897,7 @@ const Launch = () => {
                 <Button
                   type="submit"
                   disabled={createCampaign.isPending}
-                  className="bg-gradient-primary hover:opacity-90 btn-glow"
+                  className="bg-gradient-primary hover:opacity-90"
                 >
                   {createCampaign.isPending ? "Creating..." : "Launch Campaign"}
                 </Button>

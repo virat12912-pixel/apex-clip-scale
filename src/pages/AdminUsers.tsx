@@ -229,7 +229,7 @@ const AdminUsers = () => {
             {filteredUsers?.map((user) => (
               <div
                 key={user.id}
-                className="flex items-center justify-between p-3 sm:p-4 rounded-xl bg-card/50 border border-border/30 hover:bg-card/80 transition-colors gap-2"
+                className="flex items-center justify-between p-3 sm:p-4 rounded-xl bg-matte border border-border/30 hover:bg-card/80 transition-colors gap-2"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-primary flex items-center justify-center text-sm font-bold text-primary-foreground flex-shrink-0 overflow-hidden">

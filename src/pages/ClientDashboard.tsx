@@ -17,8 +17,8 @@ const ClientDashboard = () => {
   return (
     <AppLayout title="Client Dashboard">
       {/* Welcome */}
-      <div className="relative mb-8 p-8 rounded-2xl bg-card/50 backdrop-blur-sm border border-primary/10 overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-primary/8 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 animate-pulse-glow" />
+      <div className="relative mb-8 p-8 rounded-2xl bg-matte border border-steel effect-metal-frame texture-brushed overflow-hidden">
+        <div className="absolute top-0 right-0 w-80 h-80 bg-primary/8 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3" />
         <div className="relative">
           <h2 className="text-3xl font-display font-bold tracking-tight mb-2">
             Welcome, <span className="text-gradient">{profile?.full_name?.split(" ")[0] || "there"}</span>
@@ -51,7 +51,7 @@ const ClientDashboard = () => {
                   className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 border ${
                     activeCampaignId === c.id
                       ? "bg-primary/10 text-primary border-primary/30"
-                      : "bg-card/50 text-muted-foreground border-border/30 hover:bg-card/80"
+                      : "bg-matte text-muted-foreground border-border/30 hover:bg-card/80"
                   }`}
                 >
                   {c.name}
@@ -60,6 +60,7 @@ const ClientDashboard = () => {
             </div>
           )}
 
+          <h2 className="section-header font-display text-lg font-bold mb-4">Campaign Performance</h2>
           {activeCampaignId && <ClientCampaignWorkspace campaignId={activeCampaignId} campaigns={campaigns} />}
         </>
       )}

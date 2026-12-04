@@ -15,8 +15,9 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Coolvetica", "Space Grotesk", "system-ui", "sans-serif"],
-        sans: ["Inter", "system-ui", "sans-serif"],
+        display: ["Anton", "Bebas Neue", "Arial Narrow", "sans-serif"],
+        bebas: ["Bebas Neue", "Anton", "Arial Narrow", "sans-serif"],
+        sans: ["Inter", "Manrope", "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -62,6 +63,18 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        /* Titanium palette — exact board values, usable as utilities
+           (bg-obsidian, text-platinum, border-steel, …). */
+        obsidian: "#070707",
+        matte: "#121212",
+        gunmetal: "#1E1E1E",
+        charcoal: "#2A2A2A",
+        steel: "#3F4246",
+        titanium: "#6B7075",
+        silver: "#9C9CA8",
+        platinum: "#C7CCD1",
+        "warm-silver": "#E0E0D8",
+        "off-white": "#F4F4F4",
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -85,10 +98,6 @@ export default {
           "0%": { opacity: "0", transform: "translateZ(0)" },
           "100%": { opacity: "1", transform: "translateZ(0)" },
         },
-        "pulse-glow": {
-          "0%, 100%": { opacity: "0.4", transform: "scale(1)" },
-          "50%": { opacity: "0.7", transform: "scale(1.02)" },
-        },
         "count-up": {
           "0%": { opacity: "0", transform: "translateY(10px) translateZ(0)" },
           "100%": { opacity: "1", transform: "translateY(0) translateZ(0)" },
@@ -97,22 +106,14 @@ export default {
           "0%": { opacity: "0", transform: "translateY(30px) translateZ(0)" },
           "100%": { opacity: "1", transform: "translateY(0) translateZ(0)" },
         },
-        "word-fade": {
-          "0%": { opacity: "0", transform: "translateY(8px)" },
-          "15%": { opacity: "1", transform: "translateY(0)" },
-          "85%": { opacity: "1", transform: "translateY(0)" },
-          "100%": { opacity: "0", transform: "translateY(-8px)" },
-        },
       },
       animation: {
         "accordion-down": "accordion-down 0.25s cubic-bezier(0.32, 0.72, 0, 1)",
         "accordion-up": "accordion-up 0.25s cubic-bezier(0.32, 0.72, 0, 1)",
         "fade-up": "fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards",
         "fade-in": "fade-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards",
-        "pulse-glow": "pulse-glow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite",
         "count-up": "count-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards",
         "slide-up": "slide-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards",
-        "word-fade": "word-fade 3s ease infinite",
       },
     },
   },

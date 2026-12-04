@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
+import { SmoothScroll } from "@/components/SmoothScroll";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { LAUNCH_ROLES, ADMIN_ROLES, CLIENT_ROLES } from "@/lib/roles";
 import Index from "./pages/Index";
@@ -22,7 +23,6 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminSubmissions from "./pages/AdminSubmissions";
 import AdminCampaignSubmissions from "./pages/AdminCampaignSubmissions";
 import AdminUserSubmissions from "./pages/AdminUserSubmissions";
-import AdminPayouts from "./pages/AdminPayouts";
 import AdminCampaignPayouts from "./pages/AdminCampaignPayouts";
 import AdminUserDetail from "./pages/AdminUserDetail";
 import AdminBrands from "./pages/AdminBrands";
@@ -52,6 +52,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <SmoothScroll />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/index" element={<Navigate to="/" replace />} />

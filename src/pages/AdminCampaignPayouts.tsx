@@ -92,7 +92,7 @@ const AdminCampaignPayouts = () => {
               {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
             </div>
           ) : campaigns?.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+            <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
               No campaigns found
             </div>
           ) : (
@@ -101,7 +101,7 @@ const AdminCampaignPayouts = () => {
                 <Link
                   key={campaign.id}
                   to={`/admin/payouts/campaign/${campaign.id}`}
-                  className="flex items-center justify-between p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                  className="flex items-center justify-between p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
                   <div className="flex items-center gap-4">
                     {campaign.image_url ? (
@@ -154,7 +154,7 @@ const AdminCampaignPayouts = () => {
             {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
           </div>
         ) : participants?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
             <Users className="h-10 w-10 mx-auto mb-2 opacity-50" />
             <p>No participants in this campaign</p>
           </div>
@@ -164,7 +164,7 @@ const AdminCampaignPayouts = () => {
               <Link
                 key={participant.creator_id}
                 to={`/admin/payouts/campaign/${campaignId}/user/${participant.creator_id}`}
-                className="block p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="block p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
                   <div className="flex items-center gap-3 flex-1 min-w-0">

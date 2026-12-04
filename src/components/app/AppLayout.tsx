@@ -15,13 +15,11 @@ export function AppLayout({ children, title }: AppLayoutProps) {
         <AppSidebar />
         
         <div className="flex-1 flex flex-col min-w-0">
-          {/* Top bar - Glass header with gradient accent */}
-          <header className="h-16 border-b border-border/40 bg-card/30 backdrop-blur-xl flex items-center justify-between px-4 lg:px-8 sticky top-0 z-40 relative">
-            {/* Subtle gradient line under header */}
-            <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
-            
+          {/* Top bar — solid Gunmetal bar with a metal-frame bottom edge.
+              Opaque on purpose: scrolling content must never show through. */}
+          <header className="h-16 border-b border-steel bg-gunmetal flex items-center justify-between px-4 lg:px-8 sticky top-0 z-40 effect-metal-frame">
             <div className="flex items-center gap-4">
-              <SidebarTrigger className="lg:hidden hover:bg-primary/10 transition-all duration-200 rounded-lg p-2">
+              <SidebarTrigger className="lg:hidden hover:bg-white/10 transition-all duration-200 rounded-lg p-2">
                 <Menu className="h-5 w-5" />
               </SidebarTrigger>
               {title && (
@@ -33,9 +31,12 @@ export function AppLayout({ children, title }: AppLayoutProps) {
             </div>
           </header>
 
-          {/* Main content */}
-          <main className="flex-1 p-4 lg:p-8 overflow-auto page-enter">
-            {children}
+          {/* Main content — shared container so every app page caps at the
+              same width on wide screens. */}
+          <main className="flex-1 overflow-auto page-enter">
+            <div className="mx-auto w-full max-w-7xl p-4 lg:p-8">
+              {children}
+            </div>
           </main>
         </div>
       </div>

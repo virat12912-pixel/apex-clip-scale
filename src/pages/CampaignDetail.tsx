@@ -413,7 +413,7 @@ const CampaignDetail = () => {
         {/* Main content */}
         <div className="lg:col-span-2 space-y-6">
           {/* Header */}
-          <div className="p-6 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:shadow-lg transition-all duration-300">
+          <div className="p-6 rounded-2xl bg-matte border border-steel effect-metal-frame hover:border-platinum/30 hover:shadow-lg transition-all duration-300">
             {/* Campaign Image */}
             {campaign.image_url && (
               <div className="w-full h-48 rounded-lg overflow-hidden mb-4">
@@ -504,19 +504,21 @@ const CampaignDetail = () => {
 
           {/* Tabs for Submit / Leaderboard / Analytics */}
           <Tabs defaultValue={isActive ? "submit" : "leaderboard"} className="w-full">
-            <TabsList className={`w-full grid ${isActive && !canManage ? 'grid-cols-2' : isActive && canManage ? 'grid-cols-3' : canManage ? 'grid-cols-2' : 'grid-cols-1'} mb-4`}>
+            {/* P2-19: horizontally scrollable on mobile — a forced 2–3 col
+                grid truncated the labels at 320px. */}
+            <TabsList className="flex w-full justify-start overflow-x-auto mb-4">
               {isActive && (
-                <TabsTrigger value="submit" className="flex items-center gap-2">
+                <TabsTrigger value="submit" className="flex shrink-0 items-center gap-2">
                   <Plus className="h-4 w-4" />
                   Submit Clips
                 </TabsTrigger>
               )}
-              <TabsTrigger value="leaderboard" className="flex items-center gap-2">
+              <TabsTrigger value="leaderboard" className="flex shrink-0 items-center gap-2">
                 <Trophy className="h-4 w-4" />
                 Leaderboard
               </TabsTrigger>
               {canManage && (
-                <TabsTrigger value="analytics" className="flex items-center gap-2">
+                <TabsTrigger value="analytics" className="flex shrink-0 items-center gap-2">
                   <BarChart3 className="h-4 w-4" />
                   Analytics
                 </TabsTrigger>
@@ -542,7 +544,7 @@ const CampaignDetail = () => {
 
               {/* Submit clips (for creators) */}
               {isCreatorOrClipper && isActive && !isBudgetExhausted && hasPlatforms && (
-            <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
+            <div className="p-6 rounded-2xl bg-matte border border-steel effect-metal-frame">
                   <h3 className="text-lg font-display font-bold mb-4">Submit Your Clips</h3>
 
                   <div className="space-y-4">
@@ -575,7 +577,7 @@ const CampaignDetail = () => {
                             <p className="text-xs text-muted-foreground mt-1">
                               You must verify your {selectedPlatform} account before submitting clips to this campaign.
                             </p>
-                            <Button asChild size="sm" variant="outline" className="mt-3 btn-glow">
+                            <Button asChild size="sm" variant="outline" className="mt-3">
                               <Link to="/social-accounts">Verify {selectedPlatform} Account</Link>
                             </Button>
                           </div>
@@ -610,7 +612,7 @@ const CampaignDetail = () => {
                           )}
                         </div>
                       ))}
-                      <Button variant="outline" size="sm" onClick={addClipUrl} className="btn-glow">
+                      <Button variant="outline" size="sm" onClick={addClipUrl} className="">
                         <Plus className="h-4 w-4 mr-2" />
                         Add Another
                       </Button>
@@ -631,7 +633,7 @@ const CampaignDetail = () => {
                     <Button
                       onClick={handleSubmit}
                       disabled={createSubmission.isPending || !agreeToTerms || (isVerificationRequired && !hasVerifiedSocialAccount)}
-                      className="w-full bg-gradient-primary hover:opacity-90 btn-glow"
+                      className="w-full bg-gradient-primary hover:opacity-90"
                     >
                       {isVerificationRequired && !hasVerifiedSocialAccount 
                         ? "Verification Required" 
@@ -645,7 +647,7 @@ const CampaignDetail = () => {
 
               {/* Submissions list (for brand/admin) */}
               {(role === "brand" || role === "admin") && submissions && submissions.length > 0 && (
-              <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
+              <div className="p-6 rounded-2xl bg-matte border border-border/30">
                   <h3 className="text-lg font-display font-bold mb-4">
                     Submissions ({submissions.length})
                   </h3>
@@ -719,7 +721,7 @@ const CampaignDetail = () => {
         {/* Sidebar */}
         <div className="space-y-6">
           {/* Stats */}
-          <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
+          <div className="p-6 rounded-2xl bg-matte border border-border/30">
             <h3 className="font-display font-bold mb-4">Campaign Stats</h3>
 
             <div className="space-y-4">
@@ -770,7 +772,7 @@ const CampaignDetail = () => {
           </div>
 
           {/* Budget */}
-          <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
+          <div className="p-6 rounded-2xl bg-matte border border-border/30">
             <h3 className="font-display font-bold mb-4">Budget</h3>
 
             <div className="space-y-4">
@@ -794,7 +796,7 @@ const CampaignDetail = () => {
               <div className={`p-4 rounded-lg border ${
                 isBudgetExhausted 
                   ? "bg-red-500/10 border-red-500/20" 
-                  : "bg-primary/10 border-primary/20"
+                  : "bg-primary/10 border-platinum/30"
               }`}>
                 <div className="text-sm text-muted-foreground">Remaining</div>
                 <div className={`text-2xl font-bold ${isBudgetExhausted ? "text-red-500" : "text-primary"}`}>

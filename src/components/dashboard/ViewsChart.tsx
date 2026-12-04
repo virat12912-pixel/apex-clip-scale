@@ -20,7 +20,7 @@ export function ViewsChart({ data, title = "Views Over Time", showEarnings = fal
   };
 
   return (
-    <Card className="border-border bg-card">
+    <Card className="border-steel bg-matte effect-metal-frame">
       <CardHeader className="pb-2">
         <div className="flex items-center gap-2">
           <TrendingUp className="h-5 w-5 text-primary" />

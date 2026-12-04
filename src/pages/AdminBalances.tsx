@@ -351,7 +351,7 @@ const AdminBalances = () => {
               placeholder="Search by name or email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-11 h-12 bg-card/50 border-border/40 rounded-xl"
+              className="pl-11 h-12 bg-matte border-border/40 rounded-xl"
             />
           </div>
           <Button onClick={() => openCreditDialog("credit")} className="bg-emerald-600 hover:bg-emerald-700 h-12 rounded-xl gap-2">
@@ -398,7 +398,7 @@ const AdminBalances = () => {
                         onClick={() => setSelectedUserId(b.user_id === selectedUserId ? null : b.user_id)}
                         className={`p-4 rounded-xl border cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                           selectedUserId === b.user_id
-                            ? "border-primary/40 bg-primary/5"
+                            ? "border-primary/40 bg-white/5"
                             : "border-border/30 bg-secondary/20 hover:bg-secondary/40"
                         }`}
                       >

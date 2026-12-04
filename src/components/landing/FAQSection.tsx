@@ -4,11 +4,12 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { useScrollReveal } from "@/hooks/useScrollReveal";
 
 const faqs = [
   { q: "Who can sign up as a creator?", a: "Anyone with a social media presence — from micro-influencers to full-time creators — is welcome. We support TikTok, Instagram, YouTube, and more." },
-  { q: "How much does it cost to run a campaign?", a: "You set your own budget. You only pay for results — whether it's posts, clicks, or conversions." },
-  { q: "How do I get paid?", a: "You'll receive payouts via your preferred method once you hit the minimum payout threshold." },
+  { q: "How much does it cost to run a campaign?", a: "You set a rate per 1,000 verified views — for example, $12 per 1,000 views — and a total budget. You only pay for views that clear verification, and spend stops when the budget is used. There is no charge per post, per click or per conversion." },
+  { q: "How do I get paid?", a: "Creators earn per 1,000 verified views at the campaign's rate. Once your balance reaches the $10 payout minimum, you can request a payout to your preferred method." },
   { q: "Can I choose the creators I work with?", a: "Yes. You can hand-pick creators or let our system match you with the best fits based on your campaign goals." },
   { q: "Is there a fee to join?", a: "Nope. It's 100% free to join and apply to campaigns." },
   { q: "Can I track results in real time?", a: "Absolutely. Our dashboard gives you live insights into performance — views, engagement, and content stats." },
@@ -17,31 +18,36 @@ const faqs = [
 ];
 
 const FAQSection = () => {
+  const headerRef = useScrollReveal();
+  const listRef = useScrollReveal();
+
   return (
-    <section id="faq" className="px-4 py-20 sm:py-24">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-10">
-          <span className="mb-4 block text-xs font-semibold uppercase tracking-[0.2em] text-white/50">
+    <section id="faq" className="py-24 sm:py-32 px-4 relative">
+      <div className="container max-w-5xl relative">
+        <div ref={headerRef} className="scroll-reveal text-center mb-14">
+          <span className="type-eyebrow mb-4 block">
             FAQ
           </span>
-          <h2 className="text-gradient text-3xl font-bold sm:text-4xl md:text-5xl">Got questions?</h2>
-          <p className="mt-3 max-w-xl text-sm text-white/60 sm:text-base">
+          <h2 className="type-h2 mb-5">
+            Got Questions?
+          </h2>
+          <p className="text-muted-foreground max-w-xl mx-auto text-base">
             Everything you need to know about Amplify — for creators and brands.
           </p>
         </div>
 
-        <div className="max-w-3xl">
+        <div ref={listRef} className="scroll-reveal">
           <Accordion type="single" collapsible className="space-y-3">
             {faqs.map((faq, i) => (
               <AccordionItem
                 key={i}
                 value={`item-${i}`}
-                className="faq-item rounded-xl border border-white/10 bg-white/[0.03] px-6 transition-all duration-300 hover:border-white/20 data-[state=open]:border-white/30 data-[state=open]:shadow-[0_0_20px_hsl(0_0%_100%/0.07)]"
+                className="faq-item border border-border/30 rounded-xl px-6 bg-card/30 hover:border-platinum/30 transition-all duration-300 data-[state=open]:border-platinum/40"
               >
-                <AccordionTrigger className="py-5 text-left text-sm font-medium text-white transition-colors hover:text-white hover:no-underline">
+                <AccordionTrigger className="text-left text-sm font-medium hover:no-underline py-5 hover:text-foreground transition-colors">
                   {faq.q}
                 </AccordionTrigger>
-                <AccordionContent className="pb-5 text-sm leading-relaxed text-white/50">
+                <AccordionContent className="text-muted-foreground text-sm pb-5 leading-relaxed">
                   {faq.a}
                 </AccordionContent>
               </AccordionItem>

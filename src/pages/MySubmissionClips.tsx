@@ -51,11 +51,11 @@ const MySubmissionClips = () => {
     switch (status) {
       case "approved":
       case "paid":
-        return <span className="px-2 py-1 rounded-lg text-xs bg-emerald-500/10 text-emerald-400">{status}</span>;
+        return <span className="px-2 py-1 rounded-lg text-xs font-semibold capitalize bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{status}</span>;
       case "rejected":
-        return <span className="px-2 py-1 rounded-lg text-xs bg-red-500/10 text-red-400">{status}</span>;
+        return <span className="px-2 py-1 rounded-lg text-xs font-semibold capitalize bg-red-500/10 text-red-400 border border-red-500/20">{status}</span>;
       default:
-        return <span className="px-2 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400">{status}</span>;
+        return <span className="px-2 py-1 rounded-lg text-xs font-semibold capitalize bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">{status}</span>;
     }
   };
 
@@ -94,13 +94,13 @@ const MySubmissionClips = () => {
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
           </div>
         ) : submissions.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+          <div className="p-8 rounded-2xl bg-matte border border-steel text-center text-muted-foreground">
             No submissions for this campaign
           </div>
         ) : (
           <div className="space-y-4 stagger-enter">
             {submissions.map((sub) => (
-              <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 transition-all duration-300">
+              <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-matte border border-steel effect-metal-frame hover:border-platinum/30 transition-all duration-300">
                 <div className="flex items-start justify-between gap-2 mb-4">
                   <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                     <span className={`p-1.5 sm:p-2 rounded-xl flex-shrink-0 ${

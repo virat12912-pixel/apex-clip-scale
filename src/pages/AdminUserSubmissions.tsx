@@ -153,7 +153,7 @@ const AdminUserSubmissions = () => {
         </div>
 
         {/* User Header */}
-        <div className="p-4 sm:p-6 rounded-2xl bg-card/50 border border-border/30 mb-6">
+        <div className="p-4 sm:p-6 rounded-2xl bg-matte border border-border/30 mb-6">
           <div className="flex items-center gap-3 sm:gap-4 mb-4">
             <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl bg-gradient-primary glow-primary-sm flex items-center justify-center text-lg sm:text-xl font-bold text-primary-foreground overflow-hidden flex-shrink-0">
               {user.avatar_url ? (
@@ -168,20 +168,20 @@ const AdminUserSubmissions = () => {
             </div>
           </div>
           
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-4 border-t border-border/30">
-            <div className="text-center">
-              <div className="text-lg sm:text-2xl font-display font-bold">{submissions?.length || 0}</div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 pt-4 border-t border-border/30">
+            <div className="text-center min-w-0">
+              <div className="text-lg sm:text-2xl font-display font-bold truncate">{submissions?.length || 0}</div>
               <div className="text-xs sm:text-sm text-muted-foreground">Clips</div>
             </div>
-            <div className="text-center">
-              <div className="text-lg sm:text-2xl font-display font-bold flex items-center justify-center gap-1">
+            <div className="text-center min-w-0">
+              <div className="text-lg sm:text-2xl font-display font-bold truncate flex items-center justify-center gap-1">
                 <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
                 {formatNumber(totalViews)}
               </div>
               <div className="text-xs sm:text-sm text-muted-foreground">Total Views</div>
             </div>
-            <div className="text-center">
-              <div className="text-lg sm:text-2xl font-display font-bold text-primary flex items-center justify-center gap-1">
+            <div className="text-center min-w-0">
+              <div className="text-lg sm:text-2xl font-display font-bold text-primary truncate flex items-center justify-center gap-1">
                 <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
                 {totalEarnings.toFixed(2)}
               </div>
@@ -198,7 +198,7 @@ const AdminUserSubmissions = () => {
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
           </div>
         ) : submissions?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
             No submissions for this campaign
           </div>
         ) : (
@@ -218,7 +218,7 @@ const AdminUserSubmissions = () => {
               const currentViews = Number(sub.views) || Number(sub.submitted_views) || 0;
               
               return (
-                <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 transition-all duration-300">
+                <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 transition-all duration-300">
                   <div className="flex items-start justify-between gap-2 mb-4">
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                       <span className={`p-1.5 sm:p-2 rounded-xl flex-shrink-0 ${
@@ -250,28 +250,28 @@ const AdminUserSubmissions = () => {
 
                   {/* Stats Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 p-3 sm:p-4 rounded-xl bg-secondary/20 border border-border/15 mb-4">
-                    <div className="text-center">
+                    <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-sm sm:text-lg font-display font-bold">
                         <Eye className="h-4 w-4 text-muted-foreground" />
                         {currentViews.toLocaleString()}
                       </div>
                       <div className="text-xs text-muted-foreground">Views</div>
                     </div>
-                    <div className="text-center">
+                    <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-sm sm:text-lg font-display font-bold">
                         <Heart className="h-4 w-4 text-red-400" />
                         {Number(sub.likes || 0).toLocaleString()}
                       </div>
                       <div className="text-xs text-muted-foreground">Likes</div>
                     </div>
-                    <div className="text-center">
+                    <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-sm sm:text-lg font-display font-bold">
                         <MessageCircle className="h-4 w-4 text-blue-400" />
                         {Number(sub.comments || 0).toLocaleString()}
                       </div>
                       <div className="text-xs text-muted-foreground">Comments</div>
                     </div>
-                    <div className="text-center">
+                    <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-sm sm:text-lg font-display font-bold text-primary">
                         <DollarSign className="h-4 w-4" />
                         {Number(sub.earnings || 0).toFixed(2)}

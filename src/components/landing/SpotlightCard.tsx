@@ -1,7 +1,7 @@
 /**
  * SpotlightCard — React Bits style card with a cursor-tracked glow.
- * Pure CSS + a tiny mouse handler, no extra dependency. Used for the
- * hero stat cards and the demo dashboard tiles.
+ * Pure CSS + a tiny mouse handler, no extra dependency. Used by the
+ * demo dashboard tiles.
  */
 import { useRef, useState, type ReactNode, type MouseEvent } from "react";
 
@@ -11,7 +11,7 @@ interface SpotlightCardProps {
   spotlightColor?: string;
 }
 
-export function SpotlightCard({ children, className = "", spotlightColor = "hsl(267 89% 59% / 0.16)" }: SpotlightCardProps) {
+export function SpotlightCard({ children, className = "", spotlightColor = "hsl(0 0% 100% / 0.12)" }: SpotlightCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: -400, y: -400 });
   const [opacity, setOpacity] = useState(0);

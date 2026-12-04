@@ -143,9 +143,10 @@ const Profile = () => {
         <div className="relative mb-8">
           <div className="h-36 sm:h-52 rounded-2xl overflow-hidden relative">
             {/* Animated gradient background */}
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/20 via-primary/8 to-transparent" />
-            <div className="absolute inset-0 mesh-bg opacity-50" />
-            <div className="absolute top-4 right-8 w-32 h-32 bg-primary/15 rounded-full blur-[60px] animate-pulse-glow" />
+            <div className="absolute inset-0 texture-concrete" />
+            <div className="absolute inset-0 bg-gradient-to-t from-obsidian/80 via-transparent to-obsidian/40" />
+            <div className="absolute inset-0 texture-mesh opacity-50" />
+            <div className="absolute top-4 right-8 w-32 h-32 bg-primary/15 rounded-full blur-[60px]" />
             <div className="absolute bottom-4 left-16 w-20 h-20 bg-primary/10 rounded-full blur-[40px] float" />
           </div>
           <div className="absolute -bottom-16 left-6 flex items-end gap-4">
@@ -155,7 +156,7 @@ const Profile = () => {
               type="button"
               aria-label="Change avatar"
               onClick={() => fileInputRef.current?.click()}
-              className="relative w-28 h-28 rounded-2xl bg-gradient-primary flex items-center justify-center text-3xl font-display font-bold text-primary-foreground border-4 border-background overflow-hidden cursor-pointer group shadow-xl shadow-primary/20 transition-all duration-300 hover:shadow-primary/40"
+              className="relative w-28 h-28 rounded-2xl bg-gradient-primary effect-metal-frame flex items-center justify-center text-3xl font-display font-bold text-primary-foreground border-4 border-background overflow-hidden cursor-pointer group shadow-xl shadow-black/50 transition-all duration-300"
             >
               {profile?.avatar_url ? (
                 <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
@@ -178,7 +179,7 @@ const Profile = () => {
               variant={isEditing ? "default" : "outline"} 
               onClick={() => isEditing ? handleSave() : setIsEditing(true)}
               disabled={isSaving}
-              className={isEditing ? "bg-gradient-primary hover:opacity-90 glow-primary-sm btn-shimmer rounded-xl" : "rounded-xl border-border/30 hover:border-primary/30"}
+              className={isEditing ? "bg-gradient-primary hover:opacity-90 glow-primary-sm btn-shimmer rounded-xl" : "rounded-xl border-border/30 hover:border-platinum/40"}
             >
               {isEditing ? <><Save className="h-4 w-4 mr-2" />{isSaving ? "Saving..." : "Save"}</> : <><Edit className="h-4 w-4 mr-2" />Edit</>}
             </Button>
@@ -194,15 +195,15 @@ const Profile = () => {
               <ElevatedCardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Full Name</Label>
-                  <Input value={formData.full_name} onChange={(e) => setFormData({...formData, full_name: e.target.value})} disabled={!isEditing} className="h-12 bg-card/50 border-border/30 rounded-xl" />
+                  <Input value={formData.full_name} onChange={(e) => setFormData({...formData, full_name: e.target.value})} disabled={!isEditing} className="h-12 bg-matte border-border/30 rounded-xl" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Email</Label>
-                  <Input value={profile?.email || ""} disabled className="h-12 bg-card/50 border-border/30 rounded-xl" />
+                  <Input value={profile?.email || ""} disabled className="h-12 bg-matte border-border/30 rounded-xl" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-muted-foreground/60">Bio</Label>
-                  <Textarea value={formData.bio} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-card/50 border-border/30 rounded-xl resize-none" />
+                  <Textarea value={formData.bio} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-matte border-border/30 rounded-xl resize-none" />
                 </div>
                 
                 <SectionDivider variant="gradient" size="sm" />
@@ -215,7 +216,7 @@ const Profile = () => {
                     <div className="space-y-2">
                       <Label className="text-muted-foreground/60">Payout Method</Label>
                       <Select value={formData.payout_method} onValueChange={(value) => setFormData({...formData, payout_method: value})} disabled={!isEditing}>
-                        <SelectTrigger className="h-12 bg-card/50 border-border/30 rounded-xl"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-12 bg-matte border-border/30 rounded-xl"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="paypal">PayPal</SelectItem>
                           <SelectItem value="usdc_solana">USDC (Solana)</SelectItem>
@@ -225,14 +226,14 @@ const Profile = () => {
                     {formData.payout_method === "paypal" && (
                       <div className="space-y-2">
                         <Label className="text-muted-foreground/60">PayPal Email</Label>
-                        <Input value={formData.payout_email} onChange={(e) => handleEmailChange(e.target.value)} disabled={!isEditing} placeholder="your@paypal.email" className={`h-12 bg-card/50 border-border/30 rounded-xl ${emailError ? "border-destructive" : ""}`} />
+                        <Input value={formData.payout_email} onChange={(e) => handleEmailChange(e.target.value)} disabled={!isEditing} placeholder="your@paypal.email" className={`h-12 bg-matte border-border/30 rounded-xl ${emailError ? "border-destructive" : ""}`} />
                         {emailError && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{emailError}</p>}
                       </div>
                     )}
                     {formData.payout_method === "usdc_solana" && (
                       <div className="space-y-2">
                         <Label className="text-muted-foreground/60">Solana Wallet Address</Label>
-                        <Input value={formData.solana_wallet_address} onChange={(e) => handleWalletChange(e.target.value)} disabled={!isEditing} placeholder="Your Solana wallet address" className={`h-12 bg-card/50 border-border/30 rounded-xl font-mono text-sm ${walletError ? "border-destructive" : ""}`} />
+                        <Input value={formData.solana_wallet_address} onChange={(e) => handleWalletChange(e.target.value)} disabled={!isEditing} placeholder="Your Solana wallet address" className={`h-12 bg-matte border-border/30 rounded-xl font-mono text-sm ${walletError ? "border-destructive" : ""}`} />
                         {walletError && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{walletError}</p>}
                       </div>
                     )}
@@ -255,7 +256,7 @@ const Profile = () => {
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     {statItems.map((stat) => (
-                      <div key={stat.label} className="text-center p-4 rounded-xl bg-secondary/20 border border-border/15 transition-all duration-300 hover:border-primary/15 hover:-translate-y-0.5 group">
+                      <div key={stat.label} className="text-center p-4 rounded-xl bg-secondary/20 border border-border/15 transition-all duration-300 hover:border-platinum/30 hover:-translate-y-0.5 group">
                         <div className="text-2xl font-display font-bold text-primary transition-all duration-300 group-hover:scale-105">{stat.value}</div>
                         <div className="text-sm text-muted-foreground/50">{stat.label}</div>
                       </div>

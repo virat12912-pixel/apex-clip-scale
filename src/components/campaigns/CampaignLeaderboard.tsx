@@ -18,11 +18,11 @@ export function CampaignLeaderboard({ campaignId }: CampaignLeaderboardProps) {
   const getRankStyle = (rank: number) => {
     switch (rank) {
       case 1:
-        return "bg-yellow-500/20 border-yellow-500/30 text-yellow-400";
+        return "bg-platinum/15 border-platinum/30 text-platinum";
       case 2:
         return "bg-gray-400/20 border-gray-400/30 text-gray-300";
       case 3:
-        return "bg-amber-700/20 border-amber-700/30 text-amber-600";
+        return "bg-silver/15 border-silver/30 text-silver";
       default:
         return "bg-secondary/50 border-border text-muted-foreground";
     }

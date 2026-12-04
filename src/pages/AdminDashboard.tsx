@@ -170,7 +170,7 @@ const AdminDashboard = () => {
               size="sm" 
               onClick={handleRefreshViews}
               disabled={isRefreshing}
-              className="rounded-xl border-border/30 hover:border-primary/30"
+              className="rounded-xl border-border/30 hover:border-platinum/40"
             >
               <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
               Refresh All Views
@@ -180,7 +180,7 @@ const AdminDashboard = () => {
               size="sm" 
               onClick={handleExportAnalytics}
               disabled={!analyticsData}
-              className="rounded-xl border-border/30 hover:border-primary/30"
+              className="rounded-xl border-border/30 hover:border-platinum/40"
             >
               <Download className="h-4 w-4 mr-2" />
               Export Analytics
@@ -285,7 +285,7 @@ const AdminDashboard = () => {
 
         {/* Recent Activity */}
         <div className="grid md:grid-cols-2 gap-6">
-          <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
+          <div className="p-6 rounded-2xl bg-matte border border-border/30">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-display font-bold">Recent Submissions</h3>
               <Link to="/admin/submissions" className="text-sm text-primary hover:underline">View all</Link>
@@ -315,7 +315,7 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
+          <div className="p-6 rounded-2xl bg-matte border border-border/30">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-display font-bold">Pending Payouts</h3>
               <Link to="/admin/payouts" className="text-sm text-primary hover:underline">View all</Link>
@@ -378,7 +378,7 @@ function StatCard({
   }[variant];
 
   return (
-    <div className="group p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+    <div className="group p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
       <div className={`p-2 rounded-xl ${iconBg} w-fit mb-3`}>
         <Icon className={`h-5 w-5 ${iconColor} group-hover:scale-110 transition-all duration-300`} />
       </div>
@@ -405,8 +405,8 @@ function QuickActionCard({
   return (
     <Link 
       to={to} 
-      className={`group p-5 rounded-2xl bg-card/50 border transition-all duration-300 hover:scale-[1.02] hover:shadow-lg flex items-center justify-between ${
-        highlight ? "border-amber-500/50 hover:border-amber-500 hover:shadow-amber-500/10" : "border-border/30 hover:border-primary/30"
+      className={`group p-5 rounded-2xl bg-matte border transition-all duration-300 hover:scale-[1.02] hover:shadow-lg flex items-center justify-between ${
+        highlight ? "border-amber-500/50 hover:border-amber-500 hover:shadow-amber-500/10" : "border-border/30 hover:border-platinum/40"
       }`}
     >
       <div className="flex items-center gap-4">

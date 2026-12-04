@@ -23,7 +23,7 @@ export function ExecutiveKPICard({
 }: ExecutiveKPICardProps) {
   const variantStyles = {
     default: "from-secondary/50 to-secondary/20 border-border/50",
-    primary: "from-primary/15 to-primary/5 border-primary/20",
+    primary: "from-primary/15 to-primary/5 border-platinum/30",
     success: "from-emerald-500/15 to-emerald-500/5 border-emerald-500/20",
     warning: "from-amber-500/15 to-amber-500/5 border-amber-500/20",
     danger: "from-red-500/15 to-red-500/5 border-red-500/20"
@@ -47,9 +47,9 @@ export function ExecutiveKPICard({
 
   return (
     <div className={cn(
-      "relative overflow-hidden p-6 rounded-2xl bg-gradient-to-br border",
+      "relative overflow-hidden p-6 rounded-2xl bg-gradient-to-br border effect-metal-frame",
       variantStyles[variant],
-      "transition-all duration-500 hover:scale-[1.03] hover:shadow-xl group"
+      "transition-all duration-500 hover:-translate-y-0.5 hover:shadow-xl group"
     )}>
       {/* Background glow effect - animated */}
       <div className={cn(

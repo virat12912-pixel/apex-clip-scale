@@ -89,8 +89,8 @@ export function CampaignFiltersModal({
                   onClick={() => handlePlatformToggle(platform.id)}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                     filters.platforms.includes(platform.id)
-                      ? "bg-white text-black"
-                      : "bg-white/[0.06] text-white/60 hover:text-white"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <span>{platform.icon}</span>
@@ -145,7 +145,7 @@ export function CampaignFiltersModal({
           <Button variant="outline" onClick={handleReset} className="flex-1">
             Reset
           </Button>
-          <Button onClick={handleApply} className="flex-1 bg-white text-black hover:bg-white/90">
+          <Button onClick={handleApply} className="flex-1 bg-gradient-primary">
             Apply Filters
           </Button>
         </div>

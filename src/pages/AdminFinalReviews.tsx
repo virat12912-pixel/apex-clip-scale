@@ -12,6 +12,16 @@ import { FinalSubmissionTimeline } from "@/components/campaigns/FinalSubmissionT
 import { useToast } from "@/hooks/use-toast";
 import { Eye, ExternalLink, CheckCircle, XCircle, Users, BarChart3, Globe, ChevronDown, ChevronUp, Image, DollarSign } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 
 const isVideoUrl = (url: string) => /\.(mp4|mov|webm|m4v|avi|mkv|quicktime)(\?|$)/i.test(url);
@@ -60,6 +70,8 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
   // notification + invalidation). Both buttons disable on it, so a
   // double-click cannot re-run the review (C-04).
   const [reviewing, setReviewing] = useState(false);
+  // P2-12: Approve/Reject are irreversible — confirm first.
+  const [confirmDecision, setConfirmDecision] = useState<"approve" | "reject" | null>(null);
 
   // Route the review through the review-final-submission Edge Function
   // (accounting_review_final RPC): one server-side transaction that sets
@@ -174,7 +186,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
   };
 
   return (
-    <div className="rounded-2xl bg-card/50 border border-border/30 overflow-hidden">
+    <div className="rounded-2xl bg-matte border border-border/30 overflow-hidden">
       {/* Header */}
       <button onClick={() => setExpanded(!expanded)} className="w-full p-5 flex items-center justify-between hover:bg-secondary/10 transition-colors">
         <div className="flex items-center gap-4">
@@ -255,7 +267,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
                     className="bg-secondary border-border"
                   />
                 </div>
-                <div className="p-3 rounded-xl bg-primary/5 border border-primary/10 flex flex-col justify-center">
+                <div className="p-3 rounded-xl bg-white/5 border border-primary/10 flex flex-col justify-center">
                   <div className="text-xs text-muted-foreground/50">Estimated Earnings</div>
                   <div className="text-lg font-display font-bold text-primary">${estimatedEarnings.toFixed(2)}</div>
                 </div>
@@ -272,14 +284,14 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
               </div>
               <div className="flex gap-3">
                 <Button
-                  onClick={handleApprove}
+                  onClick={() => setConfirmDecision("approve")}
                   disabled={reviewing}
                   className="flex-1 bg-emerald-600 hover:bg-emerald-700"
                 >
                   <CheckCircle className="h-4 w-4 mr-2" /> {reviewing ? "Reviewing..." : "Approve"}
                 </Button>
                 <Button
-                  onClick={handleReject}
+                  onClick={() => setConfirmDecision("reject")}
                   disabled={reviewing}
                   variant="destructive"
                   className="flex-1"
@@ -287,6 +299,34 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
                   <XCircle className="h-4 w-4 mr-2" /> {reviewing ? "Reviewing..." : "Reject"}
                 </Button>
               </div>
+              <AlertDialog open={confirmDecision !== null} onOpenChange={(open) => { if (!open) setConfirmDecision(null); }}>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {confirmDecision === "approve" ? "Approve this submission?" : "Reject this submission?"}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {confirmDecision === "approve"
+                        ? `This approves ${submission.creator_profile?.full_name || "the creator"}'s final submission for "${submission.campaign?.name}" with ${verifiedViews || "—"} verified views${estimatedEarnings ? ` (about $${estimatedEarnings.toFixed(2)})` : ""}. The payout becomes eligible. This cannot be undone from here.`
+                        : `This rejects ${submission.creator_profile?.full_name || "the creator"}'s final submission for "${submission.campaign?.name}"${notes ? ` with the reason: "${notes}"` : ""}. The creator will need to resend if attempts remain. This cannot be undone from here.`}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => {
+                        const decision = confirmDecision;
+                        setConfirmDecision(null);
+                        if (decision === "approve") void handleApprove();
+                        if (decision === "reject") void handleReject();
+                      }}
+                      className={confirmDecision === "reject" ? "bg-destructive hover:bg-destructive/90" : "bg-emerald-600 hover:bg-emerald-700"}
+                    >
+                      {confirmDecision === "approve" ? "Approve" : "Reject"}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
           )}
         </div>

@@ -98,10 +98,10 @@ const Dashboard = () => {
   return (
     <AppLayout title="Dashboard">
       {/* Welcome banner - Premium glass with animated glow */}
-      <div className="relative mb-8 p-5 sm:p-8 rounded-2xl bg-card/50 backdrop-blur-sm border border-primary/10 overflow-hidden">
+      <div className="relative mb-8 p-5 sm:p-8 rounded-2xl bg-matte border border-steel effect-metal-frame texture-brushed overflow-hidden">
         {/* Animated background blobs */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-primary/8 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 animate-pulse-glow" />
-        <div className="absolute bottom-0 left-0 w-60 h-60 bg-primary/5 rounded-full blur-[80px] translate-y-1/2 -translate-x-1/4" />
+        <div className="absolute top-0 right-0 w-80 h-80 bg-primary/8 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3" />
+        <div className="absolute bottom-0 left-0 w-60 h-60 bg-white/5 rounded-full blur-[80px] translate-y-1/2 -translate-x-1/4" />
         <div className="absolute top-1/2 left-1/2 w-40 h-40 bg-primary/3 rounded-full blur-[60px] -translate-x-1/2 -translate-y-1/2" />
         
         <div className="relative">
@@ -127,7 +127,7 @@ const Dashboard = () => {
               </Link>
             </Button>
             {canLaunchCampaigns(role) && (
-              <Button variant="outline" asChild className="h-10 sm:h-11 px-4 sm:px-6 rounded-xl border-primary/20 hover:border-primary/40 hover:bg-primary/5 text-sm">
+              <Button variant="outline" asChild className="h-10 sm:h-11 px-4 sm:px-6 rounded-xl border-platinum/30 hover:border-primary/40 hover:bg-white/5 text-sm">
                 <Link to="/launch">Launch Campaign</Link>
               </Button>
             )}
@@ -208,7 +208,7 @@ const Dashboard = () => {
             ) : (
               <div className="space-y-3 stagger-enter">
                 {activeCampaigns.map((campaign) => (
-                  <div key={campaign.id} className="p-4 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition-all duration-300 border border-transparent hover:border-primary/15 group">
+                  <div key={campaign.id} className="p-4 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition-all duration-300 border border-transparent hover:border-platinum/30 group">
                     <div className="flex items-start justify-between mb-3">
                       <Link to={`/campaigns/${campaign.id}`} className="flex-1">
                         <div className="flex items-center gap-2 mb-1">

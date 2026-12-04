@@ -64,14 +64,14 @@ const AdminPayouts = () => {
         {isLoading ? (
           <div className="space-y-4">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div>
         ) : payouts?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
             <Wallet className="h-10 w-10 mx-auto mb-2 opacity-50" />
             <p className="font-display">No payout requests yet</p>
           </div>
         ) : (
           <div className="space-y-4 stagger-enter">
             {payouts?.map((payout: AdminPayout) => (
-              <div key={payout.id} className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+              <div key={payout.id} className="p-4 sm:p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
                 {/* Top: Name + Amount */}
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="min-w-0">
@@ -93,7 +93,7 @@ const AdminPayouts = () => {
                   {payout.payout_method === "paypal" && payout.payout_email && (
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs text-muted-foreground flex-shrink-0">PayPal:</span>
-                      <code className="text-xs bg-card/50 px-2 py-1 rounded-lg truncate">{payout.payout_email}</code>
+                      <code className="text-xs bg-matte px-2 py-1 rounded-lg truncate">{payout.payout_email}</code>
                       <Button size="icon" variant="ghost" className="h-6 w-6 flex-shrink-0" onClick={() => copyToClipboard(payout.payout_email, "PayPal email")}>
                         <Copy className="h-3 w-3" />
                       </Button>
@@ -103,7 +103,7 @@ const AdminPayouts = () => {
                   {payout.payout_method === "usdc_solana" && payout.user_profile?.solana_wallet_address && (
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs text-muted-foreground flex-shrink-0">Wallet:</span>
-                      <code className="text-xs bg-card/50 px-2 py-1 rounded-lg font-mono truncate">
+                      <code className="text-xs bg-matte px-2 py-1 rounded-lg font-mono truncate">
                         {payout.user_profile.solana_wallet_address}
                       </code>
                       <Button size="icon" variant="ghost" className="h-6 w-6 flex-shrink-0" onClick={() => copyToClipboard(payout.user_profile.solana_wallet_address, "Wallet address")}>

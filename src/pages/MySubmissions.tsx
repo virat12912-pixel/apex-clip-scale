@@ -43,6 +43,10 @@ const MySubmissions = () => {
   const reprocess = useReprocessSubmission();
   const { toast } = useToast();
   const [reprocessingCampaign, setReprocessingCampaign] = useState<string | null>(null);
+  // Board My Submissions panel: All / In Review / Approved / Rejected.
+  // Groups hold mixed statuses, so a tab keeps the groups that have at
+  // least one clip in that state; the counts are clip counts.
+  const [tabFilter, setTabFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
 
   // Reprocess every stalled clip in a campaign group, one at a time, and
   // report how many succeeded instead of failing silently.
@@ -115,6 +119,20 @@ const MySubmissions = () => {
     return Array.from(grouped.values()).sort((a, b) => b.total_earnings - a.total_earnings);
   }, [submissions]);
 
+  const tabCounts = {
+    all: campaignGroups.reduce((n, g) => n + g.total_clips, 0),
+    pending: campaignGroups.reduce((n, g) => n + g.pending_count, 0),
+    approved: campaignGroups.reduce((n, g) => n + g.approved_count, 0),
+    rejected: campaignGroups.reduce((n, g) => n + g.rejected_count, 0),
+  };
+  const visibleGroups = campaignGroups.filter((g) =>
+    tabFilter === "all"
+      ? true
+      : tabFilter === "pending" ? g.pending_count > 0
+      : tabFilter === "approved" ? g.approved_count > 0
+      : g.rejected_count > 0
+  );
+
   const formatNumber = (num: number) => {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
     if (num >= 1000) return (num / 1000).toFixed(1) + "K";
@@ -130,6 +148,32 @@ const MySubmissions = () => {
           Campaigns ({campaignGroups.length})
         </h3>
 
+        {/* Status tabs — board My Submissions panel */}
+        {!isLoading && campaignGroups.length > 0 && (
+        <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter submissions by status">
+          {([
+            { id: "all", label: "All" },
+            { id: "pending", label: "In Review" },
+            { id: "approved", label: "Approved" },
+            { id: "rejected", label: "Rejected" },
+          ] as const).map((tab) => (
+            <button
+              key={tab.id}
+              role="tab"
+              aria-selected={tabFilter === tab.id}
+              onClick={() => setTabFilter(tab.id)}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all duration-200 border ${
+                tabFilter === tab.id
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-matte text-muted-foreground border-border/30 hover:text-foreground hover:border-platinum/30"
+              }`}
+            >
+              {tab.label} ({tabCounts[tab.id]})
+            </button>
+          ))}
+        </div>
+        )}
+
         {isLoading ? (
           <div className="space-y-4">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
@@ -144,11 +188,11 @@ const MySubmissions = () => {
           />
         ) : (
           <div className="space-y-3 stagger-enter">
-            {campaignGroups.map((campaign) => (
+            {visibleGroups.map((campaign) => (
               <div key={campaign.campaign_id} className="space-y-2">
               <Link
                 to={`/my-submissions/${campaign.campaign_id}`}
-                className="block p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="block p-4 sm:p-5 rounded-2xl bg-matte border border-steel effect-metal-frame hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -165,24 +209,24 @@ const MySubmissions = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="flex items-center gap-1 text-emerald-400">
-                    <CheckCircle className="h-4 w-4" /> {campaign.approved_count}
+                  <span className="flex items-center gap-1 rounded-lg bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-400">
+                    <CheckCircle className="h-4 w-4" /> {campaign.approved_count} approved
                   </span>
                   {campaign.rejected_count > 0 && (
-                    <span className="flex items-center gap-1 text-red-400">
-                      <XCircle className="h-4 w-4" /> {campaign.rejected_count}
+                    <span className="flex items-center gap-1 rounded-lg bg-red-500/10 px-2 py-1 text-xs font-semibold text-red-400">
+                      <XCircle className="h-4 w-4" /> {campaign.rejected_count} rejected
                     </span>
                   )}
                   {campaign.pending_count > 0 && (
-                    <span className="flex items-center gap-1 text-yellow-400">
-                      <Clock className="h-4 w-4" /> {campaign.pending_count}
+                    <span className="flex items-center gap-1 rounded-lg bg-yellow-500/10 px-2 py-1 text-xs font-semibold text-yellow-400">
+                      <Clock className="h-4 w-4" /> {campaign.pending_count} in review
                     </span>
                   )}
                   <span className="ml-auto flex items-center gap-1">
                     <Eye className="h-4 w-4 text-muted-foreground" />
                     {formatNumber(campaign.total_views)}
                   </span>
-                  <span className="flex items-center gap-1 text-primary font-display font-bold">
+                  <span className="flex items-center gap-1 rounded-lg bg-platinum/10 px-2 py-1 text-platinum font-display font-bold">
                     <DollarSign className="h-4 w-4" />
                     ${campaign.total_earnings.toFixed(2)}
                   </span>
