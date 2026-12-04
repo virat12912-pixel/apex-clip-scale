@@ -223,7 +223,7 @@ const Profile = () => {
               </ElevatedCardHeader>
               <ElevatedCardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="profile-full-name" className="text-muted-foreground/60">Full Name</Label>
+                  <Label htmlFor="profile-full-name" className="text-muted-foreground/80">Full Name</Label>
                   <Input id="profile-full-name" value={formData.full_name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setFormData({...formData, full_name: e.target.value})} disabled={!isEditing} className="h-12 bg-card/50 border-border/30 rounded-xl" />
                   {isEditing && (
                     <p className="text-xs text-muted-foreground">{formData.full_name.length}/{MAX_NAME_LENGTH} characters</p>
@@ -235,17 +235,17 @@ const Profile = () => {
                     email field. */}
                 {isOAuthProvider(profile?.auth_provider) ? (
                   <div className="space-y-2">
-                    <Label className="text-muted-foreground/60">Sign-in method</Label>
+                    <Label className="text-muted-foreground/80">Sign-in method</Label>
                     <p className="text-sm font-medium">Signed in with {providerLabel(profile?.auth_provider)}</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <Label htmlFor="profile-email" className="text-muted-foreground/60">Email</Label>
+                    <Label htmlFor="profile-email" className="text-muted-foreground/80">Email</Label>
                     <Input id="profile-email" value={profile?.email || ""} disabled className="h-12 bg-card/50 border-border/30 rounded-xl" />
                   </div>
                 )}
                 <div className="space-y-2">
-                  <Label htmlFor="profile-bio" className="text-muted-foreground/60">Bio</Label>
+                  <Label htmlFor="profile-bio" className="text-muted-foreground/80">Bio</Label>
                   <Textarea id="profile-bio" value={formData.bio} maxLength={MAX_BIO_LENGTH} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-card/50 border-border/30 rounded-xl resize-none" />
                   {isEditing && (
                     <p className="text-xs text-muted-foreground">{formData.bio.length}/{MAX_BIO_LENGTH} characters</p>
@@ -260,7 +260,7 @@ const Profile = () => {
                   </h3>
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="profile-payout-method" className="text-muted-foreground/60">Payout Method</Label>
+                      <Label htmlFor="profile-payout-method" className="text-muted-foreground/80">Payout Method</Label>
                       <Select value={formData.payout_method} onValueChange={(value) => setFormData({...formData, payout_method: value})} disabled={!isEditing}>
                         <SelectTrigger id="profile-payout-method" className="h-12 bg-card/50 border-border/30 rounded-xl"><SelectValue /></SelectTrigger>
                         <SelectContent>
@@ -271,14 +271,14 @@ const Profile = () => {
                     </div>
                     {formData.payout_method === "paypal" && (
                       <div className="space-y-2">
-                        <Label htmlFor="profile-paypal-email" className="text-muted-foreground/60">PayPal Email</Label>
+                        <Label htmlFor="profile-paypal-email" className="text-muted-foreground/80">PayPal Email</Label>
                         <Input id="profile-paypal-email" value={formData.payout_email} onChange={(e) => handleEmailChange(e.target.value)} disabled={!isEditing} placeholder="your@paypal.email" className={`h-12 bg-card/50 border-border/30 rounded-xl ${emailError ? "border-destructive" : ""}`} />
                         {emailError && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{emailError}</p>}
                       </div>
                     )}
                     {formData.payout_method === "usdc_solana" && (
                       <div className="space-y-2">
-                        <Label htmlFor="profile-solana-wallet" className="text-muted-foreground/60">Solana Wallet Address</Label>
+                        <Label htmlFor="profile-solana-wallet" className="text-muted-foreground/80">Solana Wallet Address</Label>
                         <Input id="profile-solana-wallet" value={formData.solana_wallet_address} onChange={(e) => handleWalletChange(e.target.value)} disabled={!isEditing} placeholder="Your Solana wallet address" className={`h-12 bg-card/50 border-border/30 rounded-xl font-mono text-sm ${walletError ? "border-destructive" : ""}`} />
                         {walletError && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{walletError}</p>}
                       </div>
@@ -304,7 +304,7 @@ const Profile = () => {
                     {statItems.map((stat) => (
                       <div key={stat.label} className="text-center p-4 rounded-xl bg-secondary/20 border border-border/15 transition-all duration-300 hover:border-primary/15 hover:-translate-y-0.5 group">
                         <div className="text-2xl font-display font-bold text-primary transition-all duration-300 group-hover:scale-105">{stat.value}</div>
-                        <div className="text-sm text-muted-foreground/50">{stat.label}</div>
+                        <div className="text-sm text-muted-foreground/80">{stat.label}</div>
                       </div>
                     ))}
                   </div>
@@ -320,26 +320,26 @@ const Profile = () => {
               </ElevatedCardHeader>
               <ElevatedCardContent className="space-y-4">
                 <div className="flex items-center gap-3 text-sm group">
-                  <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><User className="h-4 w-4 text-primary" /></div>
-                  <div>
-                    <div className="text-muted-foreground/60 text-xs">Role</div>
+                  <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110 shrink-0"><User className="h-4 w-4 text-primary" /></div>
+                  <div className="min-w-0">
+                    <div className="text-muted-foreground/80 text-xs">Role</div>
                     <div className="font-display font-bold capitalize">{role}</div>
                   </div>
                 </div>
                 {isOAuthProvider(profile?.auth_provider) ? (
                   <div className="flex items-center gap-3 text-sm group">
-                    <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><LogIn className="h-4 w-4 text-primary" /></div>
-                    <div>
-                      <div className="text-muted-foreground/60 text-xs">Sign-in method</div>
-                      <div className="font-semibold">Signed in with {providerLabel(profile?.auth_provider)}</div>
+                    <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110 shrink-0"><LogIn className="h-4 w-4 text-primary" /></div>
+                    <div className="min-w-0">
+                      <div className="text-muted-foreground/80 text-xs">Sign-in method</div>
+                      <div className="font-semibold break-words">Signed in with {providerLabel(profile?.auth_provider)}</div>
                     </div>
                   </div>
                 ) : (
                   <div className="flex items-center gap-3 text-sm group">
-                    <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><Mail className="h-4 w-4 text-primary" /></div>
-                    <div>
-                      <div className="text-muted-foreground/60 text-xs">Email</div>
-                      <div className="font-semibold">{profile?.email}</div>
+                    <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110 shrink-0"><Mail className="h-4 w-4 text-primary" /></div>
+                    <div className="min-w-0">
+                      <div className="text-muted-foreground/80 text-xs">Email</div>
+                      <div className="font-semibold break-all">{profile?.email}</div>
                     </div>
                   </div>
                 )}

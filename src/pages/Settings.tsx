@@ -178,27 +178,27 @@ const Settings = () => {
               </div>
               <div>
                 <ElevatedCardTitle className="font-display">Change Password</ElevatedCardTitle>
-                <p className="text-sm text-muted-foreground/50">Update your account password</p>
+                <p className="text-sm text-muted-foreground/80">Update your account password</p>
               </div>
             </div>
           </ElevatedCardHeader>
           <ElevatedCardContent>
             <form onSubmit={handleChangePassword} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="currentPassword" className="text-muted-foreground/60">Current Password</Label>
+                <Label htmlFor="currentPassword" className="text-muted-foreground/80">Current Password</Label>
                 <div className="relative">
                   <Input id="currentPassword" type={showPassword ? "text" : "password"} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="h-12 bg-card/50 border-border/30 rounded-xl pr-12" placeholder="••••••••" autoComplete="current-password" />
-                  <button type="button" aria-label={showPassword ? "Hide passwords" : "Show passwords"} onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/40 hover:text-foreground transition-colors duration-200">
+                  <button type="button" aria-label={showPassword ? "Hide passwords" : "Show passwords"} onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/80 hover:text-foreground transition-colors duration-200">
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="newPassword" className="text-muted-foreground/60">New Password</Label>
+                <Label htmlFor="newPassword" className="text-muted-foreground/80">New Password</Label>
                 <Input id="newPassword" type={showPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="h-12 bg-card/50 border-border/30 rounded-xl" placeholder="••••••••" autoComplete="new-password" />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="confirmPassword" className="text-muted-foreground/60">Confirm New Password</Label>
+                <Label htmlFor="confirmPassword" className="text-muted-foreground/80">Confirm New Password</Label>
                 <Input id="confirmPassword" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="h-12 bg-card/50 border-border/30 rounded-xl" placeholder="••••••••" autoComplete="new-password" />
               </div>
               <Button type="submit" disabled={isChangingPassword || !currentPassword || !newPassword || !confirmPassword} className="bg-gradient-primary hover:opacity-90 glow-primary-sm btn-shimmer rounded-xl font-display font-bold">
@@ -217,7 +217,7 @@ const Settings = () => {
               </div>
               <div>
                 <ElevatedCardTitle className="font-display">Notifications</ElevatedCardTitle>
-                <p className="text-sm text-muted-foreground/50">
+                <p className="text-sm text-muted-foreground/80">
                   Manage your notification preferences{isSavingPrefs ? " — Saving..." : ""}
                 </p>
               </div>
@@ -245,7 +245,7 @@ const Settings = () => {
                 <div key={item.key} className="flex items-center justify-between p-4 rounded-xl hover:bg-primary/3 transition-all duration-200">
                   <div>
                     <div className="font-semibold text-sm">{item.title}</div>
-                    <div className="text-xs text-muted-foreground/60">{item.desc}</div>
+                    <div className="text-xs text-muted-foreground/80">{item.desc}</div>
                   </div>
                   <Switch
                     checked={notifications[item.key]}
@@ -267,7 +267,7 @@ const Settings = () => {
               </div>
               <div>
                 <ElevatedCardTitle className="text-destructive font-display">Danger Zone</ElevatedCardTitle>
-                <p className="text-sm text-muted-foreground/50">Irreversible actions</p>
+                <p className="text-sm text-muted-foreground/80">Irreversible actions</p>
               </div>
             </div>
           </ElevatedCardHeader>

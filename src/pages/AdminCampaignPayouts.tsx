@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useAllPayouts } from "@/hooks/useWallet";
 import { useProcessPayout, payoutActionLabel } from "@/hooks/useProcessPayout";
+import { supabase } from "@/integrations/supabase/client";
+import { extractEdgeFunctionError } from "@/lib/edgeFunctionError";
 import { CampaignImage } from "@/components/campaigns/CampaignImage";
 import { formatCompactNumber } from "@/lib/formatNumber";
 import {
@@ -13,7 +16,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Badge } from "@/components/ui/badge";
+import { PaginationControls } from "@/components/ui/PaginationControls";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import {
   ChevronRight,
@@ -40,12 +45,28 @@ const AdminCampaignPayouts = () => {
   const updateUserStatus = useUpdateUserStatus(campaignId);
   // B-ADMIN-02: the flat payout list below the campaigns, with the
   // Approve / Reject / Mark Paid actions wired to process-payout.
-  const { data: allPayouts, isLoading: allPayoutsLoading } = useAllPayouts();
+  // I-DB-04: both payout lists are server-side paginated — the old
+  // code fetched every payout and filtered in the browser, which
+  // PostgREST silently caps at 1,000 rows.
+  const [pendingPage, setPendingPage] = useState(0);
+  const [refPage, setRefPage] = useState(0);
+  const { data: pendingData, isLoading: pendingLoading } = useAllPayouts({
+    page: pendingPage, pageSize: 20, statuses: ["pending", "approved"],
+  });
+  const { data: missingRefData, isLoading: missingRefLoading } = useAllPayouts({
+    page: refPage, pageSize: 20, statuses: ["paid"], missingReference: true,
+  });
+  const pendingPayouts = pendingData?.rows ?? [];
+  const paidWithoutReference = missingRefData?.rows ?? [];
   const processPayout = useProcessPayout();
+  const queryClient = useQueryClient();
   const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
-  const pendingPayouts = (allPayouts || []).filter((p) => p.status === "pending" || p.status === "approved");
+  // A-ARCH-05: the external payment reference entered per approved payout
+  // before it can be marked paid (PayPal payout-batch id / transaction
+  // hash / payment note).
+  const [paymentReferences, setPaymentReferences] = useState<Record<string, string>>({});
 
-  const handlePayoutAction = async (payoutId: string, action: "approve" | "reject" | "paid") => {
+  const handlePayoutAction = async (payoutId: string, action: "approve" | "reject") => {
     setProcessingPayoutId(payoutId);
     try {
       await processPayout.mutateAsync({ payoutId, action });
@@ -54,6 +75,41 @@ const AdminCampaignPayouts = () => {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to process payout",
+        variant: "destructive",
+      });
+    } finally {
+      setProcessingPayoutId(null);
+    }
+  };
+
+  // A-ARCH-05: "paid" is no longer a self-asserted flag — the admin must
+  // record where the money actually went. Mark Paid goes through
+  // process-payout directly (useProcessPayout takes no reference), and
+  // the RPC refuses the action without a non-empty payment_reference.
+  const handleMarkPaid = async (payoutId: string) => {
+    const reference = (paymentReferences[payoutId] ?? "").trim();
+    if (!reference) {
+      toast({ title: "Payment reference required", description: "Enter the PayPal payout-batch id, transaction hash, or payment note before marking this payout paid.", variant: "destructive" });
+      return;
+    }
+    setProcessingPayoutId(payoutId);
+    try {
+      const { data, error } = await supabase.functions.invoke("process-payout", {
+        body: { payout_id: payoutId, action: "paid", payment_reference: reference },
+      });
+      if (error) throw new Error(await extractEdgeFunctionError(error, data));
+      if ((data as { error?: string } | null)?.error) throw new Error((data as { error: string }).error);
+      toast({ title: "Payout marked paid" });
+      setPaymentReferences((prev) => {
+        const next = { ...prev };
+        delete next[payoutId];
+        return next;
+      });
+      void queryClient.invalidateQueries({ queryKey: ["payouts"] });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to mark payout paid",
         variant: "destructive",
       });
     } finally {
@@ -149,15 +205,17 @@ const AdminCampaignPayouts = () => {
                       </p>
                       {/* U-LOW-01: same-name campaigns (different ids)
                           disambiguate by creation date. */}
-                      <p className="text-xs text-muted-foreground/60">
+                      <p className="text-xs text-muted-foreground/80">
                         Created {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
                       </p>
-                      {/* A3: visible warning when a campaign has spent more
-                          than its budget (historical overspend must never
-                          sit silently). */}
+                      {/* A3 / I-DB-03: visible warning when a campaign has
+                          spent more than its budget. Legacy overspend is
+                          flagged, never silently absorbed — no money was
+                          clawed back and no wallet was changed; honor vs
+                          reconcile is a business decision. */}
                       {Number(campaign.spent_budget) > Number(campaign.total_budget) && (
                         <p className="text-xs font-semibold text-destructive">
-                          Overspent: ${Number(campaign.spent_budget).toFixed(0)} spent against a ${Number(campaign.total_budget).toFixed(0)} budget
+                          Over budget (legacy): ${Number(campaign.spent_budget).toFixed(0)} spent against a ${Number(campaign.total_budget).toFixed(0)} budget
                         </p>
                       )}
                     </div>
@@ -195,9 +253,9 @@ const AdminCampaignPayouts = () => {
               the same actions; this list is the fast path.) */}
           <h2 className="text-lg font-display font-bold mt-10 mb-4 flex items-center gap-2">
             <Wallet className="h-5 w-5 text-primary" />
-            Payout Requests ({pendingPayouts.length})
+            Payout Requests ({pendingData?.total ?? 0})
           </h2>
-          {allPayoutsLoading ? (
+          {pendingLoading ? (
             <div className="space-y-4">
               {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
             </div>
@@ -249,13 +307,23 @@ const AdminCampaignPayouts = () => {
                       </>
                     )}
                     {payout.status === "approved" && (
-                      <Button
-                        size="sm"
-                        disabled={processingPayoutId === payout.id}
-                        onClick={() => void handlePayoutAction(payout.id, "paid")}
-                      >
-                        <DollarSign className="h-3.5 w-3.5 mr-1" /> Mark Paid
-                      </Button>
+                      <>
+                        {/* A-ARCH-05: the external payment reference is
+                            required before a payout can be marked paid. */}
+                        <Input
+                          value={paymentReferences[payout.id] ?? ""}
+                          onChange={(e) => setPaymentReferences((prev) => ({ ...prev, [payout.id]: e.target.value }))}
+                          placeholder="Payment reference — PayPal batch id, transaction hash, or note"
+                          className="rounded-xl text-sm"
+                        />
+                        <Button
+                          size="sm"
+                          disabled={processingPayoutId === payout.id || !(paymentReferences[payout.id] ?? "").trim()}
+                          onClick={() => void handleMarkPaid(payout.id)}
+                        >
+                          <DollarSign className="h-3.5 w-3.5 mr-1" /> Mark Paid
+                        </Button>
+                      </>
                     )}
                     <Button
                       size="sm"
@@ -268,6 +336,80 @@ const AdminCampaignPayouts = () => {
                 </div>
               ))}
             </div>
+          )}
+          {pendingData && pendingData.total > 0 && (
+            <PaginationControls
+              page={pendingPage}
+              pageSize={20}
+              total={pendingData.total}
+              totalPages={pendingData.totalPages}
+              onPageChange={setPendingPage}
+              label="payout requests"
+            />
+          )}
+
+          {/* A-ARCH-05: reconciliation — paid payouts with no external
+              payment reference. Payouts marked paid before the reference
+              requirement have no reference and are flagged here, not
+              rewritten. */}
+          <h2 className="text-lg font-display font-bold mt-10 mb-4 flex items-center gap-2">
+            <Shield className="h-5 w-5 text-primary" />
+            Paid payouts missing a payment reference ({missingRefData?.total ?? 0})
+          </h2>
+          {missingRefLoading ? (
+            <div className="space-y-4">
+              {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
+            </div>
+          ) : paidWithoutReference.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+              Every paid payout has a payment reference
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {paidWithoutReference.map((payout) => (
+                <div
+                  key={payout.id}
+                  className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-amber-500/30"
+                >
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="min-w-0">
+                      <p className="font-display font-bold truncate max-w-[220px] sm:max-w-md" title={payout.user_profile?.full_name || "Creator"}>
+                        {payout.user_profile?.full_name || "Creator"}
+                      </p>
+                      <p className="text-sm text-muted-foreground truncate">{payout.user_profile?.email}</p>
+                      <p className="text-xs text-muted-foreground mt-1 capitalize">
+                        {payout.payout_method === "usdc_solana" ? "USDC (Solana)" : payout.payout_method} · paid · {payout.processed_at ? new Date(payout.processed_at).toLocaleDateString() : new Date(payout.created_at).toLocaleDateString()}
+                      </p>
+                      <p className="text-xs font-semibold text-amber-400 mt-1">No payment reference recorded</p>
+                    </div>
+                    <span className="font-display font-bold text-primary text-xl flex-shrink-0">
+                      ${Number(payout.amount).toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex gap-2 mt-3 flex-wrap">
+                    {payout.campaign_id && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(`/admin/payouts/campaign/${payout.campaign_id}/user/${payout.user_id}`)}
+                      >
+                        View details
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {missingRefData && missingRefData.total > 0 && (
+            <PaginationControls
+              page={refPage}
+              pageSize={20}
+              total={missingRefData.total}
+              totalPages={missingRefData.totalPages}
+              onPageChange={setRefPage}
+              label="paid payouts missing a reference"
+            />
           )}
         </div>
       </AppLayout>

@@ -4,6 +4,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { useChangeUserRole, useUpdateUserStatus } from "@/hooks/useAdminUsers";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PaginationControls } from "@/components/ui/PaginationControls";
+import {
+  pageRange,
+  resolvePage,
+  toPageResult,
+  type PageParams,
+  type PageResult,
+} from "@/lib/pagination";
 import { Input } from "@/components/ui/input";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
@@ -59,27 +67,65 @@ interface UserWithRole {
   auth_provider: string | null;
 }
 
-function useAllUsersWithRoles() {
+// I-DB-04: server-side pagination + search + role filter. The old
+// version fetched ALL profiles and ALL roles and filtered in the
+// browser — PostgREST silently caps at 1,000 rows, so the list could
+// pass as complete while hiding users.
+function useAllUsersWithRoles(params?: PageParams & { search?: string; role?: string }) {
   const { role } = useAuth();
+  const { page, pageSize } = resolvePage(params);
+  const search = (params?.search ?? "").trim();
+  const filterRole = params?.role && params.role !== "all" ? params.role : undefined;
 
-  return useQuery({
-    queryKey: ["admin_all_users_with_roles"],
+  return useQuery<PageResult<UserWithRole>>({
+    queryKey: ["admin_all_users_with_roles", page, pageSize, search, filterRole ?? "all"],
     queryFn: async () => {
-      const [profilesRes, rolesRes] = await Promise.all([
-        supabase.from("profiles").select("id, email, full_name, avatar_url, is_banned, created_at, auth_provider").order("created_at", { ascending: false }),
-        supabase.from("user_roles").select("user_id, role"),
-      ]);
+      // Role filter: resolve the role to user ids first (user_roles is
+      // small, but the filter must happen server-side, not in the browser).
+      let roleUserIds: string[] | null = null;
+      if (filterRole) {
+        const { data: roleRows, error: roleError } = await supabase
+          .from("user_roles")
+          .select("user_id")
+          .eq("role", filterRole);
+        if (roleError) throw roleError;
+        roleUserIds = (roleRows || []).map((r) => r.user_id);
+        if (roleUserIds.length === 0) {
+          return toPageResult([], 0, page, pageSize);
+        }
+      }
 
-      if (profilesRes.error) throw profilesRes.error;
-      if (rolesRes.error) throw rolesRes.error;
+      const { from, to } = pageRange(page, pageSize);
+      let query = supabase
+        .from("profiles")
+        .select("id, email, full_name, avatar_url, is_banned, created_at, auth_provider", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(from, to);
+      if (search) {
+        const q = search.replace(/[%_,\\]/g, (c) => `\\${c}`);
+        query = query.or(`email.ilike.%${q}%,full_name.ilike.%${q}%`);
+      }
+      if (roleUserIds) query = query.in("id", roleUserIds);
+      const { data: profiles, error: profilesError, count } = await query;
+      if (profilesError) throw profilesError;
 
+      // Roles only for the users on this page.
+      const ids = (profiles || []).map((p) => p.id);
       const roleMap = new Map<string, string>();
-      rolesRes.data?.forEach((r) => roleMap.set(r.user_id, r.role));
+      if (ids.length > 0) {
+        const { data: roles, error: rolesError } = await supabase
+          .from("user_roles")
+          .select("user_id, role")
+          .in("user_id", ids);
+        if (rolesError) throw rolesError;
+        roles?.forEach((r) => roleMap.set(r.user_id, r.role));
+      }
 
-      return (profilesRes.data || []).map((p) => ({
+      const rows = (profiles || []).map((p) => ({
         ...p,
         role: roleMap.get(p.id) || "creator",
       })) as UserWithRole[];
+      return toPageResult(rows, count ?? 0, page, pageSize);
     },
     enabled: role === "admin" || role === "platform_admin",
   });
@@ -101,24 +147,29 @@ const getRoleBadgeVariant = (role: string) => {
 const AdminUsers = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data: users, isLoading, isError, refetch } = useAllUsersWithRoles();
+  const [page, setPage] = useState(0);
+  const [search, setSearch] = useState("");
+  const [filterRole, setFilterRole] = useState<string>("all");
+  const { data, isLoading, isError, refetch } = useAllUsersWithRoles({ page, pageSize: 50, search, role: filterRole });
+  const users = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
   const changeRole = useChangeUserRole();
   const updateUserStatus = useUpdateUserStatus();
 
-  const [search, setSearch] = useState("");
-  const [filterRole, setFilterRole] = useState<string>("all");
   const [pendingChange, setPendingChange] = useState<{ userId: string; userName: string; currentRole: string; newRole: string } | null>(null);
   const [banDialog, setBanDialog] = useState<{ userId: string; userName: string; isBanned: boolean } | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ userId: string; userName: string } | null>(null);
 
-  const filteredUsers = users?.filter((u) => {
-    const matchesSearch =
-      !search ||
-      u.email.toLowerCase().includes(search.toLowerCase()) ||
-      (u.full_name || "").toLowerCase().includes(search.toLowerCase());
-    const matchesRole = filterRole === "all" || u.role === filterRole;
-    return matchesSearch && matchesRole;
-  });
+  // Search / role filter are server-side: changing them restarts at page 1.
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    setPage(0);
+  };
+  const changeFilterRole = (value: string) => {
+    setFilterRole(value);
+    setPage(0);
+  };
 
   const handleRoleSelect = (userId: string, userName: string, currentRole: string, newRole: string) => {
     if (newRole === currentRole) return;
@@ -185,7 +236,7 @@ const AdminUsers = () => {
               User Management
             </h1>
             <p className="text-muted-foreground text-sm mt-1">
-              {users?.length || 0} registered users • Manage roles, ban, or delete accounts
+              {total} registered users • Manage roles, ban, or delete accounts
             </p>
           </div>
         </div>
@@ -198,11 +249,11 @@ const AdminUsers = () => {
               placeholder="Search by email or name..."
               aria-label="Search by email or name"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => changeSearch(e.target.value)}
               className="pl-9"
             />
           </div>
-          <Select value={filterRole} onValueChange={setFilterRole}>
+          <Select value={filterRole} onValueChange={changeFilterRole}>
             <SelectTrigger className="w-[140px] sm:w-[160px]">
               <Shield className="h-4 w-4 mr-1" />
               <SelectValue placeholder="Filter role" />
@@ -231,13 +282,14 @@ const AdminUsers = () => {
               <Skeleton key={i} className="h-16 rounded-xl" />
             ))}
           </div>
-        ) : filteredUsers?.length === 0 ? (
+        ) : users.length === 0 ? (
           <div className="p-12 rounded-xl bg-card border border-border text-center text-muted-foreground">
             No users found
           </div>
         ) : (
+          <>
           <div className="space-y-2">
-            {filteredUsers?.map((user) => (
+            {users.map((user) => (
               <div
                 key={user.id}
                 className="flex items-center justify-between p-3 sm:p-4 rounded-xl bg-card/50 border border-border/30 hover:bg-card/80 transition-colors gap-2"
@@ -288,7 +340,7 @@ const AdminUsers = () => {
                     }
                     disabled={changeRole.isPending}
                   >
-                    <SelectTrigger className="h-8 w-[110px] sm:w-[140px] text-xs">
+                    <SelectTrigger className="h-11 w-[110px] sm:w-[140px] text-xs" aria-label="Change user role">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -303,7 +355,7 @@ const AdminUsers = () => {
                   {/* Actions dropdown */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-10 w-10 flex-shrink-0" aria-label={`Actions for ${user.full_name || user.email}`}>
+                      <Button variant="ghost" size="icon" className="h-11 w-11 flex-shrink-0" aria-label={`Actions for ${user.full_name || user.email}`}>
                         <MoreVertical className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -329,6 +381,15 @@ const AdminUsers = () => {
               </div>
             ))}
           </div>
+          <PaginationControls
+            page={page}
+            pageSize={50}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            label="users"
+          />
+          </>
         )}
       </div>
 

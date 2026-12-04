@@ -74,7 +74,7 @@ const AdminUserDetail = () => {
   const { data: submissions, isLoading: submissionsLoading } =
     useUserSubmissions(userId || "", campaignId);
   const { data: campaign } = useCampaign(campaignId || "");
-  const { data: allPayouts } = useAllPayouts();
+  const { data: allPayouts } = useAllPayouts({ userId: userId || undefined, pageSize: 50 });
   
 
   const updateUserStatus = useUpdateUserStatus();
@@ -82,8 +82,9 @@ const AdminUserDetail = () => {
   const processPayout = useProcessPayout();
   const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
 
-  const userPayouts =
-    allPayouts?.filter((p) => p.user_id === userId) || [];
+  // I-DB-04: payouts are fetched server-side for this user only (the
+  // old code fetched every payout and filtered in the browser).
+  const userPayouts = allPayouts?.rows ?? [];
   const pendingPayouts = userPayouts.filter((p) => p.status === "pending");
 
   const formatNumber = (num: number) => {
@@ -328,7 +329,7 @@ const AdminUserDetail = () => {
                   }}
                   disabled={roleLoading || changeRole.isPending}
                 >
-                  <SelectTrigger className="h-10 w-auto min-w-[120px] text-xs" aria-label="User role">
+                  <SelectTrigger className="h-11 w-auto min-w-[120px] text-xs" aria-label="User role">
                     <Shield className="h-3 w-3 mr-1" />
                     <SelectValue placeholder="Role" />
                   </SelectTrigger>

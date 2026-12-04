@@ -36,7 +36,7 @@ export function FinalSubmissionTimeline({ status }: FinalSubmissionTimelineProps
                   ? isCurrent
                     ? "bg-primary/20 text-primary ring-2 ring-primary/30"
                     : "bg-primary/10 text-primary"
-                  : "bg-secondary/30 text-muted-foreground/40"
+                  : "bg-secondary/30 text-muted-foreground/80"
             }`}>
               {isRejected ? (
                 <span className="text-xs font-bold">✗</span>
@@ -45,7 +45,7 @@ export function FinalSubmissionTimeline({ status }: FinalSubmissionTimelineProps
               )}
             </div>
             <span className={`text-[10px] mt-1.5 font-medium ${
-              isRejected ? "text-red-400" : isCompleted ? "text-foreground" : "text-muted-foreground/40"
+              isRejected ? "text-red-400" : isCompleted ? "text-foreground" : "text-muted-foreground/80"
             }`}>
               {isRejected ? "Rejected" : step.label}
             </span>

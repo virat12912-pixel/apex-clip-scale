@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { PaginationControls } from "@/components/ui/PaginationControls";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -44,7 +45,7 @@ function ScreenshotGallery({ urls, labels, onImageError }: { urls: (string | nul
         )
       ) : (
         <div key={i} className="rounded-lg border border-dashed border-border/30 aspect-video flex items-center justify-center">
-          <Image className="h-5 w-5 text-muted-foreground/30" />
+          <Image className="h-5 w-5 text-muted-foreground/80" />
         </div>
       ))}
     </div>
@@ -213,7 +214,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
           <div className="text-left min-w-0">
             {/* B-ADMIN-07: long creator names truncate with ellipsis. */}
             <div className="font-display font-bold truncate max-w-[220px] sm:max-w-md" title={submission.creator_profile?.full_name || "Unknown"}>{submission.creator_profile?.full_name || "Unknown"}</div>
-            <div className="text-xs text-muted-foreground/60 truncate">{submission.campaign?.name} • {new Date(submission.submitted_at).toLocaleDateString()}</div>
+            <div className="text-xs text-muted-foreground/80 truncate">{submission.campaign?.name} • {new Date(submission.submitted_at).toLocaleDateString()}</div>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -231,22 +232,22 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
           {/* Stats Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/60">Tracked Views</div>
+              <div className="text-xs text-muted-foreground/80">Tracked Views</div>
               <div className="font-bold">{submission.tracked_views.toLocaleString()}</div>
             </div>
             <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/60">Verified Views</div>
+              <div className="text-xs text-muted-foreground/80">Verified Views</div>
               <div className="font-bold">{submission.verified_views?.toLocaleString() ?? "—"}</div>
             </div>
             <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/60">Rate</div>
+              <div className="text-xs text-muted-foreground/80">Rate</div>
               <div className="font-bold">${rate}/{(rateUnit / 1000).toFixed(0)}K</div>
             </div>
           </div>
 
           {/* Video Links */}
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground/60 flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Video Links</Label>
+            <Label className="text-xs text-muted-foreground/80 flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Video Links</Label>
             {[submission.video_link_1, submission.video_link_2, submission.video_link_3].map((link, i) => (
               <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="block text-sm text-primary hover:underline truncate">
                 Video {i + 1}: {link}
@@ -256,7 +257,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 
           {/* Video Recordings */}
           <div>
-            <Label className="text-xs text-muted-foreground/60 flex items-center gap-1 mb-2"><BarChart3 className="h-3 w-3" /> Video Analytics Recordings</Label>
+            <Label className="text-xs text-muted-foreground/80 flex items-center gap-1 mb-2"><BarChart3 className="h-3 w-3" /> Video Analytics Recordings</Label>
             <ScreenshotGallery
               urls={recordingUrls}
               labels={["Video 1 Analytics", "Video 2 Analytics", "Video 3 Analytics"]}
@@ -265,7 +266,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 
           {/* Account Analytics */}
           <div>
-            <Label className="text-xs text-muted-foreground/60 flex items-center gap-1 mb-2"><Users className="h-3 w-3" /> Account Analytics Recording</Label>
+            <Label className="text-xs text-muted-foreground/80 flex items-center gap-1 mb-2"><Users className="h-3 w-3" /> Account Analytics Recording</Label>
             <ScreenshotGallery urls={[accountRecordingUrl]} labels={["Account Analytics"]} onImageError={() => setScreenshotUrlsVersion((v) => v + 1)} />
           </div>
 
@@ -273,7 +274,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
               payouts are verified against this artifact, so the reviewer
               must see it before approving. */}
           <div>
-            <Label className="text-xs text-muted-foreground/60 flex items-center gap-1 mb-2"><Globe className="h-3 w-3" /> Demographics Screenshot</Label>
+            <Label className="text-xs text-muted-foreground/80 flex items-center gap-1 mb-2"><Globe className="h-3 w-3" /> Demographics Screenshot</Label>
             <ScreenshotGallery urls={[demographicsUrl]} labels={["Demographics"]} onImageError={() => setScreenshotUrlsVersion((v) => v + 1)} />
           </div>
 
@@ -282,7 +283,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
           {(submission.status === "submitted" || submission.status === "under_review") && (
             <div className="space-y-4 p-4 rounded-xl bg-secondary/10 border border-border/20">
               <h4 className="text-sm font-semibold flex items-center gap-2"><DollarSign className="h-4 w-4 text-primary" /> Review Actions</h4>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs">Verified Views</Label>
                   <Input
@@ -294,7 +295,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
                   />
                 </div>
                 <div className="p-3 rounded-xl bg-primary/5 border border-primary/10 flex flex-col justify-center">
-                  <div className="text-xs text-muted-foreground/60">Estimated Earnings</div>
+                  <div className="text-xs text-muted-foreground/80">Estimated Earnings</div>
                   <div className="text-lg font-display font-bold text-primary">${estimatedEarnings.toFixed(2)}</div>
                 </div>
               </div>
@@ -334,10 +335,22 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 }
 
 const AdminFinalReviews = () => {
-  const { data: submissions, isLoading, isError, refetch } = useAllFinalSubmissions();
+  // I-DB-04: the status filter and the page are server-side — the old
+  // code fetched every final submission and filtered in the browser,
+  // which PostgREST silently caps at 1,000 rows. Per-status counts on
+  // the filter buttons went with the full fetch (they would need a
+  // second aggregate query); the pager shows the exact total instead.
   const [filter, setFilter] = useState<string>("all");
+  const [page, setPage] = useState(0);
+  const { data, isLoading, isError, refetch } = useAllFinalSubmissions({ page, pageSize: 20, status: filter });
+  const submissions = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
 
-  const filtered = submissions?.filter(s => filter === "all" || s.status === filter) || [];
+  const changeFilter = (f: string) => {
+    setFilter(f);
+    setPage(0);
+  };
 
   return (
     <AppLayout title="Final Submission Reviews">
@@ -347,7 +360,7 @@ const AdminFinalReviews = () => {
           {["all", "submitted", "under_review", "approved", "rejected", "paid"].map((f) => (
             <button
               key={f}
-              onClick={() => setFilter(f)}
+              onClick={() => changeFilter(f)}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 filter === f
                   ? "bg-primary text-primary-foreground"
@@ -355,7 +368,6 @@ const AdminFinalReviews = () => {
               }`}
             >
               {f === "all" ? "All" : f.replace("_", " ").replace(/\b\w/g, l => l.toUpperCase())}
-              {f !== "all" && submissions && ` (${submissions.filter(s => s.status === f).length})`}
             </button>
           ))}
         </div>
@@ -368,12 +380,22 @@ const AdminFinalReviews = () => {
           />
         ) : isLoading ? (
           <div className="space-y-4">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
-        ) : filtered.length === 0 ? (
+        ) : submissions.length === 0 ? (
           <EmptyState icon={Eye} title="No submissions found" description="No final submissions match the selected filter" />
         ) : (
-          <div className="space-y-4">
-            {filtered.map((s) => <ReviewCard key={s.id} submission={s} />)}
-          </div>
+          <>
+            <div className="space-y-4">
+              {submissions.map((s) => <ReviewCard key={s.id} submission={s} />)}
+            </div>
+            <PaginationControls
+              page={page}
+              pageSize={20}
+              total={total}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              label="final submissions"
+            />
+          </>
         )}
       </div>
     </AppLayout>

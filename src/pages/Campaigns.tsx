@@ -95,7 +95,9 @@ const Campaigns = () => {
       {/* Status Tabs - Admin Only */}
       <div className="mb-6">
         <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as CampaignStatus | "all")}>
-          <TabsList className="bg-secondary/30 backdrop-blur-sm">
+          {/* MOBILE: up to 6 admin status tabs in a nowrap row overflow
+              the page — the tab bar scrolls within itself instead. */}
+          <TabsList className="bg-secondary/30 backdrop-blur-sm max-w-full overflow-x-auto scrollbar-hide">
             <TabsTrigger value="active">Active</TabsTrigger>
             <TabsTrigger value="completed">Completed</TabsTrigger>
             {isAdmin && (
@@ -111,8 +113,8 @@ const Campaigns = () => {
 
       {/* Search and filters */}
       <div className="mb-6 flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/80" />
           <Input
             placeholder="Search campaigns..."
             aria-label="Search campaigns"
@@ -151,7 +153,7 @@ const Campaigns = () => {
       </div>
 
       {/* Results count */}
-      <div className="mb-4 text-sm text-muted-foreground/60">
+      <div className="mb-4 text-sm text-muted-foreground/80">
         {isLoading ? "Loading..." : `Showing ${filteredCampaigns?.length || 0} campaigns`}
       </div>
 
@@ -231,18 +233,24 @@ const Campaigns = () => {
                   )}
                 </div>
 
-                <p className="text-sm text-muted-foreground/60 mb-4 line-clamp-2">
+                <p className="text-sm text-muted-foreground/80 mb-4 line-clamp-2">
                   {campaign.description || "No description provided"}
                 </p>
 
+                {/* U-LOW-01: same-name campaigns (different ids) disambiguate
+                    by creation date, matching the admin lists. */}
+                <p className="text-xs text-muted-foreground/80 mb-4">
+                  Created {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
+                </p>
+
                 {/* Rate & Views - Inline */}
-                <div className="flex items-center gap-4 mb-4 text-sm">
+                <div className="flex flex-wrap items-center gap-4 mb-4 text-sm">
                   <div className="flex items-center gap-1.5">
                     <DollarSign className="w-3.5 h-3.5 text-primary/60" />
                     <span className="font-bold text-primary">${campaign.rate_value}</span>
-                    <span className="text-muted-foreground/50">RPM</span>
+                    <span className="text-muted-foreground/80">RPM</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-muted-foreground/60">
+                  <div className="flex items-center gap-1.5 text-muted-foreground/80">
                     <Eye className="w-3.5 h-3.5" />
                     <span>{formatNumber(campaign.min_views)} min</span>
                   </div>
@@ -250,7 +258,7 @@ const Campaigns = () => {
 
                 {/* Budget Progress - Virality.gg style */}
                 <div className="mb-3">
-                  <div className="flex justify-between text-xs text-muted-foreground/60 mb-1.5">
+                  <div className="flex justify-between text-xs text-muted-foreground/80 mb-1.5">
                     <span className="font-semibold text-foreground/80">${Number(campaign.spent_budget).toLocaleString()}</span>
                     <span>/ ${Number(campaign.total_budget).toLocaleString()}</span>
                   </div>
@@ -260,17 +268,20 @@ const Campaigns = () => {
                       style={{ width: `${Math.min((Number(campaign.spent_budget) / Number(campaign.total_budget)) * 100, 100)}%` }}
                     />
                   </div>
-                  {/* A3: visible warning when a campaign has spent more than its
-                      budget (historical overspend must never sit silently). */}
+                  {/* A3 / I-DB-03: visible warning when a campaign has spent
+                      more than its budget. Legacy overspend is flagged,
+                      never silently absorbed — no money was clawed back
+                      and no wallet was changed; honor vs reconcile is a
+                      business decision. */}
                   {Number(campaign.spent_budget) > Number(campaign.total_budget) && (
                     <p className="mt-1.5 text-xs font-semibold text-destructive">
-                      Overspent: ${Number(campaign.spent_budget).toLocaleString()} spent against a ${Number(campaign.total_budget).toLocaleString()} budget
+                      Over budget (legacy): ${Number(campaign.spent_budget).toLocaleString()} spent against a ${Number(campaign.total_budget).toLocaleString()} budget
                     </p>
                   )}
                 </div>
 
                 {campaign.max_earnings_per_post && (
-                  <p className="text-xs text-muted-foreground/60">
+                  <p className="text-xs text-muted-foreground/80">
                     Max ${campaign.max_earnings_per_post} per post
                   </p>
                 )}

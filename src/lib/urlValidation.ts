@@ -69,3 +69,52 @@ export function extractTikTokVideoId(url: string): string | null {
   // The API will need to resolve the redirect
   return null;
 }
+
+/**
+ * Canonical clip identity (FRAUD-1) — the frontend twin of
+ * public.canonical_clip_key() (supabase/migrations/
+ * 20261204010000_unicorn_fraud_money.sql) and of
+ * supabase/functions/_shared/normalize-clip-url.ts.
+ *
+ * One video, one identity, globally: the platform video ID when the URL
+ * carries one, otherwise the normalized URL. URL variants of the same
+ * video (?lang=en, trailing /, http, WWW, @Handle case) all map to the
+ * same key. Keep the three implementations in sync —
+ * tests/canonicalClipKey.test.ts asserts the two TS copies agree.
+ */
+export function canonicalClipKey(
+  clipUrl: string | null | undefined,
+  platform: string | null | undefined,
+): string | null {
+  if (!clipUrl || !clipUrl.trim()) return null;
+  const url = clipUrl.trim();
+  const plat = (platform ?? "").toLowerCase();
+  let m: RegExpMatchArray | null;
+  if (plat === "tiktok") {
+    // The "/video/" segment itself is matched case-insensitively (the
+    // audit's WWW.TIKTOK.COM/@ZACHKING/VIDEO/… variant); the captured ID
+    // keeps its own case (digits — no case to keep).
+    m = url.match(/\/video\/(\d+)/i);
+    if (m) return `tiktok:${m[1]}`;
+  } else if (plat === "instagram") {
+    // Same: segment matched case-insensitively, the shortcode keeps case.
+    m = url.match(/\/(?:p|reel|reels)\/([A-Za-z0-9_-]+)/i);
+    if (m) return `instagram:${m[1]}`;
+  } else if (plat === "youtube") {
+    m = url.match(/[?&]v=([A-Za-z0-9_-]+)/i);
+    if (m) return `youtube:${m[1]}`;
+    m = url.match(/\/shorts\/([A-Za-z0-9_-]+)/i);
+    if (m) return `youtube:${m[1]}`;
+    m = url.match(/youtu\.be\/([A-Za-z0-9_-]+)/i);
+    if (m) return `youtube:${m[1]}`;
+  }
+  let v = url.replace(/^https?:\/\//i, "");
+  v = v.split("?")[0].split("#")[0].replace(/\/+$/, "");
+  const slash = v.indexOf("/");
+  const host = v
+    .slice(0, slash === -1 ? v.length : slash)
+    .toLowerCase()
+    .replace(/^www\./, "");
+  const path = slash === -1 ? "" : v.slice(slash);
+  return `${plat || "other"}:url:${host}${path}`;
+}

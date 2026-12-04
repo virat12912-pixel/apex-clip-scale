@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaign } from "@/hooks/useCampaigns";
@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { approveWithViews, type ApproveStage } from "@/lib/approveWithViews";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +49,20 @@ const ClientUserSubmissions = () => {
   const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch } = useClientUserSubmissions(userId || "", campaignId || "");
 
   const [processing, setProcessing] = useState<string | null>(null);
+  // Auto-refresh on approve: stage + elapsed for the "Fetching views… Ns"
+  // progress label on the Approve button (same as AdminUserSubmissions).
+  const [approveStage, setApproveStage] = useState<{ id: string; stage: ApproveStage } | null>(null);
+  const [approveElapsed, setApproveElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!approveStage) return;
+    const startedAt = Date.now();
+    setApproveElapsed(0);
+    const timer = window.setInterval(() => {
+      setApproveElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [approveStage]);
   const [rejectDialog, setRejectDialog] = useState<{ open: boolean; submissionId: string; hasEarnings: boolean }>({
     open: false,
     submissionId: "",
@@ -74,28 +90,31 @@ const ClientUserSubmissions = () => {
     }
   };
 
+  // Auto-refresh on approve (Ramon, 2026-12-04): same flow as
+  // AdminUserSubmissions — a 0-view clip refreshes its views first via
+  // approveWithViews, then approves with them; a failed refresh never
+  // approves. Helper messages are toasted verbatim (see there).
   const handleApprove = async (id: string, views: number) => {
-    if (views <= 0) {
-      toast({ title: "No views available", description: "Cannot approve a clip with no views", variant: "destructive" });
-      return;
-    }
     setProcessing(id);
+    setApproveStage({ id, stage: views > 0 ? "approving" : "fetching_views" });
     try {
-      const { data, error } = await supabase.functions.invoke("calculate-earnings", {
-        body: { submission_id: id, verified_views: views },
+      const result = await approveWithViews(id, views, {
+        onStage: (stage) => setApproveStage({ id, stage }),
       });
-      if (error) throw error;
-      if (data?.error) {
-        toast({ title: "Error", description: data.error, variant: "destructive" });
-        return;
-      }
-
-      toast({ title: "Submission approved!", description: `Earnings: $${data.earnings}` });
+      toast({
+        title: "Submission approved!",
+        description: `Earnings: $${result.earnings.toFixed(2)}${result.refreshed ? ` (${result.verifiedViews.toLocaleString()} views fetched)` : ""}`,
+      });
       refetch();
     } catch (error: unknown) {
-      toast({ title: "Error", description: "Failed to approve submission", variant: "destructive" });
+      toast({
+        title: "Could not approve",
+        description: error instanceof Error ? error.message : "Failed to approve submission",
+        variant: "destructive",
+      });
     } finally {
       setProcessing(null);
+      setApproveStage(null);
     }
   };
 
@@ -275,7 +294,11 @@ const ClientUserSubmissions = () => {
                             disabled={processing === sub.id}
                           >
                             <CheckCircle className="h-4 w-4 mr-1" />
-                            {processing === sub.id ? "Processing..." : "Approve"}
+                            {processing === sub.id
+                              ? approveStage?.stage === "fetching_views"
+                                ? `Fetching views… ${approveElapsed}s`
+                                : "Approving…"
+                              : "Approve"}
                           </Button>
                           <Button
                             size="sm"
@@ -330,7 +353,13 @@ const ClientUserSubmissions = () => {
               Provide a reason for rejecting this clip. The creator will be notified with this reason.
             </DialogDescription>
           </DialogHeader>
+          {/* U-MED-07: the reject reason now has a real Label association
+              (was placeholder-only). */}
+          <Label htmlFor="reject-reason" className="text-sm font-medium">
+            Reason for rejection
+          </Label>
           <Textarea
+            id="reject-reason"
             placeholder="e.g. Video quality is too low, wrong content format, doesn't meet brand guidelines..."
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}

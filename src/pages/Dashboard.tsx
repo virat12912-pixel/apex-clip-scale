@@ -196,10 +196,10 @@ const Dashboard = () => {
               <div className="space-y-3 stagger-enter">
                 {activeCampaigns.map((campaign) => (
                   <div key={campaign.id} className="p-4 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition-all duration-300 border border-transparent hover:border-primary/15 group">
-                    <div className="flex items-start justify-between mb-3">
-                      <Link to={`/campaigns/${campaign.id}`} className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h4 className="font-semibold group-hover:text-primary transition-colors duration-200">{campaign.name}</h4>
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <Link to={`/campaigns/${campaign.id}`} className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <h4 className="font-semibold group-hover:text-primary transition-colors duration-200 break-words">{campaign.name}</h4>
                           {(campaign.health_status) && (
                             <CampaignHealthBadge status={campaign.health_status} size="sm" />
                           )}
@@ -208,13 +208,13 @@ const Dashboard = () => {
                           ${campaign.rate_value} per {formatNumber(campaign.rate_unit)} views
                         </p>
                       </Link>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         {(!isCreatorView) && (
                           <CampaignExportButton campaignId={campaign.id} campaignName={campaign.name} variant="ghost" size="sm" />
                         )}
                         <div className="text-right">
                           <div className="font-display font-bold text-primary">${Number(campaign.total_budget).toFixed(0)}</div>
-                          <div className="text-xs text-muted-foreground/60">budget</div>
+                          <div className="text-xs text-muted-foreground/80">budget</div>
                         </div>
                       </div>
                     </div>
@@ -226,7 +226,7 @@ const Dashboard = () => {
                         style={{ width: `${Math.min((Number(campaign.spent_budget) / Number(campaign.total_budget)) * 100, 100)}%` }}
                       />
                     </div>
-                    <div className="mt-1.5 text-xs text-muted-foreground/60 text-right">
+                    <div className="mt-1.5 text-xs text-muted-foreground/80 text-right">
                       ${Number(campaign.spent_budget).toFixed(0)} spent ({((Number(campaign.spent_budget) / Number(campaign.total_budget)) * 100).toFixed(0)}%)
                     </div>
                   </div>
@@ -254,7 +254,7 @@ const Dashboard = () => {
               <div className="space-y-3 stagger-enter">
                 {recentSubmissions.map((submission) => (
                   <div key={submission.id} className="flex items-start gap-3 p-3 rounded-xl bg-secondary/20 hover:bg-secondary/40 transition-all duration-200 group">
-                    <div className={`p-2 rounded-lg transition-all duration-200 group-hover:scale-110 ${
+                    <div className={`p-2 rounded-lg shrink-0 transition-all duration-200 group-hover:scale-110 ${
                       submission.status === "approved" || submission.status === "paid"
                         ? "bg-emerald-500/10 text-emerald-400"
                         : submission.status === "rejected"
@@ -271,15 +271,15 @@ const Dashboard = () => {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm capitalize">{submission.status}</p>
-                      <p className="text-xs text-muted-foreground/60 truncate">
+                      <p className="text-xs text-muted-foreground/80 truncate">
                         {submission.campaign?.name || "Campaign"}
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       {(submission.status === "approved" || submission.status === "paid") && (
                         <p className="text-sm font-bold text-emerald-400">+${Number(submission.earnings).toFixed(2)}</p>
                       )}
-                      <span className="text-xs text-muted-foreground/60 whitespace-nowrap">
+                      <span className="text-xs text-muted-foreground/80 whitespace-nowrap">
                         {new Date(submission.created_at).toLocaleDateString()}
                       </span>
                     </div>

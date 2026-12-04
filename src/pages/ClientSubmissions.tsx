@@ -32,7 +32,7 @@ const ClientSubmissions = () => {
           <EmptyState
             icon={Film}
             title="No campaigns assigned"
-            description="No campaigns have been assigned to you yet. New assignments will show up here."
+            description="No campaigns have been assigned to you yet. An Amplify admin assigns campaigns to your brand account — usually within one business day of approval. Once assigned, new submissions will show up here for review."
             variant="gradient"
           />
         ) : (
@@ -63,9 +63,9 @@ function CampaignRow({ campaign }: { campaign: Database["public"]["Tables"]["cam
   return (
     <Link
       to={`/client/submissions/${campaign.id}`}
-      className="flex flex-wrap items-center justify-between gap-3 p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+      className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
     >
-      <div className="flex items-center gap-4 min-w-0">
+      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
         <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
           {/* U-HIGH-01: failed banner images fall back to a placeholder
               instead of a broken thumbnail. */}
@@ -76,12 +76,12 @@ function CampaignRow({ campaign }: { campaign: Database["public"]["Tables"]["cam
           <p className="text-sm text-muted-foreground">{stats.total} submissions</p>
           {/* U-LOW-01: same-name campaigns (different ids)
               disambiguate by creation date. */}
-          <p className="text-xs text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground/80">
             Created {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-4 flex-wrap">
+      <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
         {stats.pending > 0 && (
           <span className="px-3 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400 backdrop-blur-sm flex items-center gap-1">
             <Clock className="h-3 w-3" />

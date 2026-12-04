@@ -14,6 +14,168 @@ export type Database = {
   }
   public: {
     Tables: {
+      dead_letters: {
+        Row: {
+          campaign_id: string | null
+          clip_url: string
+          created_at: string
+          creator_id: string | null
+          failure_count: number
+          id: string
+          last_error: string | null
+          platform: string
+          resolved_at: string | null
+          status: string
+          submission_id: string
+          updated_at: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          clip_url: string
+          created_at?: string
+          creator_id?: string | null
+          failure_count?: number
+          id?: string
+          last_error?: string | null
+          platform: string
+          resolved_at?: string | null
+          status?: string
+          submission_id: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string | null
+          clip_url?: string
+          created_at?: string
+          creator_id?: string | null
+          failure_count?: number
+          id?: string
+          last_error?: string | null
+          platform?: string
+          resolved_at?: string | null
+          status?: string
+          submission_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      job_runs: {
+        Row: {
+          campaign_id: string | null
+          created_at: string
+          cursor_created_at: string | null
+          cursor_id: string | null
+          details: Json
+          errors: number
+          finished_at: string | null
+          id: string
+          kind: string
+          processed: number
+          resumed_from: string | null
+          scope: string
+          skipped: number
+          started_at: string
+          status: string
+          total: number
+          triggered_by: string
+          triggered_by_user_id: string | null
+          updated: number
+          user_id: string | null
+        }
+        Insert: {
+          campaign_id?: string | null
+          created_at?: string
+          cursor_created_at?: string | null
+          cursor_id?: string | null
+          details?: Json
+          errors?: number
+          finished_at?: string | null
+          id?: string
+          kind: string
+          processed?: number
+          resumed_from?: string | null
+          scope?: string
+          skipped?: number
+          started_at?: string
+          status?: string
+          total?: number
+          triggered_by: string
+          triggered_by_user_id?: string | null
+          updated?: number
+          user_id?: string | null
+        }
+        Update: {
+          campaign_id?: string | null
+          created_at?: string
+          cursor_created_at?: string | null
+          cursor_id?: string | null
+          details?: Json
+          errors?: number
+          finished_at?: string | null
+          id?: string
+          kind?: string
+          processed?: number
+          resumed_from?: string | null
+          scope?: string
+          skipped?: number
+          started_at?: string
+          status?: string
+          total?: number
+          triggered_by?: string
+          triggered_by_user_id?: string | null
+          updated?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      notification_outbox: {
+        Row: {
+          attempts: number
+          created_at: string
+          id: string
+          idempotency_key: string
+          last_error: string | null
+          message: string
+          next_attempt_at: string
+          related_id: string | null
+          sent_at: string | null
+          status: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          last_error?: string | null
+          message: string
+          next_attempt_at?: string
+          related_id?: string | null
+          sent_at?: string | null
+          status?: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          last_error?: string | null
+          message?: string
+          next_attempt_at?: string
+          related_id?: string | null
+          sent_at?: string | null
+          status?: string
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       admin_logs: {
         Row: {
           action: string
@@ -113,44 +275,6 @@ export type Database = {
         }
         Relationships: []
       }
-      campaign_analytics: {
-        Row: {
-          campaign_id: string
-          created_at: string | null
-          date: string
-          earnings: number | null
-          id: string
-          submissions_count: number | null
-          views: number | null
-        }
-        Insert: {
-          campaign_id: string
-          created_at?: string | null
-          date: string
-          earnings?: number | null
-          id?: string
-          submissions_count?: number | null
-          views?: number | null
-        }
-        Update: {
-          campaign_id?: string
-          created_at?: string | null
-          date?: string
-          earnings?: number | null
-          id?: string
-          submissions_count?: number | null
-          views?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "campaign_analytics_campaign_id_fkey"
-            columns: ["campaign_id"]
-            isOneToOne: false
-            referencedRelation: "campaigns"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       campaign_assignments: {
         Row: {
           campaign_id: string
@@ -184,6 +308,7 @@ export type Database = {
         Row: {
           auto_pause_enabled: boolean | null
           budget_alert_threshold: number | null
+          budget_completed: boolean
           created_at: string
           created_by: string
           description: string | null
@@ -211,6 +336,7 @@ export type Database = {
         Insert: {
           auto_pause_enabled?: boolean | null
           budget_alert_threshold?: number | null
+          budget_completed?: boolean
           created_at?: string
           created_by: string
           description?: string | null
@@ -238,6 +364,7 @@ export type Database = {
         Update: {
           auto_pause_enabled?: boolean | null
           budget_alert_threshold?: number | null
+          budget_completed?: boolean
           created_at?: string
           created_by?: string
           description?: string | null
@@ -302,39 +429,6 @@ export type Database = {
           total_spent?: number
           updated_at?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      clipper_stats: {
-        Row: {
-          approvals_count: number | null
-          created_at: string | null
-          date: string
-          earnings: number | null
-          id: string
-          submissions_count: number | null
-          user_id: string
-          views: number | null
-        }
-        Insert: {
-          approvals_count?: number | null
-          created_at?: string | null
-          date: string
-          earnings?: number | null
-          id?: string
-          submissions_count?: number | null
-          user_id: string
-          views?: number | null
-        }
-        Update: {
-          approvals_count?: number | null
-          created_at?: string | null
-          date?: string
-          earnings?: number | null
-          id?: string
-          submissions_count?: number | null
-          user_id?: string
-          views?: number | null
         }
         Relationships: []
       }
@@ -534,6 +628,7 @@ export type Database = {
           created_at: string
           discord_username: string | null
           id: string
+          payment_reference: string | null
           payout_email: string
           payout_method: string
           processed_at: string | null
@@ -547,6 +642,7 @@ export type Database = {
           created_at?: string
           discord_username?: string | null
           id?: string
+          payment_reference?: string | null
           payout_email: string
           payout_method: string
           processed_at?: string | null
@@ -560,6 +656,7 @@ export type Database = {
           created_at?: string
           discord_username?: string | null
           id?: string
+          payment_reference?: string | null
           payout_email?: string
           payout_method?: string
           processed_at?: string | null
@@ -654,45 +751,6 @@ export type Database = {
           },
         ]
       }
-      referrals: {
-        Row: {
-          created_at: string
-          earnings: number
-          id: string
-          referred_id: string
-          referrer_id: string
-        }
-        Insert: {
-          created_at?: string
-          earnings?: number
-          id?: string
-          referred_id: string
-          referrer_id: string
-        }
-        Update: {
-          created_at?: string
-          earnings?: number
-          id?: string
-          referred_id?: string
-          referrer_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "referrals_referred_id_fkey"
-            columns: ["referred_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "referrals_referrer_id_fkey"
-            columns: ["referrer_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       social_accounts: {
         Row: {
           created_at: string | null
@@ -737,15 +795,19 @@ export type Database = {
           admin_notes: string | null
           auto_rejected: boolean | null
           campaign_id: string
+          clip_key: string | null
           clip_url: string
           comments: number | null
           created_at: string
           creator_id: string
           earnings: number
+          has_prior_rejection: boolean
           id: string
           likes: number | null
+          metrics_flagged: boolean
           platform: Database["public"]["Enums"]["platform_type"]
           rejection_reason: string | null
+          resubmission_count: number
           screenshot_url: string | null
           status: Database["public"]["Enums"]["submission_status"]
           submitted_views: number | null
@@ -756,15 +818,19 @@ export type Database = {
           admin_notes?: string | null
           auto_rejected?: boolean | null
           campaign_id: string
+          clip_key?: string | null
           clip_url: string
           comments?: number | null
           created_at?: string
           creator_id: string
           earnings?: number
+          has_prior_rejection?: boolean
           id?: string
           likes?: number | null
+          metrics_flagged?: boolean
           platform: Database["public"]["Enums"]["platform_type"]
           rejection_reason?: string | null
+          resubmission_count?: number
           screenshot_url?: string | null
           status?: Database["public"]["Enums"]["submission_status"]
           submitted_views?: number | null
@@ -775,15 +841,19 @@ export type Database = {
           admin_notes?: string | null
           auto_rejected?: boolean | null
           campaign_id?: string
+          clip_key?: string | null
           clip_url?: string
           comments?: number | null
           created_at?: string
           creator_id?: string
           earnings?: number
+          has_prior_rejection?: boolean
           id?: string
           likes?: number | null
+          metrics_flagged?: boolean
           platform?: Database["public"]["Enums"]["platform_type"]
           rejection_reason?: string | null
+          resubmission_count?: number
           screenshot_url?: string | null
           status?: Database["public"]["Enums"]["submission_status"]
           submitted_views?: number | null
@@ -868,6 +938,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      complete_expired_campaigns: { Args: Record<string, never>; Returns: Json }
       ensure_user_setup: { Args: never; Returns: undefined }
       get_user_role: {
         Args: { _user_id: string }

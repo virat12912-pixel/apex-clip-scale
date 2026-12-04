@@ -38,14 +38,14 @@ const Contact = () => {
               <Mail className="w-4 h-4 text-primary mt-0.5 shrink-0" />
               <div>
                 <p className="text-sm text-foreground/90 font-medium">clippingamplify@gmail.com</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">For general inquiries, support requests, and partnership opportunities.</p>
+                <p className="text-xs text-muted-foreground/80 mt-1">For general inquiries, support requests, and partnership opportunities.</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Clock className="w-4 h-4 text-primary mt-0.5 shrink-0" />
               <div>
                 <p className="text-sm text-foreground/90 font-medium">24–48 hour response time</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">We aim to respond to all inquiries within two business days.</p>
+                <p className="text-xs text-muted-foreground/80 mt-1">We aim to respond to all inquiries within two business days.</p>
               </div>
             </div>
           </div>

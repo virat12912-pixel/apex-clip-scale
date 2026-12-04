@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { useCreateAdminLog } from "@/hooks/useAdminLogs";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { AppLayout } from "@/components/app/AppLayout";
 import { 
@@ -40,7 +39,6 @@ const AdminSocialAccounts = () => {
   const [search, setSearch] = useState("");
   const [actingId, setActingId] = useState<string | null>(null);
   const { toast } = useToast();
-  const createLog = useCreateAdminLog();
 
   // M-2: admin verify / revoke. The P0 trust trigger lets admins write
   // `verified`/`verified_at` directly (non-admin owners cannot), so a
@@ -56,21 +54,11 @@ const AdminSocialAccounts = () => {
         .update({ verified, verified_at: verified ? new Date().toISOString() : null })
         .eq("id", accountId);
       if (error) throw error;
-      // H-DB-02 follow-up: admin INSERT on admin_logs is revoked (only
-      // SECURITY DEFINER RPCs may write logs), so this best-effort audit
-      // write must not fail the verify/revoke itself. Same non-fatal
-      // pattern as useUpdateUserStatus. The action succeeds; the log row
-      // is lost — a server-side log path would need an edge function.
-      try {
-        await createLog.mutateAsync({
-          action: verified ? "admin_verify_social_account" : "admin_revoke_social_account",
-          target_type: "social_account",
-          target_id: accountId,
-          details: { username, verified },
-        });
-      } catch (logErr) {
-        console.warn("Failed to create admin log (non-fatal):", logErr);
-      }
+      // A-OBS-04: the frontend admin_logs insert path is removed (it
+      // 403d under the revoked policy), so a verify/revoke currently
+      // leaves NO server-side audit row — the direct PostgREST update
+      // has no trigger behind it. Follow-up: route this through an
+      // edge function or add a social_accounts audit trigger.
       toast({ title: verified ? "Account verified" : "Verification revoked", description: `@${username}` });
       refetch();
     } catch (err: unknown) {
@@ -174,7 +162,7 @@ const AdminSocialAccounts = () => {
                                 variant="outline"
                                 size="sm"
                                 asChild
-                                className="rounded-xl border-border/30 h-7 text-xs"
+                                className="rounded-xl border-border/30 h-11 text-xs"
                               >
                                 <a href={account.profile_url} target="_blank" rel="noopener noreferrer">
                                   <ExternalLink className="h-3 w-3 mr-1" />
@@ -190,7 +178,7 @@ const AdminSocialAccounts = () => {
                               size="sm"
                               onClick={() => void setVerification(account.id, account.username, true)}
                               disabled={actingId === account.id}
-                              className="rounded-xl h-7 text-xs bg-emerald-600 hover:bg-emerald-700"
+                              className="rounded-xl h-11 text-xs bg-emerald-600 hover:bg-emerald-700"
                             >
                               <CheckCircle className="h-3 w-3 mr-1" />
                               {actingId === account.id ? "..." : "Verify"}
@@ -253,7 +241,7 @@ const AdminSocialAccounts = () => {
                             variant="destructive"
                             onClick={() => void setVerification(account.id, account.username, false)}
                             disabled={actingId === account.id}
-                            className="rounded-xl h-7 text-xs"
+                            className="rounded-xl h-11 text-xs"
                           >
                             <XCircle className="h-3 w-3 mr-1" />
                             {actingId === account.id ? "..." : "Revoke"}

@@ -4,6 +4,13 @@ import { useAuth } from "./useAuth";
 import { hasAdminAccess } from "@/lib/roles";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { dedupeById } from "@/lib/formatNumber";
+import {
+  pageRange,
+  resolvePage,
+  toPageResult,
+  type PageParams,
+  type PageResult,
+} from "@/lib/pagination";
 
 export interface Wallet {
   id: string;
@@ -25,6 +32,15 @@ export interface Payout {
   admin_notes: string | null;
   processed_at: string | null;
   created_at: string;
+  // A-ARCH-05: external payment reference (PayPal batch id / tx hash /
+  // note) — required before a payout can be marked paid.
+  payment_reference?: string | null;
+  campaign_id?: string | null;
+  user_profile?: {
+    full_name: string | null;
+    email: string;
+    solana_wallet_address?: string | null;
+  } | null;
 }
 
 export function useWallet() {
@@ -70,24 +86,46 @@ export function usePayouts() {
   });
 }
 
-export function useAllPayouts() {
+// Admin payouts list — paginated (I-DB-04). The old version fetched
+// the whole table, which PostgREST silently caps at 1,000 rows.
+// `statuses` / `userId` filter server-side; `missingReference` limits
+// to paid payouts with no external payment reference (A-ARCH-05
+// reconciliation list). The page shows "Showing X–Y of N" via
+// PaginationControls.
+export function useAllPayouts(params?: PageParams & {
+  statuses?: string[];
+  userId?: string;
+  missingReference?: boolean;
+}) {
   const { role } = useAuth();
-  
-  return useQuery({
-    queryKey: ["payouts", "all"],
+  const { page, pageSize } = resolvePage(params);
+  const statuses = params?.statuses;
+  const userId = params?.userId || undefined;
+  const missingReference = params?.missingReference ?? false;
+
+  return useQuery<PageResult<Payout>>({
+    queryKey: ["payouts", "all", page, pageSize, statuses?.join(",") ?? "all", userId ?? "all", missingReference],
     queryFn: async () => {
       // Client-side role check before API call
       if (!hasAdminAccess(role)) {
         throw new Error("Unauthorized");
       }
 
-      const { data, error } = await supabase
+      const { from, to } = pageRange(page, pageSize);
+      let query = supabase
         .from("payouts")
         .select(`
           *,
           user_profile:profiles!payouts_user_id_fkey(full_name, email, solana_wallet_address)
-        `)
-        .order("created_at", { ascending: false });
+        `, { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(from, to);
+      if (statuses?.length) query = query.in("status", statuses);
+      if (userId) query = query.eq("user_id", userId);
+      if (missingReference) {
+        query = query.eq("status", "paid").or("payment_reference.is.null,payment_reference.eq.");
+      }
+      const { data, error, count } = await query;
 
       if (error) {
         logError("useAllPayouts", error);
@@ -95,7 +133,7 @@ export function useAllPayouts() {
       }
       // B-ADMIN-06: guard against a genuinely duplicated row (same id
       // twice) reaching the admin list.
-      return dedupeById(data);
+      return toPageResult(dedupeById(data), count ?? 0, page, pageSize);
     },
     enabled: hasAdminAccess(role),
   });

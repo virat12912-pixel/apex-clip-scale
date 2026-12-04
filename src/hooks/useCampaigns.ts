@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { mapErrorToUserMessage } from "@/lib/errorMapping";
 import { dedupeById } from "@/lib/formatNumber";
 import { useAuth } from "./useAuth";
 import { Database } from "@/integrations/supabase/types";
@@ -48,71 +48,14 @@ export function sumApprovedSpend(
     .reduce((sum, s) => sum + Number(s.earnings || 0), 0);
 }
 
-// F-18: the recompute error is surfaced, not swallowed. On failure the
-// campaigns keep their DB spent_budget (never silently overwritten with
-// $0, which used to overstate remaining budget) and the error is logged
-// and exposed via getLastSpendError() so a page can show an error state.
-// Divergence note (kept, documented): the UI shows the recomputed
-// approved-only sum while the server's budget gates use the DB
-// spent_budget column — the two can disagree after any server-side
-// adjustment (e.g. a final review), and the recomputed figure is the one
-// the UI displays. See also sumApprovedSpend / useStats (M-01).
-let lastSpendError: Error | null = null;
-export function getLastSpendError(): Error | null {
-  return lastSpendError;
-}
-
-async function withApprovedSpend<T extends { id: string; spent_budget: number }>(campaigns: T[]): Promise<T[]> {
-  if (!campaigns.length) return campaigns;
-  // B-ADMIN-08: this recompute must mirror public.campaign_accepted_spend
-  // (supabase/pending-migrations/20261108020000_atomic_accounting.sql),
-  // the server's accepted-only rule — per creator, an approved/paid
-  // final submission's final_earnings REPLACES that creator's approved
-  // clip sum. The old code summed approved clips only, so for Hh (one
-  // creator, approved final $2,620.73) the admin view showed the clip
-  // sum instead of the corrected $2,620.73 figure and the Overspent
-  // warning compared against the wrong number.
-  const [clipRows, finalRows] = await Promise.all([
-    supabase
-      .from("submissions")
-      .select("campaign_id, creator_id, earnings")
-      .in("campaign_id", campaigns.map((c) => c.id))
-      .in("status", ["approved", "paid"]),
-    supabase
-      .from("final_submissions")
-      .select("campaign_id, user_id, final_earnings")
-      .in("campaign_id", campaigns.map((c) => c.id))
-      .in("status", ["approved", "paid"]),
-  ]);
-  const error = clipRows.error || finalRows.error;
-  if (error) {
-    // F-18: do NOT overwrite spent_budget with 0 on failure — return the
-    // campaigns untouched (DB figure) and surface the error.
-    lastSpendError = new Error(mapErrorToUserMessage(error));
-    logError("useCampaigns:withApprovedSpend", error);
-    return campaigns;
-  }
-  lastSpendError = null;
-  const clipTotals = new Map<string, number>();
-  (clipRows.data || []).forEach((s: { campaign_id: string; creator_id: string; earnings: number | null }) =>
-    clipTotals.set(
-      `${s.campaign_id}:${s.creator_id}`,
-      (clipTotals.get(`${s.campaign_id}:${s.creator_id}`) || 0) + Number(s.earnings || 0),
-    ),
-  );
-  const finalTotals = new Map<string, number>();
-  (finalRows.data || []).forEach((f: { campaign_id: string; user_id: string; final_earnings: number | null }) =>
-    finalTotals.set(`${f.campaign_id}:${f.user_id}`, Number(f.final_earnings || 0)),
-  );
-  const creatorKeys = new Set<string>([...clipTotals.keys(), ...finalTotals.keys()]);
-  const totals = new Map<string, number>();
-  creatorKeys.forEach((key) => {
-    const [campaignId] = key.split(":");
-    const accepted = finalTotals.has(key) ? (finalTotals.get(key) || 0) : (clipTotals.get(key) || 0);
-    totals.set(campaignId, (totals.get(campaignId) || 0) + accepted);
-  });
-  return campaigns.map((c) => ({ ...c, spent_budget: totals.get(c.id) ?? 0 }));
-}
+// I-DB-04 / I-DB-02: spent_budget is read straight from the DB column
+// now. The old withApprovedSpend recomputed it client-side with two
+// extra queries per campaign list (and could disagree with the
+// server's budget gates after a final review). The DB column is
+// maintained by the atomic-accounting RPCs through
+// campaign_accepted_spend() — the UNION of submission creators and
+// final users, fixed in migration 20261204040000 — and resynced live,
+// so the UI and the server gates now read the same figure.
 
 export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?: string; search?: string; createdBy?: string }) {
   return useQuery({
@@ -147,7 +90,8 @@ export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?
       if (error) throw error;
       // B-ADMIN-06: guard against a genuinely duplicated row (same id
       // twice). Two campaigns sharing a name are still two campaigns.
-      return withApprovedSpend(dedupeById(data as Campaign[]));
+      // spent_budget comes from the DB column (see above).
+      return dedupeById(data as Campaign[]);
     },
   });
 }
@@ -166,8 +110,7 @@ export function useCampaign(id: string) {
         .single();
 
       if (error) throw error;
-      const [c] = await withApprovedSpend([data as Campaign]);
-      return c;
+      return data as Campaign;
     },
     enabled: !!id,
   });

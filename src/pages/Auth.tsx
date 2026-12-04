@@ -147,7 +147,7 @@ const Auth = () => {
           {/* Back to home */}
           <Link 
             to="/" 
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground/60 hover:text-foreground transition-colors duration-200 mb-8 group"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground/80 hover:text-foreground transition-colors duration-200 mb-8 group"
           >
             <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
             Back to home
@@ -164,7 +164,7 @@ const Auth = () => {
             <h1 className="text-3xl font-display font-bold mb-2 tracking-tight">
               {isLogin ? "Welcome back" : "Create your account"}
             </h1>
-            <p className="text-muted-foreground/60">
+            <p className="text-muted-foreground/80">
               {isLogin 
                 ? "Enter your credentials to access your account" 
                 : "Start earning or scaling your content today"
@@ -207,7 +207,7 @@ const Auth = () => {
 
                 <div className="space-y-2">
                   <Label className="text-sm text-muted-foreground">I want to...</Label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => setRole("creator")}
@@ -218,7 +218,7 @@ const Auth = () => {
                       }`}
                     >
                       <div className="font-display font-bold mb-1">Create Clips</div>
-                      <div className="text-xs text-muted-foreground/60">Earn money by clipping content</div>
+                      <div className="text-xs text-muted-foreground/80">Earn money by clipping content</div>
                     </button>
                     <button
                       type="button"
@@ -230,7 +230,7 @@ const Auth = () => {
                       }`}
                     >
                       <div className="font-display font-bold mb-1">Partner as a Brand</div>
-                      <div className="text-xs text-muted-foreground/60">Get your brand in front of creators</div>
+                      <div className="text-xs text-muted-foreground/80">Get your brand in front of creators</div>
                     </button>
                   </div>
                   {/* F-19: the "brand" choice is an application, not an
@@ -265,7 +265,7 @@ const Auth = () => {
                   required
                   className={`h-12 bg-card/50 border-border/30 rounded-xl pr-12 focus:border-primary/40 focus:bg-card transition-all duration-200 ${errors.password ? "border-destructive" : ""}`}
                 />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 hover:text-foreground transition-colors duration-200">
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/80 hover:text-foreground transition-colors duration-200">
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
@@ -321,7 +321,7 @@ const Auth = () => {
               <div className="w-full border-t border-border/30" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-background px-3 text-muted-foreground/50">or continue with</span>
+              <span className="bg-background px-3 text-muted-foreground/80">or continue with</span>
             </div>
           </div>
 
@@ -410,7 +410,7 @@ const Auth = () => {
           </Button>
 
 
-          <p className="mt-8 text-center text-muted-foreground/60">
+          <p className="mt-8 text-center text-muted-foreground/80">
             {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
             <button
               type="button"
@@ -444,7 +444,7 @@ const Auth = () => {
             <span className="text-gradient">Enterprise-Grade</span><br />
             Content Scaling
           </h2>
-          <p className="text-lg text-muted-foreground/60 mb-10 max-w-md">
+          <p className="text-lg text-muted-foreground/80 mb-10 max-w-md">
             Connect with vetted clippers, scale content professionally, and track everything with enterprise analytics.
           </p>
 
@@ -456,7 +456,7 @@ const Auth = () => {
               </div>
               <div>
                 <div className="font-display font-bold">Full Approval Control</div>
-                <div className="text-sm text-muted-foreground/50">Review every clip before it goes live</div>
+                <div className="text-sm text-muted-foreground/80">Review every clip before it goes live</div>
               </div>
             </div>
             <div className="flex items-center gap-4 group">
@@ -465,7 +465,7 @@ const Auth = () => {
               </div>
               <div>
                 <div className="font-display font-bold">Real-Time Analytics</div>
-                <div className="text-sm text-muted-foreground/50">Track performance across all platforms</div>
+                <div className="text-sm text-muted-foreground/80">Track performance across all platforms</div>
               </div>
             </div>
           </div>
@@ -474,11 +474,11 @@ const Auth = () => {
           <div className="grid grid-cols-2 gap-4">
             <div className="p-5 rounded-2xl bg-card/30 border border-border/20 backdrop-blur-sm transition-all duration-300 hover:border-primary/20 hover:bg-card/50">
               <div className="text-3xl font-display font-bold text-primary mb-1">—</div>
-              <div className="text-sm text-muted-foreground/50">Vetted Clippers</div>
+              <div className="text-sm text-muted-foreground/80">Vetted Clippers</div>
             </div>
             <div className="p-5 rounded-2xl bg-card/30 border border-border/20 backdrop-blur-sm transition-all duration-300 hover:border-primary/20 hover:bg-card/50">
               <div className="text-3xl font-display font-bold text-primary mb-1">—</div>
-              <div className="text-sm text-muted-foreground/50">Paid to Clippers</div>
+              <div className="text-sm text-muted-foreground/80">Paid to Clippers</div>
             </div>
           </div>
         </div>

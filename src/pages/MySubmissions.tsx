@@ -177,9 +177,9 @@ const MySubmissions = () => {
                 to={`/my-submissions/${campaign.campaign_id}`}
                 className="block p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <h4 className="font-display font-bold">{campaign.campaign_name}</h4>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="min-w-0">
+                    <h4 className="font-display font-bold break-words">{campaign.campaign_name}</h4>
                     <span className={`text-xs capitalize ${
                       campaign.campaign_status === "active" ? "text-emerald-400" :
                       campaign.campaign_status === "completed" ? "text-muted-foreground" :
@@ -188,7 +188,7 @@ const MySubmissions = () => {
                       {campaign.campaign_status}
                     </span>
                   </div>
-                  <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                  <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -221,7 +221,7 @@ const MySubmissions = () => {
                   variant="outline"
                   onClick={() => handleReprocessStalled(campaign)}
                   disabled={reprocessingCampaign === campaign.campaign_id}
-                  className="w-full rounded-xl border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10"
+                  className="w-full rounded-xl border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10 whitespace-normal h-auto min-h-9 py-2 text-center leading-snug"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 mr-1 ${reprocessingCampaign === campaign.campaign_id ? "animate-spin" : ""}`} />
                   {reprocessingCampaign === campaign.campaign_id && reprocessProgress

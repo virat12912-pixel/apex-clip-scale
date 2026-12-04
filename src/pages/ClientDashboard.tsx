@@ -18,13 +18,13 @@ const ClientDashboard = () => {
   return (
     <AppLayout title="Client Dashboard">
       {/* Welcome */}
-      <div className="relative mb-8 p-8 rounded-2xl bg-card/50 backdrop-blur-sm border border-primary/10 overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-primary/8 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 animate-pulse-glow" />
+      <div className="relative mb-8 p-5 sm:p-8 rounded-2xl bg-card/50 backdrop-blur-sm border border-primary/10 overflow-hidden">
+        <div className="absolute top-0 right-0 w-56 h-56 sm:w-80 sm:h-80 bg-primary/8 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 animate-pulse-glow" />
         <div className="relative">
-          <h2 className="text-3xl font-display font-bold tracking-tight mb-2">
+          <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight mb-2">
             Welcome, <span className="text-gradient">{profile?.full_name?.split(" ")[0] || "there"}</span>
           </h2>
-          <p className="text-muted-foreground/70 text-lg">
+          <p className="text-muted-foreground/70 text-base sm:text-lg">
             Your campaign performance at a glance.
           </p>
         </div>
@@ -44,7 +44,7 @@ const ClientDashboard = () => {
         <EmptyState
           icon={AlertCircle}
           title="No campaigns assigned"
-          description="Your account hasn't been assigned any campaigns yet. Contact your account manager for setup."
+          description="Your brand application was approved — you're in. An Amplify admin will assign your first campaign, usually within one business day. Once assigned, it will appear here with its clips, views, and payout settings. There's nothing you need to do right now — just check back here, and your account manager will reach out if they need anything from you."
           variant="gradient"
         />
       ) : (
@@ -55,7 +55,7 @@ const ClientDashboard = () => {
                 <button
                   key={c.id}
                   onClick={() => setSelectedCampaignId(c.id)}
-                  className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 border ${
+                  className={`px-4 py-2 min-h-[44px] rounded-xl text-sm font-medium transition-all duration-200 border ${
                     activeCampaignId === c.id
                       ? "bg-primary/10 text-primary border-primary/30"
                       : "bg-card/50 text-muted-foreground border-border/30 hover:bg-card/80"

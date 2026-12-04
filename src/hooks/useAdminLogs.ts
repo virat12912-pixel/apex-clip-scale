@@ -1,7 +1,6 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
-import type { Json } from "@/integrations/supabase/types";
 
 export interface AdminLog {
   id: string;
@@ -41,43 +40,11 @@ export function useAdminLogs(targetType?: string, targetId?: string) {
   });
 }
 
-export function useCreateAdminLog() {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
-
-  return useMutation({
-    mutationFn: async (log: {
-      action: string;
-      target_type: string;
-      target_id: string;
-      details?: Json;
-    }) => {
-      if (!user) {
-        console.warn(
-          "Attempted to create admin log without authenticated user, skipping."
-        );
-        return;
-      }
-
-      console.debug("Creating admin log", { admin_id: user.id, log });
-
-      const { error } = await supabase.from("admin_logs").insert([
-        {
-          admin_id: user.id,
-          action: log.action,
-          target_type: log.target_type,
-          target_id: log.target_id,
-          details: log.details,
-        },
-      ]);
-
-      if (error) {
-        console.error("Failed to insert admin log:", error);
-        throw error;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin_logs"] });
-    },
-  });
-}
+// A-OBS-04 / H-DB-02: the frontend insert path is gone. Admin-only
+// PostgREST INSERT on admin_logs is revoked (only SECURITY DEFINER
+// RPCs and service-role edge functions may write audit rows), so the
+// old useCreateAdminLog mutation 403d on every call and its rows were
+// silently lost. Callers that need an audit row must get it from the
+// server side: admin-change-role / admin-update-user write their own
+// rows, and campaign / brand-application / assignment changes are
+// covered by DB audit triggers (migration 20261204040000).

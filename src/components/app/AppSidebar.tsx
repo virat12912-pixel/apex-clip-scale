@@ -72,7 +72,7 @@ export function AppSidebar() {
 
       <SidebarContent className="px-2 py-4">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-muted-foreground/60 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
+          <SidebarGroupLabel className="text-muted-foreground/80 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
             {!isCollapsed && "Main"}
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -96,7 +96,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup className="mt-6">
-          <SidebarGroupLabel className="text-muted-foreground/60 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
+          <SidebarGroupLabel className="text-muted-foreground/80 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
             {!isCollapsed && "Account"}
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -121,7 +121,7 @@ export function AppSidebar() {
 
         {adminNavItems.length > 0 && (
           <SidebarGroup className="mt-6">
-            <SidebarGroupLabel className="text-muted-foreground/60 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
+            <SidebarGroupLabel className="text-muted-foreground/80 text-[10px] uppercase tracking-[0.15em] mb-2 font-medium">
               {!isCollapsed && "Admin"}
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -168,7 +168,7 @@ export function AppSidebar() {
                   provider label, never the email (see src/lib/authProvider.ts).
                   Email users keep seeing their email. */}
               <div
-                className="text-xs text-muted-foreground/60 truncate"
+                className="text-xs text-muted-foreground/80 truncate"
                 title={providerLabel(profile?.auth_provider) ? `Signed in with ${providerLabel(profile?.auth_provider)}` : profile?.email || ""}
               >
                 {sidebarSubtitle(profile?.auth_provider, profile?.email)}

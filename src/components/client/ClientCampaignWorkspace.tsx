@@ -108,7 +108,7 @@ export function ClientCampaignWorkspace({ campaignId, campaigns }: Props) {
               <span className="text-muted-foreground">Budget: ${totalBudget.toFixed(0)}</span>
             </div>
             <Progress value={Math.min(budgetPct, 100)} className="h-3" />
-            <p className="text-xs text-muted-foreground/60">{budgetPct.toFixed(1)}% of budget utilized</p>
+            <p className="text-xs text-muted-foreground/80">{budgetPct.toFixed(1)}% of budget utilized</p>
           </div>
         </ElevatedCardContent>
       </ElevatedCard>
@@ -132,11 +132,11 @@ export function ClientCampaignWorkspace({ campaignId, campaigns }: Props) {
                   {bestClip.clip_url.length > 60 ? bestClip.clip_url.slice(0, 60) + "…" : bestClip.clip_url}
                   <ExternalLink className="h-3 w-3 flex-shrink-0" />
                 </a>
-                <span className="text-xs text-muted-foreground/60 capitalize mt-0.5 block">{bestClip.platform} · {new Date(bestClip.created_at).toLocaleDateString()}</span>
+                <span className="text-xs text-muted-foreground/80 capitalize mt-0.5 block">{bestClip.platform} · {new Date(bestClip.created_at).toLocaleDateString()}</span>
               </div>
               <div className="text-right flex-shrink-0">
                 <div className="text-2xl font-display font-bold">{formatNumber(bestClip.views || 0)}</div>
-                <div className="text-xs text-muted-foreground/60">views</div>
+                <div className="text-xs text-muted-foreground/80">views</div>
               </div>
             </div>
           </ElevatedCardContent>
@@ -190,7 +190,7 @@ export function ClientCampaignWorkspace({ campaignId, campaigns }: Props) {
                       </div>
                       <div className="text-right">
                         <span className="text-sm font-semibold">{formatNumber(p.value)}</span>
-                        <span className="text-xs text-muted-foreground/60 ml-2">{p.clips} clip{p.clips !== 1 ? "s" : ""}</span>
+                        <span className="text-xs text-muted-foreground/80 ml-2">{p.clips} clip{p.clips !== 1 ? "s" : ""}</span>
                       </div>
                     </div>
                   ))}
@@ -233,7 +233,7 @@ export function ClientCampaignWorkspace({ campaignId, campaigns }: Props) {
                     <a href={sub.clip_url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium hover:text-primary truncate block">
                       {sub.clip_url}
                     </a>
-                    <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground/60">
+                    <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground/80">
                       <span className="capitalize">{sub.platform}</span>
                       <span>{new Date(sub.created_at).toLocaleDateString()}</span>
                     </div>

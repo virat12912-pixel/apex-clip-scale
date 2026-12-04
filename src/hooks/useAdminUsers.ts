@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
-import { useCreateAdminLog } from "./useAdminLogs";
 
 export interface UserProfile {
   id: string;
@@ -157,7 +156,6 @@ export function useUserRole(userId: string) {
 
 export function useChangeUserRole() {
   const queryClient = useQueryClient();
-  const createLog = useCreateAdminLog();
 
   return useMutation({
     mutationFn: async ({
@@ -234,7 +232,6 @@ export function useUserSubmissions(userId: string, campaignId?: string) {
 
 export function useUpdateUserStatus(campaignId?: string) {
   const queryClient = useQueryClient();
-  const createLog = useCreateAdminLog();
 
   return useMutation({
     mutationFn: async ({
@@ -286,18 +283,9 @@ export function useUpdateUserStatus(campaignId?: string) {
         throw fnInvokeErr;
       }
 
-      // Create an admin log but don't let logging failures block the primary update.
-      try {
-        await createLog.mutateAsync({
-          action,
-          target_type: "user",
-          target_id: userId,
-          details: updates,
-        });
-      } catch (logErr) {
-        console.warn("Failed to create admin log (non-fatal):", logErr);
-      }
-
+      // The audit row for this action is written server-side by the
+      // admin-update-user edge function (A-OBS-04: the frontend admin_logs
+      // insert path is removed — it 403d under the revoked policy).
       console.debug("User status updated successfully", { userId, updates });
     },
     onMutate: async ({ userId, updates }) => {

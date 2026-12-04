@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { CampaignImage } from "@/components/campaigns/CampaignImage";
-import { useAllSubmissions } from "@/hooks/useSubmissions";
+import { useAdminSubmissionCounts } from "@/hooks/useStats";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ChevronRight, Film, Clock, CheckCircle } from "lucide-react";
@@ -10,23 +10,17 @@ import { useMemo } from "react";
 
 const AdminSubmissions = () => {
   const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useCampaigns();
-  const { data: submissions } = useAllSubmissions();
+  // I-DB-04: per-campaign counts come from the server-side RPC, not
+  // from fetching every submission row.
+  const { data: counts } = useAdminSubmissionCounts();
 
   const campaignStats = useMemo(() => {
-    if (!submissions || !campaigns) return new Map();
-    
     const stats = new Map<string, { pending: number; approved: number; total: number }>();
-    
-    submissions.forEach(sub => {
-      const existing = stats.get(sub.campaign_id) || { pending: 0, approved: 0, total: 0 };
-      existing.total += 1;
-      if (sub.status === "pending") existing.pending += 1;
-      if (sub.status === "approved" || sub.status === "paid") existing.approved += 1;
-      stats.set(sub.campaign_id, existing);
+    (counts || []).forEach((c) => {
+      stats.set(c.campaign_id, { pending: c.pending, approved: c.approved, total: c.total });
     });
-    
     return stats;
-  }, [submissions, campaigns]);
+  }, [counts]);
 
   return (
     <AppLayout title="Manage Submissions">
@@ -57,9 +51,9 @@ const AdminSubmissions = () => {
                 <Link
                   key={campaign.id}
                   to={`/admin/submissions/${campaign.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                  className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
-                  <div className="flex items-center gap-4 min-w-0">
+                  <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                     <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
                       {/* B-LOW-01: failed banner images fall back to a placeholder. */}
                       <CampaignImage imageUrl={campaign.image_url} name={campaign.name} className="w-12 h-12" />
@@ -71,12 +65,12 @@ const AdminSubmissions = () => {
                       </p>
                       {/* U-LOW-01: same-name campaigns (different ids)
                           disambiguate by creation date. */}
-                      <p className="text-xs text-muted-foreground/60">
+                      <p className="text-xs text-muted-foreground/80">
                         Created {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 flex-wrap">
+                  <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
                     {stats.pending > 0 && (
                       <span className="px-3 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400 backdrop-blur-sm flex items-center gap-1">
                         <Clock className="h-3 w-3" />
@@ -89,6 +83,14 @@ const AdminSubmissions = () => {
                         {stats.approved} approved
                       </span>
                     )}
+                    {/* I-DB-03: legacy over-budget spend is flagged visibly —
+                        no money was clawed back and no wallet was changed;
+                        honor vs reconcile is a business decision. */}
+                    {Number(campaign.spent_budget) > Number(campaign.total_budget) && (
+                      <span className="px-3 py-1 rounded-lg text-xs bg-destructive/10 text-destructive backdrop-blur-sm font-semibold">
+                        Over budget (legacy)
+                      </span>
+                    )}
                     <span className={`px-3 py-1 rounded-lg text-xs capitalize backdrop-blur-sm ${
                       campaign.status === "active" ? "bg-emerald-500/10 text-emerald-400" :
                       campaign.status === "paused" ? "bg-yellow-500/10 text-yellow-400" :
@@ -96,7 +98,7 @@ const AdminSubmissions = () => {
                     }`}>
                       {campaign.status}
                     </span>
-                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                    <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
                   </div>
                 </Link>
               );

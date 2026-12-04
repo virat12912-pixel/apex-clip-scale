@@ -68,7 +68,7 @@ function RecordingUploader({ label, onUpload, onRemove, uploading, url }: {
           type="button"
           onClick={() => ref.current?.click()}
           disabled={uploading}
-          className="w-full h-32 border-2 border-dashed border-border/50 rounded-lg flex flex-col items-center justify-center gap-2 text-muted-foreground/60 hover:border-primary/30 hover:text-primary/60 transition-all"
+          className="w-full h-32 border-2 border-dashed border-border/50 rounded-lg flex flex-col items-center justify-center gap-2 text-muted-foreground/80 hover:border-primary/30 hover:text-primary/60 transition-all"
         >
           {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
           <span className="text-xs">{uploading ? "Uploading..." : "Upload screen recording"}</span>
@@ -108,7 +108,7 @@ function ImageUploader({ label, onUpload, onRemove, uploading, url }: {
           type="button"
           onClick={() => ref.current?.click()}
           disabled={uploading}
-          className="w-full h-32 border-2 border-dashed border-border/50 rounded-lg flex flex-col items-center justify-center gap-2 text-muted-foreground/60 hover:border-primary/30 hover:text-primary/60 transition-all"
+          className="w-full h-32 border-2 border-dashed border-border/50 rounded-lg flex flex-col items-center justify-center gap-2 text-muted-foreground/80 hover:border-primary/30 hover:text-primary/60 transition-all"
         >
           {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
           <span className="text-xs">{uploading ? "Uploading..." : "Upload screenshot"}</span>
@@ -283,7 +283,7 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         </div>
         <div>
           <h3 className="text-lg font-display font-bold">Final Submission</h3>
-          <p className="text-sm text-muted-foreground/60">Campaign ended — submit your final report</p>
+          <p className="text-sm text-muted-foreground/80">Campaign ended — submit your final report</p>
         </div>
       </div>
 
@@ -410,7 +410,7 @@ function LockedFinalSubmission({ submission }: { submission: FinalSubmission }) 
       {isApproved && (
         <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
           <CheckCircle className="h-5 w-5 text-emerald-400 mt-0.5 shrink-0" />
-          <div>
+          <div className="min-w-0">
             <h4 className="font-display font-bold text-emerald-400">Your submission has been approved!</h4>
             <p className="text-sm text-emerald-400/70 mt-1">You are eligible for payouts. Your verified earnings are <span className="font-bold">${Number(submission.final_earnings || 0).toFixed(2)}</span>.</p>
           </div>
@@ -419,7 +419,7 @@ function LockedFinalSubmission({ submission }: { submission: FinalSubmission }) 
       {isRejected && (
         <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 flex items-start gap-3">
           <AlertCircle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
-          <div>
+          <div className="min-w-0">
             <h4 className="font-display font-bold text-destructive">Your submission has been rejected</h4>
             {submission.admin_notes && <p className="text-sm text-destructive/70 mt-1">Reason: {submission.admin_notes}</p>}
             <p className="text-xs text-muted-foreground mt-1">No resend attempts left.</p>
@@ -433,7 +433,7 @@ function LockedFinalSubmission({ submission }: { submission: FinalSubmission }) 
         </div>
         <div>
           <h3 className="text-lg font-display font-bold">Final Submission</h3>
-          <p className="text-sm text-muted-foreground/60">
+          <p className="text-sm text-muted-foreground/80">
             {submission.status === "submitted" ? "Submitted — awaiting review" 
               : submission.status === "under_review" ? "Under review by admin"
               : submission.status === "approved" ? "Approved — eligible for payout"
@@ -447,24 +447,24 @@ function LockedFinalSubmission({ submission }: { submission: FinalSubmission }) 
       <FinalSubmissionTimeline status={submission.status} />
 
       {/* Summary */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/60">Tracked Views</div>
+          <div className="text-xs text-muted-foreground/80">Tracked Views</div>
           <div className="font-display font-bold">{submission.tracked_views.toLocaleString()}</div>
         </div>
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/60">Verified Views</div>
+          <div className="text-xs text-muted-foreground/80">Verified Views</div>
           <div className="font-display font-bold">{submission.verified_views?.toLocaleString() ?? "Pending"}</div>
         </div>
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/60">Earnings</div>
+          <div className="text-xs text-muted-foreground/80">Earnings</div>
           <div className="font-display font-bold text-primary">${Number(submission.final_earnings || 0).toFixed(2)}</div>
         </div>
       </div>
 
       {/* Video links */}
       <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground/60">Top 3 Videos</Label>
+        <Label className="text-xs text-muted-foreground/80">Top 3 Videos</Label>
         {[submission.video_link_1, submission.video_link_2, submission.video_link_3].map((link, i) => (
           <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="block text-sm text-primary hover:underline truncate">
             {i + 1}. {link}

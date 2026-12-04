@@ -158,7 +158,7 @@ const Earnings = () => {
                   <stat.icon className={`h-5 w-5 ${stat.text}`} />
                 </div>
                 <div className="text-2xl font-display font-bold mb-1">{stat.value}</div>
-                <div className="text-sm text-muted-foreground/60">{stat.label}</div>
+                <div className="text-sm text-muted-foreground/80">{stat.label}</div>
               </div>
             ))
           )}
@@ -178,13 +178,13 @@ const Earnings = () => {
         {/* Wallet balances (F-03/H-5): pending + paid, reconciled against the
             totals above. Processing is the real locked_earnings figure. */}
         {!walletLoading && wallet && (
-          <div className="grid grid-cols-2 gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
             <div className="p-4 rounded-xl bg-card/50 border border-border/30">
-              <div className="text-xs text-muted-foreground/60">Pending balance (wallet)</div>
+              <div className="text-xs text-muted-foreground/80">Pending balance (wallet)</div>
               <div className="text-xl font-display font-bold">${Number(wallet.pending_balance || 0).toFixed(2)}</div>
             </div>
             <div className="p-4 rounded-xl bg-card/50 border border-border/30">
-              <div className="text-xs text-muted-foreground/60">Paid out (wallet)</div>
+              <div className="text-xs text-muted-foreground/80">Paid out (wallet)</div>
               <div className="text-xl font-display font-bold">${Number(wallet.paid_balance || 0).toFixed(2)}</div>
             </div>
           </div>
@@ -197,7 +197,7 @@ const Earnings = () => {
               <AlertCircle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-semibold text-yellow-500">Payment details required</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">Add your payment details before requesting payouts.</p>
+                <p className="text-xs text-muted-foreground/80 mt-1">Add your payment details before requesting payouts.</p>
                 <Button asChild size="sm" variant="outline" className="mt-3 rounded-lg border-yellow-500/20 hover:bg-yellow-500/10">
                   <Link to="/profile">Update Profile</Link>
                 </Button>
@@ -206,7 +206,7 @@ const Earnings = () => {
           </div>
         )}
 
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* My Campaigns Section */}
           <div className="lg:col-span-2 space-y-6">
             <ElevatedCard variant="elevated" className="rounded-2xl">
@@ -320,18 +320,18 @@ const Earnings = () => {
 
                       return (
                         <div key={campaign.campaign_id} className="p-4 rounded-xl bg-secondary/20 border border-border/20 hover:border-primary/15 transition-all duration-300 group">
-                          <div className="flex items-start justify-between mb-3">
-                            <div>
-                              <h4 className="font-display font-bold group-hover:text-primary transition-colors duration-200">{campaign.campaign_name}</h4>
-                              <div className="flex items-center gap-3 mt-1.5 text-sm text-muted-foreground/60">
+                          <div className="flex items-start justify-between gap-2 mb-3">
+                            <div className="min-w-0">
+                              <h4 className="font-display font-bold group-hover:text-primary transition-colors duration-200 break-words">{campaign.campaign_name}</h4>
+                              <div className="flex flex-wrap items-center gap-3 mt-1.5 text-sm text-muted-foreground/80">
                                 <span className="flex items-center gap-1"><CheckCircle className="h-3.5 w-3.5 text-emerald-400" />{isRelaunchedAndPaid ? 0 : campaign.approved_count} approved</span>
                                 {(isRelaunchedAndPaid ? false : campaign.rejected_count > 0) && <span className="flex items-center gap-1"><XCircle className="h-3.5 w-3.5 text-red-400" />{campaign.rejected_count} rejected</span>}
                                 {(isRelaunchedAndPaid ? false : campaign.pending_count > 0) && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5 text-yellow-400" />{campaign.pending_count} pending</span>}
                               </div>
                             </div>
-                            <div className="text-right">
+                            <div className="text-right shrink-0">
                               <div className="text-xl font-display font-bold text-primary">${isRelaunchedAndPaid ? "0.00" : campaign.total_earnings.toFixed(2)}</div>
-                              <div className="text-xs text-muted-foreground/60">{isRelaunchedAndPaid ? "0" : formatNumber(campaign.total_views)} views</div>
+                              <div className="text-xs text-muted-foreground/80">{isRelaunchedAndPaid ? "0" : formatNumber(campaign.total_views)} views</div>
                             </div>
                           </div>
 
@@ -339,11 +339,11 @@ const Earnings = () => {
                           {!isRelaunchedAndPaid && (
                             <div className="grid grid-cols-2 gap-2 mb-3">
                               <div className="p-2 rounded-lg bg-secondary/30 border border-border/10">
-                                <div className="text-[10px] text-muted-foreground/60">Tracked Views</div>
+                                <div className="text-[10px] text-muted-foreground/80">Tracked Views</div>
                                 <div className="text-sm font-bold">{formatNumber(fs ? fs.tracked_views : campaign.total_views)}</div>
                               </div>
                               <div className="p-2 rounded-lg bg-secondary/30 border border-border/10">
-                                <div className="text-[10px] text-muted-foreground/60">Verified Views</div>
+                                <div className="text-[10px] text-muted-foreground/80">Verified Views</div>
                                 <div className="text-sm font-bold">{fs && fs.verified_views != null ? formatNumber(fs.verified_views) : "Pending"}</div>
                               </div>
                             </div>
@@ -383,7 +383,7 @@ const Earnings = () => {
                               {requestPayout.isPending && canRequestPayout ? "Requesting..." : payoutButtonLabel}
                             </Button>
                             {payoutTooltip && !canRequestPayout && !hasPending && !isFinalPaid && (
-                              <p className="text-[10px] text-muted-foreground/60 text-center mt-1.5">{payoutTooltip}</p>
+                              <p className="text-[10px] text-muted-foreground/80 text-center mt-1.5">{payoutTooltip}</p>
                             )}
                           </div>
 
@@ -417,7 +417,7 @@ const Earnings = () => {
                     <div key={payout.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/20 hover:bg-secondary/30 transition-all duration-200">
                       <div>
                         <p className="font-display font-bold">${Number(payout.amount).toFixed(2)}</p>
-                        <p className="text-xs text-muted-foreground/60">{new Date(payout.created_at).toLocaleDateString()}</p>
+                        <p className="text-xs text-muted-foreground/80">{new Date(payout.created_at).toLocaleDateString()}</p>
                       </div>
                       <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize ${
                         payout.status === "paid" ? "bg-emerald-500/10 text-emerald-400" :

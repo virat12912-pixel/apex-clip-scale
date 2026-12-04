@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { formatCompactNumber } from "@/lib/formatNumber";
 import { REFRESH_VIEWS_TIMEOUT_MS } from "@/lib/timeouts";
+import { approveWithViews, type ApproveStage } from "@/lib/approveWithViews";
 import { 
   ChevronRight, ExternalLink, Eye, Heart, MessageCircle, DollarSign,
   CheckCircle, XCircle, RefreshCw, Smartphone, Camera, Play, AlertCircle
@@ -31,10 +32,29 @@ const AdminUserSubmissions = () => {
   const { data: campaign } = useCampaign(campaignId || "");
   
   const [processing, setProcessing] = useState<string | null>(null);
+  // Auto-refresh on approve: which clip is mid-approve and which stage
+  // it is in, so the button shows "Fetching views… Ns" instead of
+  // spinning silently for 60–90s (B-ADMIN-03, same fix as Refresh).
+  const [approveStage, setApproveStage] = useState<{ id: string; stage: ApproveStage } | null>(null);
+  const [approveElapsed, setApproveElapsed] = useState(0);
   const [refreshing, setRefreshing] = useState<string | null>(null);
   // B-ADMIN-03: elapsed time for the per-clip refresh (same slow fetch
   // as the global refresh — the button used to spin silently for 60–90s).
   const [refreshElapsed, setRefreshElapsed] = useState(0);
+  // FRAUD-5: prior rejections for resubmitted clips, keyed by clip_key.
+  // The reviewing admin must see the rejection history before approving
+  // a resubmission, so it is shown by default on flagged rows below.
+  const [rejectionHistory, setRejectionHistory] = useState<Record<string, { id: string; created_at: string; rejection_reason: string | null }[]>>({});
+
+  useEffect(() => {
+    if (!approveStage) return;
+    const startedAt = Date.now();
+    setApproveElapsed(0);
+    const timer = window.setInterval(() => {
+      setApproveElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [approveStage]);
 
   useEffect(() => {
     if (!refreshing) return;
@@ -45,6 +65,35 @@ const AdminUserSubmissions = () => {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [refreshing]);
+
+  // FRAUD-5: load the rejection history for any clip flagged as a
+  // resubmission of a previously rejected video (same canonical clip_key).
+  useEffect(() => {
+    const flaggedKeys = [...new Set(
+      (submissions as { clip_key?: string | null; has_prior_rejection?: boolean }[] | undefined ?? [])
+        .filter((s) => s.has_prior_rejection && s.clip_key)
+        .map((s) => s.clip_key as string),
+    )];
+    if (!userId || flaggedKeys.length === 0) return;
+    let cancelled = false;
+    supabase
+      .from("submissions")
+      .select("id, clip_key, rejection_reason, created_at")
+      .eq("creator_id", userId)
+      .eq("status", "rejected")
+      .in("clip_key", flaggedKeys)
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (cancelled || error || !data) return;
+        const byKey: Record<string, { id: string; created_at: string; rejection_reason: string | null }[]> = {};
+        for (const row of data as { id: string; clip_key: string | null; rejection_reason: string | null; created_at: string }[]) {
+          if (!row.clip_key) continue;
+          (byKey[row.clip_key] ??= []).push({ id: row.id, created_at: row.created_at, rejection_reason: row.rejection_reason });
+        }
+        setRejectionHistory(byKey);
+      });
+    return () => { cancelled = true; };
+  }, [submissions, userId]);
 
   const formatNumber = (num: number) => formatCompactNumber(num);
 
@@ -90,23 +139,37 @@ const AdminUserSubmissions = () => {
     }
   };
 
+  // Auto-refresh on approve (Ramon, 2026-12-04): a clip with no verified
+  // views is no longer hard-blocked. approveWithViews refreshes the views
+  // first (same refresh-views ladder as the manual Refresh button) and
+  // then approves with the refreshed views. If the refresh fails, the
+  // approval never runs — the clip stays pending and the admin gets a
+  // clear "could not fetch views, try again" message, never a silent
+  // 0-view approval. The helper's messages are already user-facing, so
+  // they are toasted verbatim (mapErrorToUserMessage would flatten them
+  // to a generic "An error occurred").
   const handleApprove = async (id: string, views: number) => {
-    if (views <= 0) {
-      toast({ title: "No views available", description: "Please refresh views first before approving", variant: "destructive" });
-      return;
-    }
     setProcessing(id);
+    setApproveStage({ id, stage: views > 0 ? "approving" : "fetching_views" });
     try {
-      const { data, error } = await supabase.functions.invoke("calculate-earnings", { body: { submission_id: id, verified_views: views } });
-      if (error) throw error;
-      if (data?.error) { toast({ title: "Error", description: data.error, variant: "destructive" }); return; }
-      toast({ title: "Submission approved!", description: `Earnings calculated: $${data.earnings}` });
+      const result = await approveWithViews(id, views, {
+        onStage: (stage) => setApproveStage({ id, stage }),
+      });
+      toast({
+        title: "Submission approved!",
+        description: `Earnings calculated: $${result.earnings.toFixed(2)}${result.refreshed ? ` (${result.verifiedViews.toLocaleString()} views fetched)` : ""}`,
+      });
       refetch();
     } catch (error: unknown) {
       logError("AdminUserSubmissions:handleApprove", error);
-      toast({ title: "Error", description: mapErrorToUserMessage(error), variant: "destructive" });
+      toast({
+        title: "Could not approve",
+        description: error instanceof Error ? error.message : "Failed to approve submission",
+        variant: "destructive",
+      });
     } finally {
       setProcessing(null);
+      setApproveStage(null);
     }
   };
 
@@ -243,6 +306,11 @@ const AdminUserSubmissions = () => {
             {submissions?.map((sub: {
               id: string;
               clip_url: string;
+              clip_key: string | null;
+              resubmission_count: number;
+              has_prior_rejection: boolean;
+              metrics_flagged: boolean;
+              rejection_reason: string | null;
               platform: string;
               views: number | null;
               likes: number | null;
@@ -253,6 +321,7 @@ const AdminUserSubmissions = () => {
               created_at: string;
             }) => {
               const currentViews = Number(sub.views) || Number(sub.submitted_views) || 0;
+              const priorRejections = sub.clip_key ? (rejectionHistory[sub.clip_key] ?? []) : [];
               
               return (
                 <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 transition-all duration-300">
@@ -284,6 +353,52 @@ const AdminUserSubmissions = () => {
                     </div>
                     {getStatusBadge(sub.status)}
                   </div>
+
+                  {/* FRAUD-5: resubmission flag — a clip resubmitted after a
+                      prior rejection of the same video is flagged, not
+                      blocked. FRAUD-8: a >3x views jump on refresh flags
+                      the clip for review. Both badges sit next to the
+                      status so the reviewer cannot miss them. */}
+                  {(sub.resubmission_count > 0 || sub.has_prior_rejection || sub.metrics_flagged) && (
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {sub.resubmission_count > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-500/10 text-amber-400 text-xs font-semibold">
+                          <AlertCircle className="h-3 w-3" />
+                          Resubmitted ×{sub.resubmission_count}
+                        </span>
+                      )}
+                      {sub.has_prior_rejection && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-500/10 text-red-400 text-xs font-semibold">
+                          <AlertCircle className="h-3 w-3" />
+                          Previously rejected
+                        </span>
+                      )}
+                      {sub.metrics_flagged && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-orange-500/10 text-orange-400 text-xs font-semibold">
+                          <AlertCircle className="h-3 w-3" />
+                          Metrics spike — review before approving
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* FRAUD-5: the rejection history is shown by default on
+                      flagged rows — the reviewing admin must see why this
+                      video was rejected before, not discover it after
+                      approving. */}
+                  {sub.has_prior_rejection && priorRejections.length > 0 && (
+                    <div className="mb-4 p-3 rounded-xl bg-red-500/5 border border-red-500/20">
+                      <p className="text-xs font-semibold text-red-400 mb-2">Prior rejections of this video</p>
+                      <ul className="space-y-1.5">
+                        {priorRejections.map((prev) => (
+                          <li key={prev.id} className="text-xs text-muted-foreground">
+                            {new Date(prev.created_at).toLocaleDateString()} at {new Date(prev.created_at).toLocaleTimeString()}
+                            {prev.rejection_reason ? ` — ${prev.rejection_reason}` : " — no reason recorded"}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   {/* Stats Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 p-3 sm:p-4 rounded-xl bg-secondary/20 border border-border/15 mb-4">
@@ -328,7 +443,11 @@ const AdminUserSubmissions = () => {
                           disabled={processing === sub.id}
                         >
                           <CheckCircle className="h-3.5 w-3.5 mr-1" />
-                          {processing === sub.id ? "..." : "Approve"}
+                          {processing === sub.id
+                            ? approveStage?.stage === "fetching_views"
+                              ? `Fetching views… ${approveElapsed}s`
+                              : "Approving…"
+                            : "Approve"}
                         </Button>
                         <Button
                           size="sm"

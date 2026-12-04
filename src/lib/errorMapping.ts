@@ -40,6 +40,33 @@ export function mapErrorToUserMessage(error: unknown): string {
     return "This clip was already submitted.";
   }
 
+  // Double-mapping guard: the submit flow maps a raw error to a friendly
+  // message, wraps it ("Could not save <url>: <friendly> ...") and throws
+  // — and the UI maps the thrown error AGAIN. The friendly text matches
+  // no raw-error branch above, so without these the user saw the generic
+  // "An error occurred" banner for a duplicate (Ramon, 2026-12-04: a
+  // re-submit of a caption-rule clip showed the generic banner instead
+  // of the specific reason). A message that already carries one of the
+  // specific user-facing sentences passes through verbatim.
+  if (
+    message.includes("this clip was already submitted") ||
+    message.includes("this clip has already been processed")
+  ) {
+    return "This clip was already submitted.";
+  }
+
+  if (message.includes("this final was already submitted")) {
+    return "This final was already submitted.";
+  }
+
+  // Same double-mapping guard for the ownership sentence: it is already
+  // the exact user-facing message, so return it (from the sentence
+  // start, dropping any "Could not save <url>:" wrapper around it).
+  const ownershipIdx = message.indexOf("this video is from @");
+  if (ownershipIdx >= 0) {
+    return rawMessage.slice(ownershipIdx);
+  }
+
   // Any other unique-violation text that slipped through wrapped in a
   // longer message: never show the constraint internals.
   if (
@@ -118,5 +145,30 @@ export function mapErrorToUserMessage(error: unknown): string {
 export function logError(context: string, error: unknown): void {
   if (import.meta.env.DEV) {
     console.error(`[${context}]`, error);
+    return;
+  }
+  // A-OBS-03: in production the error is reported to the backend
+  // (report-frontend-error edge function -> frontend_errors table,
+  // admin-visible). Fire-and-forget: reporting must never throw, block,
+  // or change the caller's flow, and in tests (DEV) nothing is sent.
+  // The call is dynamic-imported so logError stays usable from modules
+  // that load before the Supabase client is configured.
+  try {
+    const message = error instanceof Error ? error.message : String(error);
+    const stack = error instanceof Error ? error.stack : undefined;
+    void import("@/integrations/supabase/client")
+      .then(({ supabase }) =>
+        supabase.functions.invoke("report-frontend-error", {
+          body: {
+            message: `[${context}] ${message}`,
+            context,
+            stack,
+            url: typeof window !== "undefined" ? window.location.pathname : undefined,
+          },
+        }),
+      )
+      .catch(() => undefined);
+  } catch {
+    // Reporting must never break the app.
   }
 }

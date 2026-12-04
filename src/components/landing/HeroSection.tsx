@@ -1,14 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Eye, Users, TrendingUp } from "lucide-react";
 
 const words = ["Revenue", "Growth", "Impact"];
-
-const stats = [
-  { icon: Eye, value: "2.4M+", label: "Views Delivered" },
-  { icon: Users, value: "500+", label: "Active Creators" },
-  { icon: TrendingUp, value: "98%", label: "Payout Rate" },
-];
 
 const TikTokIcon = () => (
   <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" xmlns="http://www.w3.org/2000/svg">
@@ -126,35 +119,24 @@ const HeroSection = () => {
 
 
 
-        {/* Floating stat cards */}
-        <div
-          className="mt-16 sm:mt-24 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 max-w-2xl mx-auto opacity-0 animate-fade-up"
-          style={{ animationDelay: "500ms" }}
-        >
-          {stats.map((stat, i) => (
-            <div
-              key={stat.label}
-              className={`glass-card rounded-2xl p-6 text-center transition-all duration-300 hover:scale-105 hover:shadow-[0_0_30px_hsl(var(--primary)/0.15)] ${
-                i === 0 ? "float" : i === 1 ? "float-delayed" : "float-delayed-2"
-              }`}
-            >
-              <stat.icon className="w-5 h-5 text-primary mx-auto mb-3" />
-              <p className="text-2xl sm:text-3xl font-bold text-foreground mb-1">{stat.value}</p>
-              <p className="text-xs text-muted-foreground">{stat.label}</p>
-            </div>
-          ))}
-        </div>
+        {/* U-LOW-08: the old floating stat cards (hardcoded views-delivered /
+            active-creators / payout-rate claims) were hardcoded marketing
+            claims with no live data source behind them, and anonymous
+            visitors cannot read platform totals (anon campaign reads are
+            closed), so there is no live source to wire them to. The cards
+            are removed rather than re-worded with invented numbers. */}
+
 
         {/* Platform icons */}
         <div
           className="mt-14 flex items-center justify-center gap-8 opacity-0 animate-fade-up"
           style={{ animationDelay: "650ms" }}
         >
-          <span className="text-xs text-muted-foreground/60 uppercase tracking-widest">Works with</span>
+          <span className="text-xs text-muted-foreground/80 uppercase tracking-widest">Works with</span>
           {platforms.map((p) => (
             <div
               key={p.name}
-              className="flex items-center gap-2 text-muted-foreground/40 hover:text-primary/70 transition-all duration-300 hover:drop-shadow-[0_0_8px_hsl(var(--primary)/0.4)]"
+              className="flex items-center gap-2 text-muted-foreground/80 hover:text-primary/70 transition-all duration-300 hover:drop-shadow-[0_0_8px_hsl(var(--primary)/0.4)]"
             >
               <p.icon />
               <span className="text-xs font-medium hidden sm:inline">{p.name}</span>

@@ -55,7 +55,7 @@ const AccountCard = ({ account, onVerify, onDelete, onCopy, copiedCode, verifyin
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-display font-bold truncate">{account.username}</span>
-          <span className="text-xs px-2 py-0.5 rounded-lg bg-secondary/50 text-muted-foreground/60 capitalize">{platformLabels[account.platform as PlatformType]}</span>
+          <span className="text-xs px-2 py-0.5 rounded-lg bg-secondary/50 text-muted-foreground/80 capitalize">{platformLabels[account.platform as PlatformType]}</span>
         </div>
         {account.profile_url && (
           <a href={account.profile_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary/60 hover:text-primary flex items-center gap-1 mt-0.5 transition-colors duration-200 truncate">
@@ -63,7 +63,7 @@ const AccountCard = ({ account, onVerify, onDelete, onCopy, copiedCode, verifyin
           </a>
         )}
       </div>
-      <Button variant="ghost" size="icon" onClick={() => onDelete(account.id)} aria-label={`Delete ${account.platform} account ${account.username}`} className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg flex-shrink-0 h-10 w-10">
+      <Button variant="ghost" size="icon" onClick={() => onDelete(account.id)} aria-label={`Delete ${account.platform} account ${account.username}`} className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg flex-shrink-0 h-11 w-11">
         <Trash2 className="h-4 w-4" />
       </Button>
     </div>
@@ -71,13 +71,13 @@ const AccountCard = ({ account, onVerify, onDelete, onCopy, copiedCode, verifyin
     {!account.verified && (
       <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-border/15">
         <code className="px-2.5 py-1 rounded-lg bg-secondary/30 text-xs font-mono border border-border/20 truncate">{account.verification_code}</code>
-        <Button variant="outline" size="icon" onClick={() => onCopy(account.verification_code)} aria-label="Copy verification code" className="rounded-lg border-border/20 h-10 w-10 flex-shrink-0">
+        <Button variant="outline" size="icon" onClick={() => onCopy(account.verification_code)} aria-label="Copy verification code" className="rounded-lg border-border/20 h-11 w-11 flex-shrink-0">
           {copiedCode === account.verification_code ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
         </Button>
         <Button
           size="sm" onClick={() => onVerify(account)}
           disabled={verifyingId === account.id}
-          className="bg-emerald-500 hover:bg-emerald-600 rounded-lg font-semibold text-xs ml-auto"
+          className="bg-emerald-500 hover:bg-emerald-600 rounded-lg font-semibold text-xs ml-auto h-11 px-4"
         >
           {verifyingId === account.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><ShieldCheck className="h-3.5 w-3.5 mr-1" />Verify</>}
         </Button>
@@ -156,7 +156,7 @@ const SocialAccounts = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-display font-bold">Linked Social Accounts</h1>
-            <p className="text-muted-foreground/60 text-sm">Connect your social accounts to verify ownership</p>
+            <p className="text-muted-foreground/80 text-sm">Connect your social accounts to verify ownership</p>
           </div>
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
@@ -171,7 +171,7 @@ const SocialAccounts = () => {
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 mt-4">
                 <div className="space-y-2">
-                  <Label className="text-muted-foreground/60">Platform</Label>
+                  <Label className="text-muted-foreground/80">Platform</Label>
                   <Select value={formData.platform} onValueChange={(value) => setFormData({ ...formData, platform: value as PlatformType })}>
                     <SelectTrigger className="rounded-xl bg-card/50 border-border/30"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -182,11 +182,11 @@ const SocialAccounts = () => {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-muted-foreground/60">Username</Label>
+                  <Label className="text-muted-foreground/80">Username</Label>
                   <Input placeholder="@yourusername" value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="bg-card/50 border-border/30 rounded-xl" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-muted-foreground/60">Profile URL (optional)</Label>
+                  <Label className="text-muted-foreground/80">Profile URL (optional)</Label>
                   <Input placeholder="https://tiktok.com/@yourusername" value={formData.profile_url} onChange={(e) => setFormData({ ...formData, profile_url: e.target.value })} className="bg-card/50 border-border/30 rounded-xl" />
                 </div>
                 <Button type="submit" className="w-full bg-gradient-primary hover:opacity-90 btn-shimmer rounded-xl font-display font-bold" disabled={createAccount.isPending}>
@@ -202,7 +202,7 @@ const SocialAccounts = () => {
           <Info className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
           <div className="text-sm">
             <p className="font-display font-bold mb-1">How verification works</p>
-            <p className="text-muted-foreground/60">
+            <p className="text-muted-foreground/80">
               1. Add your account below &bull; 2. Copy the verification code and add it to your bio &bull; 3. Click "Verify" to check
             </p>
           </div>
@@ -222,9 +222,9 @@ const SocialAccounts = () => {
           />
         ) : accounts?.length === 0 ? (
           <div className="text-center py-16 px-4 rounded-2xl bg-card/30 border border-border/20">
-            <Smartphone className="h-12 w-12 mx-auto mb-4 text-muted-foreground/30" />
+            <Smartphone className="h-12 w-12 mx-auto mb-4 text-muted-foreground/80" />
             <h3 className="text-lg font-display font-bold mb-2">No accounts linked</h3>
-            <p className="text-muted-foreground/50 mb-4">Add your social media accounts to verify ownership</p>
+            <p className="text-muted-foreground/80 mb-4">Add your social media accounts to verify ownership</p>
             <Button onClick={() => setIsOpen(true)} className="bg-gradient-primary hover:opacity-90 btn-shimmer rounded-xl font-display font-bold">
               <Plus className="h-4 w-4 mr-2" />Add Your First Account
             </Button>
@@ -240,7 +240,7 @@ const SocialAccounts = () => {
               {pendingAccounts.length === 0 ? (
                 <div className="p-8 text-center rounded-2xl bg-card/30 border border-border/20 border-dashed">
                   <CheckCircle className="h-8 w-8 mx-auto mb-2 text-emerald-400/40" />
-                  <p className="text-sm text-muted-foreground/50">All accounts verified!</p>
+                  <p className="text-sm text-muted-foreground/80">All accounts verified!</p>
                 </div>
               ) : (
                 <div className="space-y-3 stagger-enter">
@@ -268,7 +268,7 @@ const SocialAccounts = () => {
               {verifiedAccounts.length === 0 ? (
                 <div className="p-8 text-center rounded-2xl bg-card/30 border border-border/20 border-dashed">
                   <Clock className="h-8 w-8 mx-auto mb-2 text-yellow-400/40" />
-                  <p className="text-sm text-muted-foreground/50">No verified accounts yet</p>
+                  <p className="text-sm text-muted-foreground/80">No verified accounts yet</p>
                 </div>
               ) : (
                 <div className="space-y-3 stagger-enter">

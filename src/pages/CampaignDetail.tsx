@@ -55,6 +55,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useMySocialAccounts } from "@/hooks/useSocialAccounts";
 import { CampaignImage } from "@/components/campaigns/CampaignImage";
 import { formatCompactNumber } from "@/lib/formatNumber";
+import { approveWithViews, type ApproveStage } from "@/lib/approveWithViews";
+import { formatSubmitSummary } from "@/lib/submitMessages";
 import { Database } from "@/integrations/supabase/types";
 import { validateClipUrl, SocialPlatform } from "@/lib/urlValidation";
 
@@ -244,11 +246,11 @@ const CampaignDetail = () => {
       setSubmitResults(result.results);
       const okCount = result.results.filter((r) => r.status === "submitted").length;
       const failCount = result.results.length - okCount;
+      // Correct agreement ("1 needs attention") via the shared helper.
+      const summary = formatSubmitSummary(okCount, failCount);
       toast({
-        title: failCount === 0 ? "Clips submitted!" : `${okCount} clip(s) submitted, ${failCount} need attention`,
-        description: failCount === 0
-          ? `${okCount} clip(s) submitted successfully`
-          : "See the per-clip status below — fix the failed clips and resubmit only those.",
+        title: summary.title,
+        description: summary.description,
         variant: failCount === 0 ? "default" : "destructive",
       });
 
@@ -298,24 +300,47 @@ const CampaignDetail = () => {
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  // Auto-refresh on approve: stage + elapsed for the "Fetching views… Ns"
+  // progress label on the Approve button (same as AdminUserSubmissions).
+  const [approveStage, setApproveStage] = useState<{ id: string; stage: ApproveStage } | null>(null);
+  const [approveElapsed, setApproveElapsed] = useState(0);
 
+  useEffect(() => {
+    if (!approveStage) return;
+    const startedAt = Date.now();
+    setApproveElapsed(0);
+    const timer = window.setInterval(() => {
+      setApproveElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [approveStage]);
+
+  // Auto-refresh on approve (Ramon, 2026-12-04): same flow as
+  // AdminUserSubmissions — a 0-view clip refreshes its views first via
+  // approveWithViews, then approves with them; a failed refresh never
+  // approves. Helper messages are toasted verbatim (see there).
   const handleReviewApprove = async (submissionId: string, views: number) => {
-    if (views <= 0) {
-      toast({ title: "No views available", description: "Refresh the clip's views first before approving.", variant: "destructive" });
-      return;
-    }
     setReviewingId(submissionId);
+    setApproveStage({ id: submissionId, stage: views > 0 ? "approving" : "fetching_views" });
     try {
-      const { data, error } = await supabase.functions.invoke("calculate-earnings", { body: { submission_id: submissionId, verified_views: views } });
-      if (error) throw error;
-      if (data?.error) { toast({ title: "Error", description: data.error, variant: "destructive" }); return; }
-      toast({ title: "Submission approved!", description: `Earnings calculated: $${data.earnings}` });
+      const result = await approveWithViews(submissionId, views, {
+        onStage: (stage) => setApproveStage({ id: submissionId, stage }),
+      });
+      toast({
+        title: "Submission approved!",
+        description: `Earnings calculated: $${result.earnings.toFixed(2)}${result.refreshed ? ` (${result.verifiedViews.toLocaleString()} views fetched)` : ""}`,
+      });
       refetch();
     } catch (error: unknown) {
       logError("CampaignDetail:handleReviewApprove", error);
-      toast({ title: "Error", description: mapErrorToUserMessage(error), variant: "destructive" });
+      toast({
+        title: "Could not approve",
+        description: error instanceof Error ? error.message : "Failed to approve submission",
+        variant: "destructive",
+      });
     } finally {
       setReviewingId(null);
+      setApproveStage(null);
     }
   };
 
@@ -490,7 +515,7 @@ const CampaignDetail = () => {
   return (
     <AppLayout title={campaign.name}>
       {/* Back button */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between flex-wrap gap-2 mb-6">
         <Button
           variant="ghost"
           size="sm"
@@ -588,9 +613,13 @@ const CampaignDetail = () => {
         )}
       </div>
 
+      {/* MOBILE: grid items default to min-width:auto, so one wide child
+          (a long unbreakable URL, a nowrap button row) stretches the whole
+          track past the viewport — min-w-0 on both columns lets them
+          shrink to the viewport instead. */}
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Main content */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-6 min-w-0">
           {/* Header */}
           <div className="p-6 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:shadow-lg transition-all duration-300">
             {/* Campaign Image — B-LOW-01: a stored URL that fails to
@@ -599,11 +628,11 @@ const CampaignDetail = () => {
               <CampaignImage imageUrl={campaign.image_url} name={campaign.name} className="w-full h-full" />
             </div>
 
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h1 className="text-2xl font-display font-bold">{campaign.name}</h1>
+            <div className="flex items-start justify-between gap-2 mb-4">
+              <div className="min-w-0">
+                <h1 className="text-2xl font-display font-bold break-words">{campaign.name}</h1>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <span className={`px-3 py-1 rounded-full text-sm font-medium ${
                   isActive
                     ? "bg-emerald-500/10 text-emerald-400"
@@ -631,9 +660,9 @@ const CampaignDetail = () => {
             )}
 
             {/* Description */}
-            <div className="mb-6">
+            <div className="mb-6 min-w-0">
               <h3 className="font-display font-bold mb-2">Description</h3>
-              <p className="text-muted-foreground">
+              <p className="text-muted-foreground break-words">
                 {campaign.description || "No description provided"}
               </p>
             </div>
@@ -642,7 +671,7 @@ const CampaignDetail = () => {
             {campaign.requirements && (
               <div className="p-4 rounded-lg bg-secondary/50 border border-border">
                 <h3 className="font-semibold mb-2">Requirements</h3>
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">
                   {campaign.requirements}
                 </p>
               </div>
@@ -677,15 +706,22 @@ const CampaignDetail = () => {
                   </li>
                 )}
                 {campaign.required_hashtags && campaign.required_hashtags.length > 0 && (
-                  <li className="flex gap-2">
+                  <li className="flex gap-2 min-w-0">
                     <span className="text-foreground font-medium shrink-0">Required in caption:</span>
-                    <span className="break-words">{campaign.required_hashtags.join(", ")}</span>
+                    {/* MOBILE ROOT CAUSE: this span is a flex item — its
+                        default min-width:auto sizes it to the longest
+                        unbreakable token, so a long required link
+                        (https://vt.tiktok.com/...) stretched the whole
+                        page past the viewport (Ramon's phone, 2026-12-04).
+                        min-w-0 lets it shrink and break-all breaks the
+                        token itself. */}
+                    <span className="min-w-0 break-words">{campaign.required_hashtags.join(", ")}</span>
                   </li>
                 )}
                 {campaign.required_links && campaign.required_links.length > 0 && (
-                  <li className="flex gap-2">
+                  <li className="flex gap-2 min-w-0">
                     <span className="text-foreground font-medium shrink-0">Required bio link:</span>
-                    <span className="break-words">{campaign.required_links.join(", ")}</span>
+                    <span className="min-w-0 break-all">{campaign.required_links.join(", ")}</span>
                   </li>
                 )}
                 <li className="flex gap-2">
@@ -708,8 +744,8 @@ const CampaignDetail = () => {
           {isCreatorOrClipper && campaign.status === "paused" && (
             <div className="p-6 rounded-xl bg-yellow-500/10 border border-yellow-500/20">
               <div className="flex items-center gap-3">
-                <Pause className="h-6 w-6 text-yellow-500" />
-                <div>
+                <Pause className="h-6 w-6 text-yellow-500 shrink-0" />
+                <div className="min-w-0">
                   <h3 className="font-semibold text-yellow-500">Campaign Paused</h3>
                   <p className="text-sm text-muted-foreground">
                     This campaign is currently paused and not accepting new submissions.
@@ -722,8 +758,8 @@ const CampaignDetail = () => {
           {isCreatorOrClipper && isBudgetExhausted && campaign.status !== "completed" && (
             <div className="p-6 rounded-xl bg-yellow-500/10 border border-yellow-500/20">
               <div className="flex items-center gap-3">
-                <AlertCircle className="h-6 w-6 text-yellow-500" />
-                <div>
+                <AlertCircle className="h-6 w-6 text-yellow-500 shrink-0" />
+                <div className="min-w-0">
                   <h3 className="font-semibold text-yellow-500">Budget Exhausted</h3>
                   <p className="text-sm text-muted-foreground">
                     This campaign has reached its budget limit and is no longer accepting submissions.
@@ -735,21 +771,24 @@ const CampaignDetail = () => {
 
           {/* Tabs for Submit / Leaderboard / Analytics */}
           <Tabs defaultValue={isActive ? "submit" : "leaderboard"} className="w-full">
+            {/* MOBILE: three nowrap triggers in a full-width grid at 360px
+                overflow the track — triggers shrink (min-w-0) and their
+                labels truncate instead of forcing the page wider. */}
             <TabsList className={`w-full grid ${isActive && !canManage ? 'grid-cols-2' : isActive && canManage ? 'grid-cols-3' : canManage ? 'grid-cols-2' : 'grid-cols-1'} mb-4`}>
               {isActive && (
-                <TabsTrigger value="submit" className="flex items-center gap-2">
-                  <Plus className="h-4 w-4" />
-                  Submit Clips
+                <TabsTrigger value="submit" className="flex items-center gap-1 sm:gap-2 min-w-0 px-2 sm:px-3">
+                  <Plus className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Submit Clips</span>
                 </TabsTrigger>
               )}
-              <TabsTrigger value="leaderboard" className="flex items-center gap-2">
-                <Trophy className="h-4 w-4" />
-                Leaderboard
+              <TabsTrigger value="leaderboard" className="flex items-center gap-1 sm:gap-2 min-w-0 px-2 sm:px-3">
+                <Trophy className="h-4 w-4 shrink-0" />
+                <span className="truncate">Leaderboard</span>
               </TabsTrigger>
               {canManage && (
-                <TabsTrigger value="analytics" className="flex items-center gap-2">
-                  <BarChart3 className="h-4 w-4" />
-                  Analytics
+                <TabsTrigger value="analytics" className="flex items-center gap-1 sm:gap-2 min-w-0 px-2 sm:px-3">
+                  <BarChart3 className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Analytics</span>
                 </TabsTrigger>
               )}
             </TabsList>
@@ -778,9 +817,12 @@ const CampaignDetail = () => {
 
                   <div className="space-y-4">
                     {/* Platform selector */}
-                    <div className="space-y-2">
+                    <div className="space-y-2 min-w-0">
                       <Label>Platform</Label>
-                      <div className="flex gap-2">
+                      {/* MOBILE: three buttons side by side are ~390px —
+                          wider than the ~280px form column at 360px — so
+                          they wrap instead of stretching the page. */}
+                      <div className="flex flex-wrap gap-2">
                         {campaign.platforms?.map((platform) => (
                           <button
                             key={platform}
@@ -801,7 +843,7 @@ const CampaignDetail = () => {
                       <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/30">
                         <div className="flex items-start gap-3">
                           <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-sm font-medium text-destructive">Verification Required</p>
                             <p className="text-xs text-muted-foreground mt-1">
                               You must verify your {selectedPlatform} account before submitting clips to this campaign.
@@ -815,16 +857,19 @@ const CampaignDetail = () => {
                     )}
 
                     {/* Clip URLs */}
-                    <div className="space-y-2">
+                    <div className="space-y-2 min-w-0">
                       <Label>Clip URLs</Label>
                       {clipUrls.map((url, index) => (
-                        <div key={index} className="space-y-1">
-                          <div className="flex gap-2">
+                        <div key={index} className="space-y-1 min-w-0">
+                          <div className="flex gap-2 min-w-0">
+                            {/* MOBILE: w-full in a flex row is 100% of the
+                                row, so the remove button was pushed out —
+                                min-w-0 + flex-1 lets the input shrink. */}
                             <Input
                               placeholder={`https://${selectedPlatform}.com/...`}
                               value={url}
                               onChange={(e) => updateClipUrl(index, e.target.value)}
-                              className={`bg-secondary ${urlErrors[index] ? 'border-red-500' : 'border-border'}`}
+                              className={`bg-secondary min-w-0 flex-1 ${urlErrors[index] ? 'border-red-500' : 'border-border'}`}
                             />
                             {clipUrls.length > 1 && (
                               <Button
@@ -849,17 +894,23 @@ const CampaignDetail = () => {
                     </div>
 
                     {/* Agreement */}
-                    <div className="flex items-start gap-3 p-4 rounded-lg bg-secondary/50">
+                    <div className="flex items-start gap-3 p-4 rounded-lg bg-secondary/50 min-w-0">
                       <Checkbox
                         id="agree"
                         checked={agreeToTerms}
                         onCheckedChange={(checked) => setAgreeToTerms(checked === true)}
+                        className="mt-0.5 shrink-0"
                       />
-                      <label htmlFor="agree" className="text-sm text-muted-foreground cursor-pointer">
+                      <label htmlFor="agree" className="text-sm text-muted-foreground cursor-pointer min-w-0 break-words">
                         I confirm that my clips meet all campaign requirements and I agree to the terms
                       </label>
                     </div>
 
+                    {/* MOBILE: the base Button is whitespace-nowrap, so
+                        the long in-progress label ("Checking clip views
+                        on instagram… Clip 1 of 1 · attempt 2/2 · 52s")
+                        overflowed its own box — it wraps to two lines
+                        instead. */}
                     <Button
                       onClick={handleSubmit}
                       disabled={
@@ -871,7 +922,7 @@ const CampaignDetail = () => {
                         // longer the only thing stopping a bad submit.
                         hasInvalidUrls
                       }
-                      className="w-full bg-gradient-primary hover:opacity-90 btn-glow"
+                      className="w-full bg-gradient-primary hover:opacity-90 btn-glow whitespace-normal h-auto min-h-10 py-2 text-center leading-snug break-words"
                     >
                       {isVerificationRequired && !hasVerifiedSocialAccount
                         ? "Verification Required"
@@ -886,11 +937,11 @@ const CampaignDetail = () => {
                         clip, and elapsed time, plus the reassurance that
                         the clip is already saved if the check runs long. */}
                     {submitProgress && (
-                      <div className="p-3 rounded-lg bg-secondary/50 border border-border text-sm space-y-1" role="status">
-                        <p className="font-medium">
+                      <div className="p-3 rounded-lg bg-secondary/50 border border-border text-sm space-y-1 min-w-0" role="status">
+                        <p className="font-medium break-words">
                           {submitStageLabel(submitProgress.stage)} Clip {submitProgress.done + 1} of {submitProgress.total}{submitProgress.attempt ? ` · attempt ${submitProgress.attempt}` : ""} · {submitElapsed}s elapsed
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground break-words">
                           {submitElapsed >= 45
                             ? "This is taking longer than usual — your clip is already saved, so you can safely wait or come back and reprocess it from My Submissions."
                             : "Fetching view counts from the platform can take up to a minute."}
@@ -900,18 +951,20 @@ const CampaignDetail = () => {
 
                     {/* F-20: per-clip outcome of the last batch submit. */}
                     {submitResults && submitResults.length > 0 && (
-                      <div className="space-y-2 pt-2">
+                      <div className="space-y-2 pt-2 min-w-0">
                         {submitResults.map((r) => (
                           <div
                             key={r.clip_url}
-                            className={`p-3 rounded-lg border text-sm ${
+                            className={`p-3 rounded-lg border text-sm min-w-0 ${
                               r.status === "submitted"
                                 ? "bg-emerald-500/5 border-emerald-500/20"
                                 : "bg-destructive/5 border-destructive/20"
                             }`}
                           >
                             <p className="font-medium truncate">{r.clip_url}</p>
-                            <p className={r.status === "submitted" ? "text-emerald-400 text-xs mt-0.5" : "text-destructive text-xs mt-0.5"}>
+                            {/* MOBILE: the failure text must wrap in full —
+                                it was cut off mid-word by the page overflow. */}
+                            <p className={r.status === "submitted" ? "text-emerald-400 text-xs mt-0.5 break-words" : "text-destructive text-xs mt-0.5 break-words"}>
                               {r.status === "submitted"
                                 ? "Submitted"
                                 : r.status === "processing_failed"
@@ -935,10 +988,10 @@ const CampaignDetail = () => {
                   </h3>
                   <div className="space-y-3 stagger-enter">
                     {submissions.map((sub) => (
-                      <div key={sub.id} className="flex flex-col gap-2 p-3 rounded-lg bg-secondary/50 hover-scale">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <span className={`p-2 rounded-lg ${
+                      <div key={sub.id} className="flex flex-col gap-2 p-3 rounded-lg bg-secondary/50 hover-scale min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <span className={`p-2 rounded-lg shrink-0 ${
                               sub.status === "approved" || sub.status === "paid"
                                 ? "bg-emerald-500/10 text-emerald-400"
                                 : sub.status === "rejected"
@@ -951,9 +1004,9 @@ const CampaignDetail = () => {
                                 <AlertCircle className="h-4 w-4" />
                               )}
                             </span>
-                            <div>
-                              <p className="text-sm font-medium">{sub.creator_profile?.full_name || "Creator"}</p>
-                              <p className="text-xs text-muted-foreground">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium break-words">{sub.creator_profile?.full_name || "Creator"}</p>
+                              <p className="text-xs text-muted-foreground break-words">
                                 {formatNumber(sub.views)} views
                                 {/* F-17: pending-clip earnings are estimates,
                                     never presented as earned money. */}
@@ -964,7 +1017,7 @@ const CampaignDetail = () => {
                                   : ""}
                               </p>
                             </div>
-                            <span className="px-2 py-1 rounded bg-secondary text-xs capitalize flex items-center gap-1">
+                            <span className="px-2 py-1 rounded bg-secondary text-xs capitalize flex items-center gap-1 shrink-0 whitespace-nowrap">
                               {platformIcons[sub.platform]}
                               {sub.platform}
                             </span>
@@ -973,14 +1026,14 @@ const CampaignDetail = () => {
                             href={sub.clip_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-primary hover:underline text-sm flex items-center gap-1"
+                            className="text-primary hover:underline text-sm flex items-center gap-1 shrink-0"
                           >
                             View <ExternalLink className="h-3 w-3" />
                           </a>
                         </div>
                         {/* F-17: review actions inline on the campaign page. */}
                         {sub.status === "pending" && (
-                          <div className="flex items-center gap-2 pl-11">
+                          <div className="flex flex-wrap items-center gap-2 pl-0 sm:pl-11 min-w-0">
                             <Button
                               size="sm"
                               onClick={() => void handleReviewApprove(sub.id, Number(sub.views || 0))}
@@ -988,7 +1041,11 @@ const CampaignDetail = () => {
                               className="rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700"
                             >
                               <CheckCircle className="h-3.5 w-3.5 mr-1" />
-                              {reviewingId === sub.id ? "..." : "Approve"}
+                              {reviewingId === sub.id
+                                ? approveStage?.stage === "fetching_views"
+                                  ? `Fetching views… ${approveElapsed}s`
+                                  : "Approving…"
+                                : "Approve"}
                             </Button>
                             <Button
                               size="sm"
@@ -1000,12 +1057,12 @@ const CampaignDetail = () => {
                               <XCircle className="h-3.5 w-3.5 mr-1" /> Reject
                             </Button>
                             {rejectTarget === sub.id && (
-                              <span className="flex items-center gap-2 flex-1">
+                              <span className="flex items-center gap-2 flex-1 min-w-0">
                                 <Input
                                   value={rejectReason}
                                   onChange={(e) => setRejectReason(e.target.value)}
                                   placeholder="Reason for rejection (required)"
-                                  className="h-8 text-xs bg-secondary"
+                                  className="h-8 text-xs bg-secondary min-w-0 flex-1"
                                 />
                                 <Button
                                   size="sm"
@@ -1054,17 +1111,17 @@ const CampaignDetail = () => {
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-6">
+        <div className="space-y-6 min-w-0">
           {/* Stats */}
           <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
             <h3 className="font-display font-bold mb-4">Campaign Stats</h3>
 
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-primary/10">
+                <div className="p-2 rounded-lg bg-primary/10 shrink-0">
                   <DollarSign className="h-5 w-5 text-primary" />
                 </div>
-                <div>
+                <div className="min-w-0 break-words">
                   <div className="text-sm text-muted-foreground">RPM</div>
                   <div className="font-semibold">
                     ${campaign.rate_value} / 1K views
@@ -1073,10 +1130,10 @@ const CampaignDetail = () => {
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-primary/10">
+                <div className="p-2 rounded-lg bg-primary/10 shrink-0">
                   <Eye className="h-5 w-5 text-primary" />
                 </div>
-                <div>
+                <div className="min-w-0 break-words">
                   <div className="text-sm text-muted-foreground">Min Views</div>
                   <div className="font-semibold">{formatNumber(campaign.min_views)}</div>
                 </div>
@@ -1084,10 +1141,10 @@ const CampaignDetail = () => {
 
               {campaign.max_earnings_per_post && (
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-primary/10">
+                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
                     <DollarSign className="h-5 w-5 text-primary" />
                   </div>
-                  <div>
+                  <div className="min-w-0 break-words">
                     <div className="text-sm text-muted-foreground">Max Per Post</div>
                     <div className="font-semibold">${campaign.max_earnings_per_post}</div>
                   </div>
@@ -1095,10 +1152,10 @@ const CampaignDetail = () => {
               )}
 
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-primary/10">
+                <div className="p-2 rounded-lg bg-primary/10 shrink-0">
                   <Users className="h-5 w-5 text-primary" />
                 </div>
-                <div>
+                <div className="min-w-0 break-words">
                   <div className="text-sm text-muted-foreground">Submissions</div>
                   <div className="font-semibold">{submissions?.length || 0}</div>
                 </div>
@@ -1112,9 +1169,9 @@ const CampaignDetail = () => {
 
             <div className="space-y-4">
               <div>
-                <div className="flex justify-between text-sm mb-2">
+                <div className="flex flex-wrap justify-between gap-x-2 text-sm mb-2">
                   <span className="text-muted-foreground">Used</span>
-                  <span className="font-medium">
+                  <span className="font-medium break-words">
                     ${Number(campaign.spent_budget).toFixed(2)} / ${Number(campaign.total_budget).toFixed(2)}
                   </span>
                 </div>

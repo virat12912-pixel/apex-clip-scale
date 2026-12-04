@@ -47,7 +47,7 @@ export function ExecutiveKPICard({
 
   return (
     <div className={cn(
-      "relative overflow-hidden p-6 rounded-2xl bg-gradient-to-br border",
+      "relative overflow-hidden p-6 rounded-2xl bg-gradient-to-br border min-w-0",
       variantStyles[variant],
       "transition-all duration-500 hover:scale-[1.03] hover:shadow-xl group"
     )}>
@@ -87,10 +87,10 @@ export function ExecutiveKPICard({
           )}
         </div>
         
-        <div className="text-3xl font-display font-bold mb-1 tracking-tight">{value}</div>
-        <div className="text-sm text-muted-foreground/80">{label}</div>
+        <div className="text-3xl font-display font-bold mb-1 tracking-tight break-words">{value}</div>
+        <div className="text-sm text-muted-foreground/80 break-words">{label}</div>
         {subValue && (
-          <div className="text-xs text-muted-foreground/60 mt-1.5">{subValue}</div>
+          <div className="text-xs text-muted-foreground/80 mt-1.5 break-words">{subValue}</div>
         )}
       </div>
     </div>

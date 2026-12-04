@@ -163,7 +163,7 @@ const AdminAssignCampaign = () => {
           <h3 className="font-semibold text-sm">New Assignment</h3>
           <div className="flex flex-col sm:flex-row gap-3">
             <Select value={selectedCampaign} onValueChange={setSelectedCampaign}>
-              <SelectTrigger className="flex-1">
+              <SelectTrigger className="flex-1" aria-label="Select campaign">
                 <SelectValue placeholder="Select campaign..." />
               </SelectTrigger>
               <SelectContent>
@@ -173,7 +173,7 @@ const AdminAssignCampaign = () => {
               </SelectContent>
             </Select>
             <Select value={selectedUser} onValueChange={setSelectedUser}>
-              <SelectTrigger className="flex-1">
+              <SelectTrigger className="flex-1" aria-label="Select client user">
                 <SelectValue placeholder="Select client user..." />
               </SelectTrigger>
               <SelectContent>

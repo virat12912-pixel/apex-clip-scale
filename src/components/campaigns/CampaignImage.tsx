@@ -30,7 +30,7 @@ export function CampaignImage({
         role="img"
         aria-label={`${name} (no image available)`}
       >
-        <span className="flex flex-col items-center gap-1 text-muted-foreground/50">
+        <span className="flex flex-col items-center gap-1 text-muted-foreground/80">
           <ImageIcon className="h-8 w-8" />
           <span className="text-xs font-display font-bold">{name.charAt(0).toUpperCase()}</span>
         </span>
