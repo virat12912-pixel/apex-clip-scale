@@ -123,6 +123,17 @@ block). Caps are set at campaign setup and apply FROM THE START of the campaign
 - `npm run build` clean. Local bundle `dist/assets/index-RsTh1OaO.js`,
   md5 `dbd99dd42d1b0a4c697014dddcef28d8`.
 
+## Deploy
+- GitHub commit `ef773069f09abd535f330780f637f428efa7baab` (21 files, main).
+- Lovable deployment ID `752ec3dc-fb50-5b9b-bbfc-d6ba8aefbbe0` (project
+  `232a5a50-4930-4907-8d6d-1aad97fdd5e5`, no credits). Project
+  `latest_commit_sha` is the push commit; `is_published: true`.
+- Live bundle `index-RsTh1OaO.js`, md5 `dbd99dd42d1b0a4c697014dddcef28d8`
+  (matches the local build exactly). Live bundle contains "earning cap",
+  "Earning Cap Reached", "creator_campaign_earnings",
+  "recalculate_campaign_earnings", "This clip would earn more than",
+  "counted_views".
+
 ## Live verification (RPC-level, Management API SQL, 2026-12-04)
 Test campaign CAP-TEST-A (cap $500, RPM $1/1000, no per-video max), test creator
 `qa-reset-test-20261204@example.com` (fresh, $0 wallet), admin `qa-admin-test-20261203@example.com`:
@@ -149,14 +160,15 @@ Test campaign CAP-TEST-A (cap $500, RPM $1/1000, no per-video max), test creator
 - Migration applied live (201); column, 5 functions, trigger, and view verified
   in `information_schema` / `pg_proc`.
 
-## Test data (to clean up — all created for this verification, clearly named)
-- Campaigns `a0000000-0000-4000-8000-000000000001` (CAP-TEST-A),
-  `...0002` (CAP-TEST-B), `...0003` (CAP-TEST-C).
-- Submissions `b0000000-0000-4000-8000-000000000001` … `...0004`, `...0006`, `...0007`
-  (all for creator `56745db2-319c-4190-93a3-4f5ee0f8142b`).
-- The test creator's wallet holds $1,050 pending from these test approvals.
-- Cleanup: delete the 6 test submissions, the 3 test campaigns, and reset the
-  test creator's wallet pending balance to $0.00. (Do NOT touch any real user data.)
+## Test data — CLEANED UP (2026-12-04, after verification)
+All test data created for the live verification was deleted after the checks
+passed, using the accounting RPC `delete` action (which reverses earnings):
+- The 6 test submissions were deleted (reversed $450 + $50 + $0 + $50 + $400 +
+  $100 = $1,050).
+- The 3 test campaigns (CAP-TEST-A/B/C) were deleted.
+- Verified after cleanup: 0 submissions for the test creator, 0 CAP-TEST
+  campaigns, test creator wallet pending balance back to **$0.00**. No real user
+  data was touched.
 
 ## Still owed to a live browser pass (parent's job)
 - Admin creates/edits a campaign with an earning cap; the edit triggers the
