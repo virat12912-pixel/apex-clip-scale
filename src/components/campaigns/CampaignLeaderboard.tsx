@@ -15,16 +15,17 @@ export function CampaignLeaderboard({ campaignId }: CampaignLeaderboardProps) {
     return num.toString();
   };
 
+  // Ranks run the metal ramp: 1 Platinum, 2 Silver, 3 Titanium.
   const getRankStyle = (rank: number) => {
     switch (rank) {
       case 1:
         return "bg-platinum/15 border-platinum/30 text-platinum";
       case 2:
-        return "bg-gray-400/20 border-gray-400/30 text-gray-300";
-      case 3:
         return "bg-silver/15 border-silver/30 text-silver";
+      case 3:
+        return "bg-titanium/15 border-titanium/30 text-titanium";
       default:
-        return "bg-secondary/50 border-border text-muted-foreground";
+        return "bg-raised/60 border-line-subtle text-ink-secondary";
     }
   };
 
@@ -40,7 +41,7 @@ export function CampaignLeaderboard({ campaignId }: CampaignLeaderboardProps) {
 
   if (!leaderboard || leaderboard.length === 0) {
     return (
-      <div className="text-center py-8 text-muted-foreground">
+      <div className="text-center py-8 text-ink-muted">
         <Trophy className="h-10 w-10 mx-auto mb-2 opacity-50" />
         <p>No participants yet</p>
       </div>
@@ -52,11 +53,11 @@ export function CampaignLeaderboard({ campaignId }: CampaignLeaderboardProps) {
       {leaderboard.slice(0, 10).map((entry) => (
         <div
           key={entry.creator_id}
-          className={`flex items-center gap-4 p-4 rounded-lg border ${getRankStyle(entry.rank)}`}
+          className={`flex items-center gap-4 p-4 rounded-xl border ${getRankStyle(entry.rank)}`}
         >
           {/* Rank */}
           <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-            entry.rank <= 3 ? "bg-current/20" : "bg-secondary"
+            entry.rank <= 3 ? "bg-white/10" : "bg-raised"
           }`}>
             {entry.rank <= 3 ? (
               <Trophy className="h-4 w-4" />
@@ -78,7 +79,7 @@ export function CampaignLeaderboard({ campaignId }: CampaignLeaderboardProps) {
               <p className="font-medium truncate">
                 {entry.full_name || "Anonymous"}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-ink-muted">
                 {entry.submission_count} clip{entry.submission_count !== 1 ? "s" : ""}
               </p>
             </div>
@@ -87,12 +88,12 @@ export function CampaignLeaderboard({ campaignId }: CampaignLeaderboardProps) {
           {/* Stats */}
           <div className="flex items-center gap-6 text-sm">
             <div className="flex items-center gap-1.5">
-              <Eye className="h-4 w-4 text-muted-foreground" />
-              <span className="font-medium">{formatNumber(entry.total_views)}</span>
+              <Eye className="h-4 w-4 text-ink-muted" />
+              <span className="font-medium tabular-nums">{formatNumber(entry.total_views)}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <DollarSign className="h-4 w-4 text-primary" />
-              <span className="font-medium text-primary">${entry.total_earnings.toFixed(2)}</span>
+              <DollarSign className="h-4 w-4 text-metal-white" />
+              <span className="font-medium tabular-nums text-metal-white">${entry.total_earnings.toFixed(2)}</span>
             </div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import {
   useUserProfile,
@@ -34,6 +34,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   ChevronRight,
   Shield,
@@ -46,6 +48,7 @@ import {
   Clock,
   AlertCircle,
   Wallet,
+  Loader2,
 } from "lucide-react";
 
 // Best-effort message for a caught failure: Error message first, then a
@@ -65,10 +68,16 @@ const AdminUserDetail = () => {
     userId: string;
   }>();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [pendingRole, setPendingRole] = useState<string | null>(null);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  // In-flight payout action (payout id). The Approve / Reject / Mark as
+  // Paid buttons disable while their payout is processing so a double
+  // click cannot fire process-payout twice. The edge call itself is
+  // untouched; this is feedback + duplicate prevention only.
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
-  const { data: user, isLoading: userLoading } = useUserProfile(userId || "");
+  const { data: user, isLoading: userLoading, isError: userError, refetch: refetchUser } = useUserProfile(userId || "");
   const { data: userRole, isLoading: roleLoading } = useUserRole(userId || "");
   const { data: submissions, isLoading: submissionsLoading } =
     useUserSubmissions(userId || "", campaignId);
@@ -183,6 +192,8 @@ const AdminUserDetail = () => {
     payoutId: string,
     action: "approve" | "reject" | "paid"
   ) => {
+    if (processingId) return;
+    setProcessingId(payoutId);
     try {
       const response = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/process-payout`,
@@ -206,6 +217,8 @@ const AdminUserDetail = () => {
         description: error instanceof Error ? error.message : "Failed to process payout",
         variant: "destructive",
       });
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -214,19 +227,22 @@ const AdminUserDetail = () => {
       case "approved":
       case "paid":
         return (
-          <span className="px-2 py-1 rounded-full text-xs bg-emerald-500/10 text-emerald-400">
+          <span className="status status-success">
+            <span className="status-dot" />
             {status}
           </span>
         );
       case "rejected":
         return (
-          <span className="px-2 py-1 rounded-full text-xs bg-red-500/10 text-red-400">
+          <span className="status status-error">
+            <span className="status-dot" />
             {status}
           </span>
         );
       default:
         return (
-          <span className="px-2 py-1 rounded-full text-xs bg-yellow-500/10 text-yellow-400">
+          <span className="status status-warning">
+            <span className="status-dot" />
             {status}
           </span>
         );
@@ -241,12 +257,28 @@ const AdminUserDetail = () => {
     );
   }
 
+  if (userError) {
+    return (
+      <AppLayout title="User Details">
+        <ErrorState
+          title="Couldn't load this user"
+          message="The user's profile couldn't be loaded. Check your connection and try again."
+          onRetry={() => void refetchUser()}
+        />
+      </AppLayout>
+    );
+  }
+
   if (!user) {
     return (
       <AppLayout title="User Not Found">
-        <div className="text-center py-16">
-          <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-          <h3 className="text-lg font-semibold mb-2">User not found</h3>
+        <div className="empty-state">
+          <AlertCircle className="h-12 w-12 text-ink-muted" />
+          <h3 className="empty-state-title">User not found</h3>
+          <p className="empty-state-copy">This user may have been deleted, or the link is out of date.</p>
+          <Button asChild>
+            <Link to="/admin/payouts">Back to payout campaigns</Link>
+          </Button>
         </div>
       </AppLayout>
     );
@@ -270,7 +302,7 @@ const AdminUserDetail = () => {
 
       {/* User Header Card */}
       <div className="page-enter">
-      <div className="p-4 sm:p-6 rounded-2xl bg-matte border border-border/30 mb-6">
+      <div className="p-4 sm:p-6 rounded-2xl bg-elevated border border-line mb-6">
         <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
             <div className="relative flex-shrink-0">
@@ -297,12 +329,12 @@ const AdminUserDetail = () => {
               <p className="text-muted-foreground text-sm truncate">{user.email}</p>
               <div className="flex items-center gap-2 mt-2 flex-wrap">
                 {user.payment_verified ? (
-                  <span className="px-2 py-1 rounded text-xs bg-emerald-500/10 text-emerald-400 flex items-center gap-1">
-                    <CheckCircle className="h-3 w-3" /> Payment Verified
+                  <span className="status status-success">
+                    <span className="status-dot" /><CheckCircle className="h-3 w-3" /> Payment Verified
                   </span>
                 ) : (
-                  <span className="px-2 py-1 rounded text-xs bg-yellow-500/10 text-yellow-400 flex items-center gap-1">
-                    <AlertCircle className="h-3 w-3" /> Payment Unverified
+                  <span className="status status-warning">
+                    <span className="status-dot" /><AlertCircle className="h-3 w-3" /> Payment Unverified
                   </span>
                 )}
                 <Select
@@ -343,7 +375,7 @@ const AdminUserDetail = () => {
         </div>
 
         {/* Campaign Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-5 pt-5 border-t border-border/30">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-5 pt-5 border-t border-line-subtle">
           <div className="text-center min-w-0">
             <div className="text-xl sm:text-2xl font-display font-bold truncate">{submissions?.length || 0}</div>
             <div className="text-xs sm:text-sm text-muted-foreground">Submissions</div>
@@ -385,15 +417,18 @@ const AdminUserDetail = () => {
                 ))}
             </div>
           ) : submissions?.length === 0 ? (
-            <div className="p-8 rounded-xl bg-card border border-border text-center text-muted-foreground">
-              No submissions for this campaign
-            </div>
+            <EmptyState
+              icon={Eye}
+              title="No submissions for this campaign"
+              description="This creator hasn't submitted any clips to this campaign yet."
+              action={{ label: "Back to payout campaigns", onClick: () => navigate("/admin/payouts") }}
+            />
           ) : (
             <div className="space-y-3">
               {submissions?.map((sub) => (
                 <div
                   key={sub.id}
-                  className="p-4 rounded-xl bg-card border border-border"
+                  className="p-4 rounded-xl bg-elevated border border-line"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
@@ -432,14 +467,14 @@ const AdminUserDetail = () => {
 
         {/* Payment Details Tab */}
         <TabsContent value="payment">
-          <div className="p-6 rounded-xl bg-card border border-border">
+          <div className="p-6 rounded-xl bg-elevated border border-line">
             <h3 className="font-semibold mb-4 flex items-center gap-2">
               <Wallet className="h-5 w-5" />
               Payment Method
             </h3>
 
             <div className="space-y-4">
-              <div className="p-4 rounded-lg bg-secondary/50">
+              <div className="p-4 rounded-lg bg-raised">
                 <div className="text-sm text-muted-foreground mb-1">Method</div>
                 <div className="font-medium capitalize">
                   {user.payout_method === "usdc_solana"
@@ -449,7 +484,7 @@ const AdminUserDetail = () => {
               </div>
 
               {user.payout_method === "paypal" && (
-                <div className="p-4 rounded-lg bg-secondary/50">
+                <div className="p-4 rounded-lg bg-raised">
                   <div className="text-sm text-muted-foreground mb-1">
                     PayPal Email
                   </div>
@@ -474,7 +509,7 @@ const AdminUserDetail = () => {
               )}
 
               {user.payout_method === "usdc_solana" && (
-                <div className="p-4 rounded-lg bg-secondary/50">
+                <div className="p-4 rounded-lg bg-raised">
                   <div className="text-sm text-muted-foreground mb-1">
                     Solana Wallet
                   </div>
@@ -502,14 +537,9 @@ const AdminUserDetail = () => {
               )}
 
               <div className="flex items-center gap-3 pt-4">
-                <span
-                  className={`px-3 py-1.5 rounded-lg text-sm ${
-                    user.payment_verified
-                      ? "bg-emerald-500/10 text-emerald-400"
-                      : "bg-yellow-500/10 text-yellow-400"
-                  }`}
-                >
-                  {user.payment_verified ? "✓ Verified" : "⚠ Unverified"}
+                <span className={`status ${user.payment_verified ? "status-success" : "status-warning"}`}>
+                  <span className="status-dot" />
+                  {user.payment_verified ? "Verified" : "Unverified"}
                 </span>
                 {!user.payment_verified && (
                   <Button size="sm" onClick={handleVerifyPayment}>
@@ -524,15 +554,17 @@ const AdminUserDetail = () => {
         {/* Payouts Tab */}
         <TabsContent value="payouts">
           {userPayouts.length === 0 ? (
-            <div className="p-8 rounded-xl bg-card border border-border text-center text-muted-foreground">
-              No payout requests
-            </div>
+            <EmptyState
+              icon={Wallet}
+              title="No payout requests"
+              description="This creator hasn't requested a payout yet. Requests will appear here for approval."
+            />
           ) : (
             <div className="space-y-3">
               {userPayouts.map((payout) => (
                 <div
                   key={payout.id}
-                  className="p-5 rounded-xl bg-card border border-border"
+                  className="p-5 rounded-xl bg-elevated border border-line"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -565,20 +597,30 @@ const AdminUserDetail = () => {
                                 <Button
                                   size="sm"
                                   className="bg-emerald-500 hover:bg-emerald-600"
+                                  disabled={processingId === payout.id}
                                   onClick={() =>
                                     handlePayoutAction(payout.id, "approve")
                                   }
                                 >
-                                  <CheckCircle className="h-4 w-4 mr-1" /> Approve
+                                  {processingId === payout.id ? (
+                                    <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Processing…</>
+                                  ) : (
+                                    <><CheckCircle className="h-4 w-4 mr-1" /> Approve</>
+                                  )}
                                 </Button>
                                 <Button
                                   size="sm"
                                   variant="destructive"
+                                  disabled={processingId === payout.id}
                                   onClick={() =>
                                     handlePayoutAction(payout.id, "reject")
                                   }
                                 >
-                                  <XCircle className="h-4 w-4 mr-1" /> Reject
+                                  {processingId === payout.id ? (
+                                    <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Processing…</>
+                                  ) : (
+                                    <><XCircle className="h-4 w-4 mr-1" /> Reject</>
+                                  )}
                                 </Button>
                               </>
                             )}
@@ -588,9 +630,14 @@ const AdminUserDetail = () => {
                         {payout.status === "approved" && (
                           <Button
                             size="sm"
+                            disabled={processingId === payout.id}
                             onClick={() => handlePayoutAction(payout.id, "paid")}
                           >
-                            <DollarSign className="h-4 w-4 mr-1" /> Mark as Paid
+                            {processingId === payout.id ? (
+                              <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Processing…</>
+                            ) : (
+                              <><DollarSign className="h-4 w-4 mr-1" /> Mark as Paid</>
+                            )}
                           </Button>
                         )}
                       </div>

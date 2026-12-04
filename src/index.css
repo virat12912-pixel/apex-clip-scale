@@ -1,10 +1,14 @@
 /* ==========================================================================
-   AMPLIFY — TITANIUM DESIGN SYSTEM
+   AMPLIFY — TITANIUM DESIGN SYSTEM  (Stage 2: blueprint tokens govern)
    Single source of truth for the titanium (black x metal) redesign.
-   Monochrome only: Obsidian / Matte / Gunmetal / Charcoal / Steel /
-   Titanium / Silver / Platinum / Warm Silver / Off White.
-   No colour accent. Status colours (emerald / red / amber) are used only
-   where they carry meaning, never as decoration.
+   Blueprint surfaces: canvas #08090A / secondary #0C0D0F / elevated
+   #111315 / raised #17191C. Borders are white at 7% / 11% / 20%.
+   Type: #F1F2F3 / #A1A5AA / #70757B / #4C5055. Metallic: #E6E9EC /
+   #BFC4C9 / #777E85. Monochrome only. Semantic status colours (emerald /
+   amber / red / blue) are used ONLY where they carry meaning — existing
+   status states — never as decoration.
+   Token reconciliation (v1 board vs blueprint) is documented in
+   ~/workspace/apex-site-fix/V2-BLUEPRINT-REPORT.md, Stage 2 section.
    ========================================================================== */
 
 /* --- Self-hosted fonts (public/fonts/). No external font requests. --- */
@@ -92,42 +96,69 @@
 
 @layer base {
   :root {
-    /* --- Titanium palette (HSL triplets, shadcn-compatible) --- */
-    /* Obsidian #070707 · Matte #121212 · Gunmetal #1E1E1E · Charcoal #2A2A2A */
-    /* Steel #3F4246 · Titanium #6B7075 · Silver #9C9CA8 · Platinum #C7CCD1 */
-    /* Warm Silver #E0E0D8 · Off White #F4F4F4 */
-    --background: 0 0% 3%;
-    --foreground: 0 0% 96%;
-    --card: 0 0% 7%;
-    --card-foreground: 0 0% 96%;
-    --popover: 0 0% 12%;
-    --popover-foreground: 0 0% 96%;
-    --primary: 0 0% 96%;
-    --primary-foreground: 0 0% 3%;
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 205 8% 80%;
-    --muted: 0 0% 16%;
-    --muted-foreground: 240 5% 64%;
-    --accent: 0 0% 12%;
-    --accent-foreground: 0 0% 96%;
+    /* --- Blueprint surfaces (HSL triplets, shadcn-compatible) --- */
+    /* canvas #08090A · secondary #0C0D0F · elevated #111315 · raised #17191C */
+    --background: 210 11% 4%;
+    --foreground: 210 1% 95%;
+    --card: 210 10% 7%;
+    --card-foreground: 210 1% 95%;
+    --popover: 210 10% 10%;
+    --popover-foreground: 210 1% 95%;
+    --primary: 210 1% 95%;
+    --primary-foreground: 210 11% 4%;
+    --secondary: 210 11% 5%;
+    --secondary-foreground: 210 3% 65%;
+    --muted: 210 10% 10%;
+    --muted-foreground: 210 3% 65%;
+    --accent: 210 10% 7%;
+    --accent-foreground: 210 1% 95%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
-    --border: 220 3% 26%;
-    --input: 220 3% 26%;
+    /* Borders: solid equivalents of white 11% over canvas (#232425). The
+       raw rgba values live in --line-* below for gradients/overlays. */
+    --border: 210 3% 14%;
+    --input: 210 3% 14%;
     --ring: 205 8% 80%;
     --radius: 0.625rem;
 
-    /* Status hues only — restrained, meaning-carrying (same hues as v2) */
+    /* --- Blueprint line tokens (raw rgba, for gradients + overlays) --- */
+    --line-subtle: rgba(255, 255, 255, 0.07);
+    --line: rgba(255, 255, 255, 0.11);
+    --line-highlight: rgba(220, 225, 230, 0.20);
+    /* Solid equivalents (for hsl(var(--…)) contexts) */
+    --border-subtle: 210 3% 10%;
+    --border-highlight: 210 4% 20%;
+
+    /* --- Blueprint type ramp --- */
+    /* primary #F1F2F3 · secondary #A1A5AA · muted #70757B · disabled #4C5055 */
+    --text-muted: 210 5% 46%;
+    --text-disabled: 210 6% 32%;
+
+    /* --- Blueprint metallic ramp --- */
+    /* titanium white #E6E9EC · silver #BFC4C9 · graphite #777E85 */
+    --metal-white: 210 1% 91%;
+    --metal-silver: 210 3% 77%;
+    --metal-graphite: 210 6% 49%;
+
+    /* --- Blueprint surfaces as raw hex (for gradient stops) --- */
+    --surface-canvas: #08090A;
+    --surface-secondary: #0C0D0F;
+    --surface-elevated: #111315;
+    --surface-raised: #17191C;
+
+    /* Status hues only — restrained, meaning-carrying. Blue (--info) exists
+       solely for the pre-existing "Posting" / info states. */
     --success: 160 84% 39%;
     --warning: 38 92% 50%;
+    --info: 217 91% 60%;
 
-    --sidebar-background: 0 0% 5%;
-    --sidebar-foreground: 0 0% 96%;
-    --sidebar-primary: 0 0% 96%;
-    --sidebar-primary-foreground: 0 0% 3%;
-    --sidebar-accent: 0 0% 12%;
-    --sidebar-accent-foreground: 0 0% 96%;
-    --sidebar-border: 220 3% 26%;
+    --sidebar-background: 210 11% 5%;
+    --sidebar-foreground: 210 1% 95%;
+    --sidebar-primary: 210 1% 95%;
+    --sidebar-primary-foreground: 210 11% 4%;
+    --sidebar-accent: 210 10% 7%;
+    --sidebar-accent-foreground: 210 1% 95%;
+    --sidebar-border: 210 3% 14%;
     --sidebar-ring: 205 8% 80%;
 
     /* --- Type --- */
@@ -138,37 +169,48 @@
     --duration-fast: 150ms;
     --duration-base: 250ms;
     --duration-slow: 400ms;
+    --duration-drift: 16s;
     --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 
+    /* --- Section rhythm (Phase 1.3): replaces the blanket py-24 sm:py-32.
+       .section-pad: 128px total gap mobile / 160px sm / 192px lg between
+       section contents (was 192 / 256). See .section-pad utilities. --- */
+    --space-section: 4rem;
+    --space-section-sm: 5rem;
+    --space-section-lg: 6rem;
+    --space-section-tight: 3rem;
+    --space-section-roomy: 5rem;
+
     /* --- Metal surfaces --- */
-    --gradient-metal: linear-gradient(135deg, #f4f4f4 0%, #c7ccd1 55%, #9c9ca8 100%);
-    --gradient-dark: linear-gradient(180deg, hsl(0 0% 7%) 0%, hsl(0 0% 3%) 100%);
+    --gradient-metal: linear-gradient(135deg, #e6e9ec 0%, #bfc4c9 55%, #777e85 100%);
+    --gradient-dark: linear-gradient(180deg, hsl(210 10% 7%) 0%, hsl(210 11% 4%) 100%);
     --shadow-metal: 0 8px 32px hsl(0 0% 0% / 0.5), inset 0 1px 0 hsl(0 0% 100% / 0.08);
     --shadow-metal-sm: 0 4px 16px hsl(0 0% 0% / 0.4), inset 0 1px 0 hsl(0 0% 100% / 0.08);
     --shadow-metal-lg: 0 16px 48px hsl(0 0% 0% / 0.6), inset 0 1px 0 hsl(0 0% 100% / 0.08);
     --shadow-card: 0 4px 24px hsl(0 0% 0% / 0.4);
+    --shadow-lifted: 0 12px 32px hsl(0 0% 0% / 0.45), inset 0 1px 0 hsl(0 0% 100% / 0.07);
   }
 
   /* Dark-only theme: :root and .dark are identical by design. */
   .dark {
-    --background: 0 0% 3%;
-    --foreground: 0 0% 96%;
-    --card: 0 0% 7%;
-    --card-foreground: 0 0% 96%;
-    --popover: 0 0% 12%;
-    --popover-foreground: 0 0% 96%;
-    --primary: 0 0% 96%;
-    --primary-foreground: 0 0% 3%;
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 205 8% 80%;
-    --muted: 0 0% 16%;
-    --muted-foreground: 240 5% 64%;
-    --accent: 0 0% 12%;
-    --accent-foreground: 0 0% 96%;
+    --background: 210 11% 4%;
+    --foreground: 210 1% 95%;
+    --card: 210 10% 7%;
+    --card-foreground: 210 1% 95%;
+    --popover: 210 10% 10%;
+    --popover-foreground: 210 1% 95%;
+    --primary: 210 1% 95%;
+    --primary-foreground: 210 11% 4%;
+    --secondary: 210 11% 5%;
+    --secondary-foreground: 210 3% 65%;
+    --muted: 210 10% 10%;
+    --muted-foreground: 210 3% 65%;
+    --accent: 210 10% 7%;
+    --accent-foreground: 210 1% 95%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
-    --border: 220 3% 26%;
-    --input: 220 3% 26%;
+    --border: 210 3% 14%;
+    --input: 210 3% 14%;
     --ring: 205 8% 80%;
   }
 }
@@ -179,6 +221,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    background-color: var(--surface-canvas);
   }
   /* Headings do NOT get the display face globally. Components opt in with
      .font-display (or .type-hero / .type-h2 / .type-h3); app page titles
@@ -187,10 +230,706 @@
     background: hsl(var(--ring));
     color: hsl(var(--primary-foreground));
   }
+
+  /* --- Global fine grain (Phase 2, layer 4) ---
+     One fixed, pointer-transparent monochrome grain tile over the whole
+     page. Static gradients do the lighting; this tile only adds tooth.
+     Never intercepts input (pointer-events: none). Kill-switch: add the
+     `grain-off` class to <html> or <body>. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.05;
+    background-image: url('/textures/grain.png');
+    background-size: 180px 180px;
+    background-repeat: repeat;
+  }
+  html.grain-off body::before,
+  body.grain-off::before {
+    display: none;
+  }
+}
+
+@layer components {
+  /* ========================================================================
+     PHASE 1.3 — SPACING + CONTENT SCALE
+     The systemic fix for the ~230–250px inter-section voids (blueprint
+     §7.4): every landing section carried py-24 sm:py-32, i.e. 256px of
+     padding between adjacent section contents at desktop. These utilities
+     are the scale later stages apply to section files; this stage does NOT
+     edit section files. Compact = related controls, medium = between
+     components, generous-but-controlled = between major sections.
+     ======================================================================== */
+
+  /* Section padding: total gap between adjacent section contents is
+     2x the value (128px mobile / 160px sm / 192px lg). */
+  .section-pad {
+    padding-top: var(--space-section);
+    padding-bottom: var(--space-section);
+  }
+  @media (min-width: 640px) {
+    .section-pad {
+      padding-top: var(--space-section-sm);
+      padding-bottom: var(--space-section-sm);
+    }
+  }
+  @media (min-width: 1024px) {
+    .section-pad {
+      padding-top: var(--space-section-lg);
+      padding-bottom: var(--space-section-lg);
+    }
+  }
+  /* Dense sections (stat strips, dividers, compact bands). */
+  .section-pad-tight {
+    padding-top: var(--space-section-tight);
+    padding-bottom: var(--space-section-tight);
+  }
+  @media (min-width: 640px) {
+    .section-pad-tight {
+      padding-top: var(--space-section-sm);
+      padding-bottom: var(--space-section-sm);
+    }
+  }
+  /* Roomy sections (hero-adjacent, final CTA). Max total gap 224px. */
+  .section-pad-roomy {
+    padding-top: var(--space-section-roomy);
+    padding-bottom: var(--space-section-roomy);
+  }
+  @media (min-width: 640px) {
+    .section-pad-roomy {
+      padding-top: var(--space-section-lg);
+      padding-bottom: var(--space-section-lg);
+    }
+  }
+  @media (min-width: 1024px) {
+    .section-pad-roomy {
+      padding-top: 7rem;
+      padding-bottom: 7rem;
+    }
+  }
+
+  /* Consistent horizontal gutters (matches the app shell's p-4 lg:p-8). */
+  .gutter-x {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  @media (min-width: 640px) {
+    .gutter-x {
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .gutter-x {
+      padding-left: 2rem;
+      padding-right: 2rem;
+    }
+  }
+
+  /* Content widths (P1-2: five widths -> two landing widths + app width).
+     Narrow = prose/FAQ, standard = landing sections, wide = hero/campaign
+     grids, app = the shared AppLayout container. */
+  .content-narrow {
+    margin-left: auto;
+    margin-right: auto;
+    width: 100%;
+    max-width: 48rem;
+  }
+  .content-standard {
+    margin-left: auto;
+    margin-right: auto;
+    width: 100%;
+    max-width: 64rem;
+  }
+  .content-wide {
+    margin-left: auto;
+    margin-right: auto;
+    width: 100%;
+    max-width: 72rem;
+  }
+  .content-app {
+    margin-left: auto;
+    margin-right: auto;
+    width: 100%;
+    max-width: 80rem;
+  }
+
+  /* ========================================================================
+     PHASE 1.2 — TYPE SCALE (desktop + mobile)
+     Display face (Anton/Bebas Neue) is for EDITORIAL HEADLINES ONLY.
+     UI, cards, buttons and paragraphs stay in Inter/Manrope.
+     ======================================================================== */
+
+  /* App page title (UI face, not display). */
+  .type-page-title {
+    font-family: var(--font-sans);
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: hsl(var(--foreground));
+  }
+  /* App section title (UI face). */
+  .type-section-title {
+    font-family: var(--font-sans);
+    font-size: 1.25rem;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: hsl(var(--foreground));
+  }
+  @media (min-width: 640px) {
+    .type-section-title {
+      font-size: 1.5rem;
+    }
+  }
+  /* Editorial section-intro title (display face, smaller than .type-h2). */
+  .type-intro-title {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 3rem);
+    line-height: 1;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    font-weight: 400;
+    color: hsl(var(--foreground));
+  }
+  /* Lead paragraph. */
+  .type-lead {
+    font-size: 1rem;
+    line-height: 1.7;
+    color: hsl(var(--muted-foreground));
+  }
+  @media (min-width: 640px) {
+    .type-lead {
+      font-size: 1.125rem;
+    }
+  }
+  /* Body copy. */
+  .type-body {
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    color: hsl(var(--muted-foreground));
+  }
+  /* Caption / helper copy. */
+  .type-caption {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: hsl(var(--muted-foreground));
+  }
+  /* Micro label — 11px floor, only for short labels with tracking. */
+  .type-micro {
+    font-size: 0.6875rem;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: hsl(var(--text-muted));
+  }
+  /* Form / UI label. */
+  .type-label {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    font-weight: 500;
+    color: hsl(var(--secondary-foreground));
+  }
+
+  /* ========================================================================
+     PHASE 1.4 — COMPONENT FOUNDATIONS
+     Opt-in building blocks for later stages. Reusable does NOT mean
+     visually identical: vary emphasis with modifiers and surface/border
+     choices. All existing component APIs are untouched — nothing here
+     overrides a component's own classes.
+     ======================================================================== */
+
+  /* --- Page headers (app pages) --- */
+  .page-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin-bottom: 1.5rem;
+  }
+  @media (min-width: 640px) {
+    .page-header {
+      margin-bottom: 2rem;
+    }
+  }
+  .page-header-title {
+    font-family: var(--font-sans);
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: hsl(var(--foreground));
+  }
+  .page-header-sub {
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: hsl(var(--muted-foreground));
+    max-width: 42rem;
+  }
+  .page-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  /* --- Section intros (landing + app) --- */
+  .section-intro {
+    max-width: 42rem;
+    margin-bottom: 2.5rem;
+  }
+  @media (min-width: 640px) {
+    .section-intro {
+      margin-bottom: 3rem;
+    }
+  }
+  .section-intro--center {
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
+  }
+  .section-intro--center .section-intro-copy {
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .section-intro-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+    margin-bottom: 0.75rem;
+  }
+  .section-intro-title {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 3rem);
+    line-height: 1;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    font-weight: 400;
+    color: hsl(var(--foreground));
+  }
+  .section-intro-copy {
+    margin-top: 0.75rem;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: hsl(var(--muted-foreground));
+    max-width: 36rem;
+  }
+
+  /* --- Metric displays --- */
+  .metric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .metric-value {
+    font-size: 1.875rem;
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--foreground));
+  }
+  .metric-value--sm {
+    font-size: 1.5rem;
+  }
+  .metric-value--lg {
+    font-size: 2.25rem;
+  }
+  @media (min-width: 640px) {
+    .metric-value--lg {
+      font-size: 2.75rem;
+    }
+  }
+  .metric-label {
+    font-size: 0.75rem;
+    line-height: 1.4;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: hsl(var(--text-muted));
+  }
+  .metric-delta {
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-delta--up {
+    color: #4ade80;
+  }
+  .metric-delta--down {
+    color: #f87171;
+  }
+
+  /* --- Campaign cards --- */
+  .campaign-card {
+    background: hsl(var(--card));
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    transition:
+      border-color var(--duration-base) var(--ease-standard),
+      box-shadow var(--duration-base) var(--ease-standard),
+      transform var(--duration-base) var(--ease-standard);
+  }
+  .campaign-card:hover {
+    border-color: var(--line-highlight);
+    box-shadow: var(--shadow-lifted);
+    transform: translateY(-2px);
+  }
+  .campaign-card--featured {
+    background: hsl(var(--card));
+    border: 1px solid transparent;
+    background:
+      linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+      linear-gradient(135deg, rgba(230, 233, 236, 0.35), rgba(230, 233, 236, 0.05) 50%, rgba(230, 233, 236, 0.18)) border-box;
+  }
+  .campaign-card--compact {
+    border-radius: var(--radius);
+  }
+  .campaign-card-body {
+    padding: 1rem;
+  }
+  @media (min-width: 640px) {
+    .campaign-card-body {
+      padding: 1.25rem;
+    }
+  }
+
+  /* --- Data panels --- */
+  .data-panel {
+    background: hsl(var(--card));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .data-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--line-subtle);
+  }
+  .data-panel-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: hsl(var(--foreground));
+  }
+  .data-panel-body {
+    padding: 1.25rem;
+  }
+  .data-panel-body--flush {
+    padding: 0;
+  }
+
+  /* --- Tables --- */
+  .table-shell {
+    overflow-x: auto;
+    background: hsl(var(--card));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .tbl {
+    width: 100%;
+    font-size: 0.875rem;
+    border-collapse: collapse;
+  }
+  .tbl th {
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: hsl(var(--text-muted));
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.02);
+    white-space: nowrap;
+  }
+  .tbl td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--line-subtle);
+    color: hsl(var(--secondary-foreground));
+    vertical-align: middle;
+  }
+  .tbl tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .tbl tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .tbl .tbl-num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* --- Status indicators (semantic colour ONLY for real states) --- */
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 9999px;
+    border: 1px solid var(--line);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: hsl(var(--secondary-foreground));
+    background: rgba(255, 255, 255, 0.04);
+    white-space: nowrap;
+  }
+  .status-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  .status-success {
+    color: #4ade80;
+    background: rgba(16, 185, 129, 0.1);
+    border-color: rgba(16, 185, 129, 0.25);
+  }
+  .status-warning {
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.1);
+    border-color: rgba(245, 158, 11, 0.25);
+  }
+  .status-error {
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.25);
+  }
+  .status-info {
+    color: #60a5fa;
+    background: rgba(59, 130, 246, 0.1);
+    border-color: rgba(59, 130, 246, 0.25);
+  }
+  .status-neutral {
+    color: hsl(var(--metal-silver));
+    background: rgba(255, 255, 255, 0.04);
+    border-color: var(--line);
+  }
+
+  /* --- Forms --- */
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin-bottom: 1rem;
+  }
+  .form-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: hsl(var(--secondary-foreground));
+  }
+  .form-input {
+    height: 2.75rem;
+    width: 100%;
+    padding: 0 0.75rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--line);
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    outline: none;
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+  .form-input::placeholder {
+    color: hsl(var(--text-disabled));
+  }
+  .form-input:focus {
+    border-color: var(--line-highlight);
+    box-shadow: 0 0 0 2px hsl(var(--ring) / 0.3);
+  }
+  .form-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  textarea.form-input {
+    height: auto;
+    min-height: 6rem;
+    padding: 0.625rem 0.75rem;
+    resize: vertical;
+  }
+  .form-hint {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: hsl(var(--text-muted));
+  }
+  .form-error {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: #f87171;
+  }
+
+  /* --- Modals (compose with Radix Dialog content) --- */
+  .modal-panel {
+    background: hsl(var(--popover));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-metal-lg);
+  }
+  .modal-header {
+    padding: 1.5rem 1.5rem 1rem;
+  }
+  .modal-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: hsl(var(--foreground));
+  }
+  .modal-body {
+    padding: 1rem 1.5rem;
+  }
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--line-subtle);
+  }
+
+  /* --- Dropdowns --- */
+  .dropdown-menu {
+    min-width: 12rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: hsl(var(--popover));
+    padding: 0.25rem;
+    box-shadow: var(--shadow-metal-lg);
+  }
+  .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    color: hsl(var(--secondary-foreground));
+    cursor: pointer;
+    transition:
+      background var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .dropdown-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: hsl(var(--foreground));
+  }
+
+  /* --- Navigation --- */
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: hsl(var(--secondary-foreground));
+    transition:
+      color var(--duration-fast) var(--ease-standard),
+      background var(--duration-fast) var(--ease-standard);
+  }
+  .nav-link:hover {
+    color: hsl(var(--foreground));
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .nav-link--active {
+    color: hsl(var(--foreground));
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .nav-section-label {
+    padding: 0.5rem 0.75rem 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: hsl(var(--text-muted));
+  }
+
+  /* --- Empty states --- */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.5rem;
+    padding: 3rem 1.5rem;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    background: hsl(var(--secondary));
+  }
+  .empty-state-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+  .empty-state-copy {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: hsl(var(--muted-foreground));
+    max-width: 24rem;
+  }
+
+  /* --- Loading states --- */
+  .loading-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 3rem 1rem;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.875rem;
+  }
+  .skeleton-block {
+    border-radius: 0.375rem;
+    background: hsl(var(--secondary));
+  }
+
+  /* --- Notification feedback --- */
+  .notify {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    padding: 1rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    border-left-width: 2px;
+    background: hsl(var(--popover));
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: hsl(var(--secondary-foreground));
+  }
+  .notify--success {
+    border-left-color: #10b981;
+  }
+  .notify--warning {
+    border-left-color: #f59e0b;
+  }
+  .notify--error {
+    border-left-color: #ef4444;
+  }
+  .notify--info {
+    border-left-color: #3b82f6;
+  }
 }
 
 @layer utilities {
-  /* --- Display type scale (opt-in only) --- */
+  /* --- Display type scale (opt-in only; kept from v1 — still fits) --- */
   .type-hero {
     font-family: var(--font-display);
     font-size: clamp(56px, 9vw, 120px);
@@ -226,17 +965,68 @@
     color: hsl(var(--muted-foreground));
   }
 
+  /* --- Surfaces (blueprint layering language) --- */
+  .surface-canvas {
+    background-color: var(--surface-canvas);
+  }
+  .surface-secondary {
+    background-color: var(--surface-secondary);
+  }
+  .surface-elevated {
+    background-color: var(--surface-elevated);
+  }
+  .surface-raised {
+    background-color: var(--surface-raised);
+  }
+
+  /* --- Titanium borders (Phase 3) ---
+     Thin, small opacity variations. Gradient borders are selective
+     (.border-gradient / .campaign-card--featured), never on every card.
+     Hover illumination is refined, not a glow outline. */
+  .border-subtle {
+    border: 1px solid var(--line-subtle);
+  }
+  .border-standard {
+    border: 1px solid var(--line);
+  }
+  .border-highlight {
+    border: 1px solid var(--line-highlight);
+  }
+  .border-gradient {
+    border: 1px solid transparent;
+    background:
+      linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+      linear-gradient(135deg, rgba(230, 233, 236, 0.35), rgba(230, 233, 236, 0.05) 50%, rgba(230, 233, 236, 0.18)) border-box;
+  }
+  .border-glow-hover {
+    transition:
+      border-color var(--duration-base) var(--ease-standard),
+      box-shadow var(--duration-base) var(--ease-standard);
+  }
+  .border-glow-hover:hover {
+    border-color: var(--line-highlight);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.03),
+      0 12px 32px hsl(0 0% 0% / 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
   /* --- Chrome / metal text and surfaces (monochrome) --- */
   .text-gradient {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, #f4f4f4 0%, #c7ccd1 45%, #6b7075 100%);
+    background-image: linear-gradient(135deg, #e6e9ec 0%, #bfc4c9 45%, #777e85 100%);
   }
 
+  /* Restrained chrome flow on text: static by default, a slow sweep only
+     on hover / focus. Never auto-animating, never over body copy. */
   .text-gradient-animated {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(90deg, #f4f4f4 0%, #9c9ca8 50%, #f4f4f4 100%);
+    background-image: linear-gradient(90deg, #e6e9ec 0%, #777e85 50%, #e6e9ec 100%);
     background-size: 200% 100%;
-    animation: chromeFlow 3s ease infinite;
+  }
+  .text-gradient-animated:hover,
+  .text-gradient-animated:focus-visible {
+    animation: chromeFlow 6s linear infinite;
   }
 
   @keyframes chromeFlow {
@@ -470,11 +1260,48 @@
     box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06);
   }
 
+  /* Glass frost is reserved for FLOATING surfaces only: nav, dropdowns,
+     overlays, modals, small floating status panels. Never on sections,
+     cards, or page backgrounds. See .glass-nav / .glass-dropdown /
+     .glass-modal / .glass-status below. */
   .effect-glass-frost {
     background: hsl(var(--secondary) / 0.6);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid hsl(var(--border) / 0.5);
+  }
+
+  .glass-nav {
+    background: rgba(12, 13, 15, 0.72);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border-bottom: 1px solid var(--line-subtle);
+  }
+
+  .glass-dropdown {
+    background: rgba(23, 25, 28, 0.85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-metal-lg);
+  }
+
+  .glass-modal {
+    background: rgba(17, 19, 21, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-metal-lg);
+  }
+
+  .glass-status {
+    background: rgba(23, 25, 28, 0.75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--line-subtle);
+    border-radius: 9999px;
   }
 
   .effect-light-sweep {
@@ -504,12 +1331,53 @@
     left: 130%;
   }
 
-  /* Animated chrome flow — display text only */
+  /* Chrome flow on SURFACES (never on text): a slow, wide silver sweep,
+     hover / focus only. Static by default. */
+  .chrome-flow {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .chrome-flow::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -60%;
+    width: 45%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(230, 233, 236, 0.1) 50%,
+      transparent 100%
+    );
+    transform: skewX(-20deg);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .chrome-flow:hover::after,
+  .chrome-flow:focus-visible::after {
+    opacity: 1;
+    animation: chromeSweep 1.6s var(--ease-standard) 1;
+  }
+
+  @keyframes chromeSweep {
+    from { left: -60%; }
+    to { left: 160%; }
+  }
+
+  /* Animated chrome flow — display text only, hover/intentional only.
+     Static chrome gradient by default; slow sweep on hover/focus. */
   .effect-chrome-flow {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(90deg, #c7ccd1 0%, #f4f4f4 25%, #6b7075 50%, #f4f4f4 75%, #c7ccd1 100%);
+    background-image: linear-gradient(90deg, #bfc4c9 0%, #e6e9ec 25%, #777e85 50%, #e6e9ec 75%, #bfc4c9 100%);
     background-size: 200% 100%;
-    animation: chromeFlow 3s ease infinite;
+  }
+
+  .effect-chrome-flow:hover,
+  .effect-chrome-flow:focus-visible {
+    animation: chromeFlow 6s linear infinite;
   }
 
   /* Shimmer loading */
@@ -561,7 +1429,7 @@
     @apply bg-platinum/10 text-platinum border border-platinum/20;
   }
 
-  /* Metal gradient border */
+  /* Metal gradient border (selective use only — featured cards, hero art) */
   .gradient-border {
     position: relative;
     background: hsl(var(--card));
@@ -572,7 +1440,7 @@
     content: '';
     position: absolute;
     inset: -1px;
-    background: linear-gradient(135deg, hsl(0 0% 100% / 0.35), hsl(0 0% 100% / 0.05) 50%, hsl(0 0% 100% / 0.2));
+    background: linear-gradient(135deg, rgba(230, 233, 236, 0.35), rgba(230, 233, 236, 0.05) 50%, rgba(230, 233, 236, 0.18));
     border-radius: inherit;
     z-index: -1;
     opacity: 0.3;
@@ -583,7 +1451,7 @@
     opacity: 0.5;
   }
 
-  /* Glass card */
+  /* Glass card — floating surfaces only (see .effect-glass-frost note). */
   .glass-card {
     background: hsl(var(--card) / 0.7);
     backdrop-filter: blur(12px);
@@ -694,16 +1562,206 @@
     background-size: 24px 24px;
   }
 
-  /* Scroll reveal */
+  /* Scroll reveal — with a fail-visible fallback: if the IntersectionObserver
+     never fires (or JS fails), content still appears after 2.4s instead of
+     sitting at opacity 0 forever. The fallback only touches opacity, so the
+     observer-driven translateY reveal still works when it fires. */
   .scroll-reveal {
     opacity: 0;
     transform: translateY(30px);
     transition: opacity 0.7s var(--ease-standard), transform 0.7s var(--ease-standard);
+    animation: scrollRevealFallback 0.6s ease 2.4s forwards;
   }
 
   .scroll-reveal.revealed {
     opacity: 1;
     transform: translateY(0);
+  }
+
+  @keyframes scrollRevealFallback {
+    to { opacity: 1; }
+  }
+
+  /* ========================================================================
+     PHASE 9 — MOTION SYSTEM (one consistent motion language)
+     Rules: transform + opacity only; durations from the --duration-*
+     scale; hover-only chrome; nothing hides content without a
+     fail-visible path. See the stranded-invisible audit in
+     ~/workspace/apex-site-fix/v2-redesign/stage8-motion.md.
+     ======================================================================== */
+
+  /* --- Loading system: thin metallic progress line ---
+     Indeterminate by default (a metal segment sweeps the track).
+     Determinate: set --loading-progress inline from REAL progress
+     only — never invent a percentage. */
+  .loading-line {
+    position: relative;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .loading-line::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, rgba(230, 233, 236, 0.85), transparent);
+    animation: loadingLineSweep 1.4s var(--ease-standard) infinite;
+  }
+  @keyframes loadingLineSweep {
+    from { transform: translateX(-110%); }
+    to { transform: translateX(260%); }
+  }
+  .loading-line--determinate::after {
+    animation: none;
+    width: var(--loading-progress, 0%);
+    transform: none;
+    background: linear-gradient(90deg, rgba(191, 196, 201, 0.7), rgba(230, 233, 236, 0.95));
+  }
+
+  /* --- Loading system: small rotating geometric mark ---
+     One diamond, one turn per 1.2s, transform-only. The Amplify
+     loading mark — used wherever a loading state needs a face. */
+  .loading-mark {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    border: 2px solid rgba(230, 233, 236, 0.9);
+    transform: rotate(45deg);
+    animation: loadingMarkSpin 1.2s linear infinite;
+  }
+  @keyframes loadingMarkSpin {
+    to { transform: rotate(405deg); }
+  }
+
+  /* --- Buttons: small directional movement + border illumination ---
+     Icons nudge 2px in the direction of travel on hover; secondary
+     buttons gain a 1px platinum ring. Spinners are excluded from the
+     nudge (a loading button must not wobble). */
+  .btn-primary svg,
+  .btn-secondary svg {
+    transition: transform var(--duration-base) var(--ease-standard);
+  }
+  .btn-primary:hover svg:not(.animate-spin),
+  .btn-secondary:hover svg:not(.animate-spin) {
+    transform: translateX(2px);
+  }
+  .btn-secondary:hover {
+    box-shadow: 0 0 0 1px hsl(var(--ring) / 0.25);
+  }
+
+  /* --- Cards: subtle image movement on hover / keyboard focus ---
+     Campaign artwork drifts 3% closer. The artwork already carries
+     group-hover scale where it sits in a group; this rule covers the
+     same art in the drawer and detail header, where there is no
+     group ancestor. */
+  .campaign-card img {
+    transition: transform var(--duration-slow) var(--ease-standard);
+  }
+  .campaign-card:hover img,
+  .campaign-card:focus-visible img {
+    transform: scale(1.03);
+  }
+
+  /* --- Sidebar nav: refined active indicator ---
+     A 2px platinum bar that grows in (scaleY + fade) instead of the
+     old instant border-l. The bar exists on every link at rest
+     (invisible, collapsed) and only the active one shows it, so the
+     transition runs instead of popping. */
+  .sidebar-nav-link {
+    position: relative;
+  }
+  .sidebar-nav-link::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    border-radius: 2px;
+    background: hsl(var(--ring));
+    opacity: 0;
+    transform: scaleY(0.35);
+    transform-origin: center;
+    transition:
+      opacity var(--duration-base) var(--ease-standard),
+      transform var(--duration-base) var(--ease-standard);
+    pointer-events: none;
+  }
+  .sidebar-nav-link--active::before {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  /* --- Landing nav: underline grows in on hover ---
+     Active state only where the router can know it (sidebar); the
+     landing bar is anchor links, so hover is the honest signal. */
+  .nav-underline {
+    position: relative;
+  }
+  .nav-underline::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -3px;
+    height: 1px;
+    background: hsl(var(--ring));
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform var(--duration-base) var(--ease-standard);
+  }
+  .nav-underline:hover::after {
+    transform: scaleX(1);
+  }
+
+  /* --- Anchor targets clear the fixed navbar ---
+     Native anchor jumps (reduced-motion users, no-JS, initial hash
+     load) land the section top under the 64px fixed nav. scroll-
+     margin-top fixes that for every jump mechanism; the Lenis path
+     already offsets by the same 64px, so the two agree. */
+  section[id] {
+    scroll-margin-top: 4rem;
+  }
+
+  /* --- Mobile drawer: controlled open/close ---
+     Always mounted; closed state collapses to zero height (so the
+     fixed nav does not keep a tall invisible box) and fades out.
+     Visibility flips only after the fade on close, immediately on
+     open — so closed links are never tabbable. One timing, 400ms
+     max-height + 250ms fade, from the motion scale. */
+  .mobile-drawer {
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-6px);
+    /* Borders collapse with the drawer (its 1px top/bottom hairlines
+       would otherwise leave a 2px sliver when closed). */
+    border-top-width: 0;
+    border-bottom-width: 0;
+    transition:
+      max-height var(--duration-slow) var(--ease-standard),
+      opacity var(--duration-base) var(--ease-standard),
+      transform var(--duration-base) var(--ease-standard),
+      visibility 0s linear var(--duration-slow);
+  }
+  .mobile-drawer[data-open="true"] {
+    max-height: 30rem;
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    transition:
+      max-height var(--duration-slow) var(--ease-standard),
+      opacity var(--duration-base) var(--ease-standard),
+      transform var(--duration-base) var(--ease-standard),
+      visibility 0s;
   }
 
   /* Timeline line — steel gradient */
@@ -774,15 +1832,149 @@
     overflow: hidden;
   }
 
+  /* ========================================================================
+     PHASE 2 — BACKGROUND ENGINE (5 layers)
+     1. Obsidian base — body background, var(--surface-canvas) #08090A.
+        Predominantly black; the site is NOT grey.
+     2. Graphite radial illumination — extremely subtle, low-opacity
+        graphite/silver radials, placed strategically only. Static gradients,
+        no blur filters, no per-element cost.
+     3. Metallic light fields — soft elongated brushed-titanium reflections.
+     4. Fine grain — global fixed tile (body::before, public/textures/
+        grain.png, 5% opacity, pointer-events none) + .bg-grain for
+        standalone panels.
+     5. Section-specific atmosphere — same language, different placement
+        per section. Apply ONE atmosphere class per section; do not stack
+        several glows on one element.
+     Performance: no filter: blur anywhere in this engine; animate only
+     selected lighting layers (.animate-glow-drift on a .bg-glow-layer);
+     all motion disabled under prefers-reduced-motion.
+     ======================================================================== */
+
+  /* Layer 2+3, homepage hero: central titanium glow from the top. */
+  .bg-glow-hero {
+    background-color: var(--surface-canvas);
+    background-image:
+      radial-gradient(ellipse 90% 60% at 50% 0%, rgba(150, 158, 168, 0.10), transparent 55%),
+      radial-gradient(ellipse 60% 45% at 85% 35%, rgba(105, 112, 120, 0.055), transparent 48%),
+      linear-gradient(180deg, rgba(230, 233, 236, 0.02), transparent 30%);
+  }
+  /* Campaign section: metallic light field behind artwork. */
+  .bg-glow-campaign {
+    background-color: var(--surface-canvas);
+    background-image:
+      radial-gradient(ellipse 70% 50% at 50% 40%, rgba(191, 196, 201, 0.07), transparent 60%),
+      linear-gradient(105deg, transparent 20%, rgba(230, 233, 236, 0.045) 50%, transparent 80%);
+  }
+  /* Verification: near-black directional light. */
+  .bg-glow-verify {
+    background-color: var(--surface-canvas);
+    background-image:
+      linear-gradient(115deg, rgba(191, 196, 201, 0.06) 0%, transparent 45%),
+      radial-gradient(ellipse 50% 60% at 90% 20%, rgba(150, 158, 168, 0.05), transparent 55%);
+  }
+  /* Dashboard: matte graphite with surface separation. */
+  .bg-glow-dashboard {
+    background-color: var(--surface-canvas);
+    background-image:
+      radial-gradient(ellipse 80% 40% at 50% 0%, rgba(150, 158, 168, 0.06), transparent 60%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 25%);
+  }
+  /* Earnings: deep black, controlled reflections around the main balance. */
+  .bg-glow-earnings {
+    background-color: var(--surface-canvas);
+    background-image:
+      radial-gradient(ellipse 55% 35% at 50% 18%, rgba(230, 233, 236, 0.08), transparent 60%),
+      radial-gradient(ellipse 40% 25% at 50% 22%, rgba(191, 196, 201, 0.05), transparent 55%);
+  }
+  /* Settings: quiet, low decoration. */
+  .bg-glow-settings {
+    background-color: var(--surface-canvas);
+    background-image:
+      radial-gradient(ellipse 60% 40% at 50% 0%, rgba(150, 158, 168, 0.04), transparent 60%);
+  }
+  /* FAQ: simple dark, restrained separation. */
+  .bg-glow-faq {
+    background-color: var(--surface-canvas);
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent 20%);
+  }
+  /* Final CTA: low titanium glow rising from the bottom. */
+  .bg-glow-cta {
+    background-color: var(--surface-canvas);
+    background-image:
+      radial-gradient(ellipse 70% 80% at 50% 100%, rgba(150, 158, 168, 0.09), transparent 55%),
+      radial-gradient(ellipse 45% 50% at 50% 110%, rgba(230, 233, 236, 0.05), transparent 60%);
+  }
+  /* Section transition: a faint band between two sections, not a void. */
+  .bg-glow-transition {
+    background-color: var(--surface-canvas);
+    background-image:
+      linear-gradient(180deg, transparent, rgba(150, 158, 168, 0.03) 50%, transparent);
+  }
+
+  /* Layer 3 — metallic light fields (standalone, composable). */
+  .bg-metal-field {
+    background-image:
+      linear-gradient(100deg, transparent 0%, rgba(230, 233, 236, 0.03) 35%, rgba(191, 196, 201, 0.05) 50%, rgba(230, 233, 236, 0.03) 65%, transparent 100%);
+  }
+  .bg-light-streak {
+    background-image:
+      linear-gradient(90deg, transparent, rgba(230, 233, 236, 0.06), transparent);
+  }
+
+  /* Layer 4 — local grain for standalone dark panels. (The page already
+     has global grain via body::before; use this only where a panel needs
+     its own tooth, never layered over a .bg-glow-* class.) */
+  .bg-grain {
+    background-image: url('/textures/grain.png');
+    background-size: 180px 180px;
+    background-repeat: repeat;
+  }
+
+  /* A dedicated, absolutely-positioned light layer inside a relative
+     section. The ONLY animated lighting surface; apply
+     .animate-glow-drift to it sparingly (hero / final CTA). */
+  .bg-glow-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .animate-glow-drift {
+    animation: glowDrift var(--duration-drift) ease-in-out infinite alternate;
+    will-change: opacity, transform;
+  }
+
+  @keyframes glowDrift {
+    from { opacity: 0.55; transform: translate3d(0, 0, 0); }
+    to { opacity: 1; transform: translate3d(0, -12px, 0); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .effect-chrome-flow,
     .text-gradient-animated,
     .float,
     .float-slow,
     .float-delayed,
-    .float-delayed-2 {
+    .float-delayed-2,
+    .animate-glow-drift,
+    .shimmer,
+    .btn-loading::after {
       animation: none;
     }
+    .chrome-flow::after,
+    .effect-light-sweep::after,
+    .btn-shimmer::after {
+      animation: none;
+      transition: none;
+    }
+    /* Entrance fail-visible (scroll-reveal, page-enter, stagger-enter,
+       animate-fade-up, crossfade-enter) is governed by the Phase 9
+       block at the end of this file — it must sit in the utilities
+       layer to beat both the component definitions and Tailwind's
+       generated animate-fade-up utility. */
   }
 }
 
@@ -794,4 +1986,80 @@
 
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
+}
+
+@layer utilities {
+  /* ========================================================================
+     PHASE 9 — ENTRANCE FAIL-VISIBLE (utilities layer, last word)
+     Every CSS entrance animation carries a second, delayed animation
+     that forces the visible end state. Pure CSS keyframe animations
+     complete deterministically (clock-driven, not JS-driven), but if
+     one is ever interrupted, delayed, or suppressed by a browser
+     quirk, the element still lands visible within 2.5s instead of
+     sitting at opacity 0. failVisible's end state is identical to
+     every entrance's end state (opacity 1, no transform), so it can
+     never fight a completed animation. The stagger delays are
+     repeated here per child so the second animation's delay (2.5s)
+     does not clobber the stagger.
+     This MUST live in the utilities layer: it has to beat both the
+     @layer components definitions above and Tailwind's generated
+     `animate-fade-up` utility (same class name, utilities layer).
+     ======================================================================== */
+  .page-enter {
+    animation: pageEnter var(--duration-slow) var(--ease-standard) forwards, failVisible 0.01s linear 2.5s forwards;
+  }
+  .animate-fade-up {
+    animation: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards, failVisible 0.01s linear 2.5s forwards;
+  }
+  .crossfade-enter {
+    animation: crossfadeIn 0.6s ease forwards, failVisible 0.01s linear 2.5s forwards;
+  }
+  .stagger-enter > * {
+    animation: staggerItem var(--duration-slow) var(--ease-standard) forwards, failVisible 0.01s linear 2.5s forwards;
+  }
+  .stagger-enter > *:nth-child(1) { animation-delay: 0ms, 2.5s; }
+  .stagger-enter > *:nth-child(2) { animation-delay: 40ms, 2.5s; }
+  .stagger-enter > *:nth-child(3) { animation-delay: 80ms, 2.5s; }
+  .stagger-enter > *:nth-child(4) { animation-delay: 120ms, 2.5s; }
+  .stagger-enter > *:nth-child(5) { animation-delay: 160ms, 2.5s; }
+  .stagger-enter > *:nth-child(6) { animation-delay: 200ms, 2.5s; }
+  .stagger-enter > *:nth-child(7) { animation-delay: 240ms, 2.5s; }
+  .stagger-enter > *:nth-child(8) { animation-delay: 280ms, 2.5s; }
+
+  @keyframes failVisible {
+    to { opacity: 1; transform: translateY(0) translateZ(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Fail-visible: nothing may sit at opacity 0 without motion.
+       !important because this must beat the two-animation shorthand
+       above (same layer, same specificity would otherwise lose on
+       source order for .animate-fade-up vs Tailwind's utility). */
+    .scroll-reveal,
+    .page-enter,
+    .stagger-enter > *,
+    .animate-fade-up,
+    .crossfade-enter {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    /* Blanket: any remaining decorative motion collapses to its end
+       state instantly. Spinners and skeleton pulses go static — they
+       still read as loading via their glyph/layout plus the adjacent
+       loading text, and a frozen spinner is the correct reduced-
+       motion behaviour for a status indicator that never resolves
+       by motion alone. */
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .animate-pulse {
+      animation: none !important;
+    }
+  }
 }

@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppLayout } from "@/components/app/AppLayout";
-import { DollarSign, TrendingUp, Clock, Eye, AlertCircle, ChevronRight, CheckCircle, XCircle, Film, Lock } from "lucide-react";
+import { DollarSign, Clock, Eye, AlertCircle, ChevronRight, CheckCircle, XCircle, Film, Lock, Wallet, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWallet, usePayouts, useRequestPayout } from "@/hooks/useWallet";
 import { useMySubmissions, type Submission } from "@/hooks/useSubmissions";
@@ -14,8 +14,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { Link } from "react-router-dom";
-import { ElevatedCard, ElevatedCardContent, ElevatedCardHeader, ElevatedCardTitle } from "@/components/ui/elevated-card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { SectionDivider } from "@/components/ui/section-divider";
 
 interface CampaignEarnings {
@@ -162,31 +160,64 @@ const Earnings = () => {
   // Pending estimates (unapproved clips) — shown on their own card, never
   // mixed into Total Earnings (H-10).
   const pendingEstimates = campaignEarnings.reduce((sum, c) => sum + c.pending_earnings, 0);
-
-  // Board Earnings panel: monochrome metal tiles, no coloured icons.
-  const statCards = [
-    { icon: DollarSign, label: "Total Earnings", value: `$${totalEarnings.toFixed(2)}`, bg: "bg-platinum/10", text: "text-platinum" },
-    { icon: Clock, label: "Pending", value: `$${pendingEstimates.toFixed(2)}`, bg: "bg-platinum/10", text: "text-platinum" },
-    { icon: Clock, label: "Available", value: `$${availableBalance.toFixed(2)}`, bg: "bg-platinum/10", text: "text-platinum" },
-    { icon: Clock, label: "Processing", value: `$${(wallet?.locked_earnings || 0).toFixed(2)}`, bg: "bg-platinum/10", text: "text-platinum" },
-  ];
+  // Withdrawable right now: the available balance, once it clears the
+  // $10 payout minimum. It is the same money — shown once, large, above.
+  const withdrawableAmount = availableBalance;
 
   return (
-    <AppLayout title="Earnings">
+    <AppLayout atmosphere="bg-glow-earnings">
       <div className="page-enter">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-enter">
-          {walletLoading ? Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />) : (
-            statCards.map((stat) => (
-              <div key={stat.label} className="p-5 rounded-2xl bg-matte border border-steel effect-metal-frame transition-all duration-300 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg group">
-                <div className={`p-2.5 rounded-xl ${stat.bg} w-fit mb-3 transition-transform duration-300 group-hover:scale-110`}>
-                  <stat.icon className={`h-5 w-5 ${stat.text}`} />
+        <header className="page-header">
+          <h1 className="page-header-title">Earnings</h1>
+          <p className="page-header-sub">
+            What you can withdraw now comes first. Pending clips are estimates until they are approved, so they never inflate your total.
+          </p>
+        </header>
+
+        {/* Available balance — the one number that matters most. Large,
+            first, and alone; everything else is secondary. */}
+        <section aria-label="Available balance" className="mb-4 rounded-2xl border border-line-highlight bg-elevated p-5 sm:p-7">
+          {walletLoading ? (
+            <Skeleton className="h-16 w-64 rounded-xl" />
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div className="metric">
+                  <span className="metric-value metric-value--lg">${availableBalance.toFixed(2)}</span>
+                  <span className="metric-label">Available balance</span>
                 </div>
-                <div className="text-2xl font-display font-bold mb-1">{stat.value}</div>
-                <div className="text-sm text-muted-foreground/60">{stat.label}</div>
+                <span className="status status-success"><span className="status-dot" />Withdrawable</span>
               </div>
-            ))
+              <p className="mt-3 text-sm text-muted-foreground">
+                {withdrawableAmount >= 10
+                  ? "Ready to withdraw — request a payout from a campaign below. Payouts start at $10."
+                  : withdrawableAmount > 0
+                    ? `Below the $10 payout minimum — $${(10 - withdrawableAmount).toFixed(2)} more in approved earnings to go.`
+                    : "Nothing available yet. Approved earnings appear here once a campaign's final review clears."}
+              </p>
+            </>
           )}
+        </section>
+
+        {/* Secondary figures — deliberately smaller and quieter. */}
+        <div className="data-panel mb-8">
+          <div className="grid grid-cols-3 divide-x divide-[var(--line-subtle)]">
+            <div className="metric px-4 py-4 sm:px-5">
+              {walletLoading ? <Skeleton className="h-8 w-20 rounded-lg" /> : <span className="metric-value metric-value--sm tabular-nums">${pendingEstimates.toFixed(2)}</span>}
+              <span className="metric-label">Pending</span>
+              <span className="text-xs text-ink-muted">Estimates, in review</span>
+            </div>
+            <div className="metric px-4 py-4 sm:px-5">
+              {walletLoading ? <Skeleton className="h-8 w-20 rounded-lg" /> : <span className="metric-value metric-value--sm tabular-nums">${totalEarnings.toFixed(2)}</span>}
+              <span className="metric-label">Total earned</span>
+              <span className="text-xs text-ink-muted">Approved + paid clips</span>
+            </div>
+            <div className="metric px-4 py-4 sm:px-5">
+              {walletLoading ? <Skeleton className="h-8 w-20 rounded-lg" /> : <span className="metric-value metric-value--sm tabular-nums">${(wallet?.locked_earnings || 0).toFixed(2)}</span>}
+              <span className="metric-label">Processing</span>
+              <span className="text-xs text-ink-muted">Held while a payout processes</span>
+            </div>
+          </div>
         </div>
 
         {/* How your pay is worked out */}
@@ -199,7 +230,7 @@ const Earnings = () => {
               <AlertCircle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-semibold text-yellow-500">Payment details required</p>
-                <p className="text-xs text-muted-foreground/50 mt-1">Add your payment details before requesting payouts.</p>
+                <p className="text-xs text-muted-foreground mt-1">Add your payment details before requesting payouts.</p>
                 <Button asChild size="sm" variant="outline" className="mt-3 rounded-lg border-yellow-500/20 hover:bg-yellow-500/10">
                   <Link to="/profile">Update Profile</Link>
                 </Button>
@@ -211,18 +242,25 @@ const Earnings = () => {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* My Campaigns Section */}
           <div className="lg:col-span-2 space-y-6">
-            <ElevatedCard variant="elevated" className="rounded-2xl">
-              <ElevatedCardHeader>
-                <ElevatedCardTitle className="flex items-center gap-2 section-header font-display">
+            <div className="data-panel">
+              <div className="data-panel-header">
+                <span className="data-panel-title flex items-center gap-2 text-base">
                   <Film className="h-5 w-5 text-primary" />
                   My Campaigns
-                </ElevatedCardTitle>
-              </ElevatedCardHeader>
-              <ElevatedCardContent>
+                </span>
+              </div>
+              <div className="data-panel-body">
                 {submissionsLoading ? (
                   <div className="space-y-4">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
                 ) : campaignEarnings.length === 0 ? (
-                  <EmptyState icon={Film} title="No campaigns joined yet" description="Start earning by joining a campaign and submitting clips" variant="gradient" action={{ label: "Browse Campaigns", onClick: () => window.location.href = "/campaigns" }} />
+                  <div className="empty-state">
+                    <Film className="h-8 w-8 text-ink-muted" />
+                    <p className="empty-state-title">No campaigns joined yet</p>
+                    <p className="empty-state-copy">Earnings show up here once you join a campaign and your clips are approved. Start with a campaign that matches your accounts.</p>
+                    <Button asChild className="mt-2 bg-gradient-primary hover:opacity-90 rounded-xl">
+                      <Link to="/campaigns">Browse Campaigns</Link>
+                    </Button>
+                  </div>
                 ) : (
                   <div className="space-y-3 stagger-enter">
                     {campaignEarnings.map((campaign) => {
@@ -244,7 +282,7 @@ const Earnings = () => {
                       const isFinalRejected = fsStatus === "rejected";
                       const canResend = isFinalRejected && (fs?.attempt_count ?? 1) < MAX_FINAL_ATTEMPTS;
                       const statusLabel = isRelaunchedAndPaid ? "Posting" : !fs ? "Awaiting final" : fsStatus === "submitted" ? "Under Review" : fsStatus === "approved" ? "Approved" : fsStatus === "paid" ? "Paid" : fsStatus === "rejected" ? "Rejected" : "Posting";
-                      const statusColor = isRelaunchedAndPaid ? "bg-blue-500/10 text-blue-400" : !fs ? "bg-yellow-500/10 text-yellow-400" : fsStatus === "submitted" || fsStatus === "under_review" ? "bg-yellow-500/10 text-yellow-400" : fsStatus === "approved" ? "bg-emerald-500/10 text-emerald-400" : fsStatus === "paid" ? "bg-primary/10 text-primary" : "bg-red-500/10 text-red-400";
+                      const statusClass = isRelaunchedAndPaid ? "status-info" : !fs ? "status-warning" : fsStatus === "submitted" || fsStatus === "under_review" ? "status-warning" : fsStatus === "approved" ? "status-success" : fsStatus === "paid" ? "status-neutral" : "status-error";
 
                       // Determine payout button state
                       let payoutButtonLabel = "Request Payout";
@@ -301,11 +339,11 @@ const Earnings = () => {
                       };
 
                       return (
-                        <div key={campaign.campaign_id} className="p-4 rounded-xl bg-secondary/20 border border-border/20 hover:border-platinum/30 transition-all duration-300 group">
+                        <div key={campaign.campaign_id} className="p-4 rounded-xl bg-secondary/20 border border-border/20 hover:border-line-highlight transition-all duration-300 group">
                           <div className="flex items-start justify-between mb-3">
                             <div>
                               <h4 className="font-display font-bold group-hover:text-primary transition-colors duration-200">{campaign.campaign_name}</h4>
-                              <div className="flex items-center gap-3 mt-1.5 text-sm text-muted-foreground/60">
+                              <div className="flex items-center gap-3 mt-1.5 text-sm text-muted-foreground">
                                 <span className="flex items-center gap-1"><CheckCircle className="h-3.5 w-3.5 text-emerald-400" />{isRelaunchedAndPaid ? 0 : campaign.approved_count} approved</span>
                                 {(isRelaunchedAndPaid ? false : campaign.rejected_count > 0) && <span className="flex items-center gap-1"><XCircle className="h-3.5 w-3.5 text-red-400" />{campaign.rejected_count} rejected</span>}
                                 {(isRelaunchedAndPaid ? false : campaign.pending_count > 0) && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5 text-yellow-400" />{campaign.pending_count} pending</span>}
@@ -313,7 +351,7 @@ const Earnings = () => {
                             </div>
                             <div className="text-right">
                               <div className="text-xl font-display font-bold text-primary">${isRelaunchedAndPaid ? "0.00" : campaign.total_earnings.toFixed(2)}</div>
-                              <div className="text-xs text-muted-foreground/40">{isRelaunchedAndPaid ? "0" : formatNumber(campaign.total_views)} views</div>
+                              <div className="text-xs text-ink-muted">{isRelaunchedAndPaid ? "0" : formatNumber(campaign.total_views)} views</div>
                             </div>
                           </div>
 
@@ -321,17 +359,15 @@ const Earnings = () => {
                           {!isRelaunchedAndPaid && (
                             <div className="grid grid-cols-2 gap-2 mb-3">
                               <div className="p-2 rounded-lg bg-secondary/30 border border-border/10">
-                                <div className="text-[10px] text-muted-foreground/40">Tracked Views</div>
-                                <div className="text-sm font-bold">{formatNumber(fs ? fs.tracked_views : campaign.total_views)}</div>
+                                <div className="text-[10px] text-ink-muted">Tracked Views</div>
+                                <div className="text-sm font-bold tabular-nums">{formatNumber(fs ? fs.tracked_views : campaign.total_views)}</div>
                               </div>
                               <div className="p-2 rounded-lg bg-secondary/30 border border-border/10">
-                                <div className="text-[10px] text-muted-foreground/40">Verified Views</div>
-                                <div className="text-sm font-bold">{fs && fs.verified_views != null ? formatNumber(fs.verified_views) : "Pending"}</div>
+                                <div className="text-[10px] text-ink-muted">Verified Views</div>
+                                <div className="text-sm font-bold tabular-nums">{fs && fs.verified_views != null ? formatNumber(fs.verified_views) : "Pending"}</div>
                               </div>
                             </div>
                           )}
-
-
 
                           {isFinalRejected && (
                             <div className="mt-3 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-sm">
@@ -361,17 +397,19 @@ const Earnings = () => {
                               {isCampaignLive && <Lock className="h-3.5 w-3.5 mr-1.5" />}
                               {hasPending && <Lock className="h-3.5 w-3.5 mr-1.5" />}
                               {isCampaignCompleted && !isFinalApproved && !isFinalPaid && !hasPending && <Eye className="h-3.5 w-3.5 mr-1.5" />}
+                              {requestPayout.isPending && canRequestPayout && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
                               {canRequestPayout && !requestPayout.isPending && <DollarSign className="h-3.5 w-3.5 mr-1.5" />}
                               {requestPayout.isPending && canRequestPayout ? "Requesting..." : payoutButtonLabel}
                             </Button>
                             {payoutTooltip && !canRequestPayout && !hasPending && !isFinalPaid && (
-                              <p className="text-[10px] text-muted-foreground/50 text-center mt-1.5">{payoutTooltip}</p>
+                              <p className="text-[10px] text-ink-muted text-center mt-1.5">{payoutTooltip}</p>
                             )}
                           </div>
 
                           <SectionDivider variant="line" size="sm" />
                           <div className="flex items-center justify-between">
-                            <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${statusColor}`}>
+                            <span className={`status ${statusClass}`}>
+                              <span className="status-dot" />
                               {statusLabel}
                             </span>
                             <Link to={`/campaigns/${campaign.campaign_id}`} className="text-sm text-primary/70 hover:text-primary flex items-center gap-1 group/link transition-colors duration-200">
@@ -383,37 +421,48 @@ const Earnings = () => {
                     })}
                   </div>
                 )}
-              </ElevatedCardContent>
-            </ElevatedCard>
+              </div>
+            </div>
           </div>
 
-          {/* Payout History Section */}
+          {/* Transaction history */}
           <div className="space-y-6">
-            {payouts && payouts.length > 0 && (
-              <ElevatedCard variant="spotlight" className="rounded-2xl">
-                <ElevatedCardHeader>
-                  <ElevatedCardTitle className="font-display">Recent Payouts</ElevatedCardTitle>
-                </ElevatedCardHeader>
-                <ElevatedCardContent className="space-y-2">
-                  {payouts.slice(0, 5).map((payout) => (
-                    <div key={payout.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/20 hover:bg-secondary/30 transition-all duration-200">
-                      <div>
-                        <p className="font-display font-bold">${Number(payout.amount).toFixed(2)}</p>
-                        <p className="text-xs text-muted-foreground/40">{new Date(payout.created_at).toLocaleDateString()}</p>
+            <div className="data-panel">
+              <div className="data-panel-header">
+                <span className="data-panel-title">Transaction history</span>
+              </div>
+              <div className="data-panel-body">
+                {payoutsLoading ? (
+                  <div className="space-y-2">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}</div>
+                ) : !payouts || payouts.length === 0 ? (
+                  <div className="empty-state">
+                    <Wallet className="h-8 w-8 text-ink-muted" />
+                    <p className="empty-state-title">No payouts yet</p>
+                    <p className="empty-state-copy">Payouts you request appear here with their status — pending, approved or paid. Request your first payout from an approved campaign above.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {payouts.slice(0, 5).map((payout) => (
+                      <div key={payout.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/20 hover:bg-secondary/30 transition-all duration-200">
+                        <div>
+                          <p className="font-display font-bold tabular-nums">${Number(payout.amount).toFixed(2)}</p>
+                          <p className="text-xs text-ink-muted">{new Date(payout.created_at).toLocaleDateString()}</p>
+                        </div>
+                        <span className={`status capitalize ${
+                          payout.status === "paid" ? "status-success" :
+                          payout.status === "approved" ? "status-info" :
+                          payout.status === "pending" ? "status-warning" :
+                          "status-error"
+                        }`}>
+                          <span className="status-dot" />
+                          {payout.status}
+                        </span>
                       </div>
-                      <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize ${
-                        payout.status === "paid" ? "bg-emerald-500/10 text-emerald-400" :
-                        payout.status === "approved" ? "bg-blue-500/10 text-blue-400" :
-                        payout.status === "pending" ? "bg-yellow-500/10 text-yellow-400" :
-                        "bg-red-500/10 text-red-400"
-                      }`}>
-                        {payout.status}
-                      </span>
-                    </div>
-                  ))}
-                </ElevatedCardContent>
-              </ElevatedCard>
-            )}
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -435,7 +484,7 @@ const Earnings = () => {
           </div>
           <DialogFooter>
             <Button onClick={submitPayout} disabled={requestPayout.isPending} className="w-full bg-gradient-primary">
-              {requestPayout.isPending ? "Requesting..." : "Confirm Payout Request"}
+              {requestPayout.isPending ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Requesting...</>) : "Confirm Payout Request"}
             </Button>
           </DialogFooter>
         </DialogContent>

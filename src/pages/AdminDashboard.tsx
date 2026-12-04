@@ -159,32 +159,34 @@ const AdminDashboard = () => {
         ) : (
         <>
         {/* Header Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-          <div>
-            <h2 className="text-2xl font-display font-bold">Platform Overview</h2>
-            <p className="text-muted-foreground">Monitor platform health, finances, and operations</p>
-          </div>
-          <div className="flex gap-2">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={handleRefreshViews}
-              disabled={isRefreshing}
-              className="rounded-xl border-border/30 hover:border-platinum/40"
-            >
-              <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-              Refresh All Views
-            </Button>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={handleExportAnalytics}
-              disabled={!analyticsData}
-              className="rounded-xl border-border/30 hover:border-platinum/40"
-            >
-              <Download className="h-4 w-4 mr-2" />
-              Export Analytics
-            </Button>
+        <div className="page-header">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="page-header-title font-display">Platform Overview</h2>
+              <p className="page-header-sub">Monitor platform health, finances, and operations</p>
+            </div>
+            <div className="page-header-actions">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRefreshViews}
+                disabled={isRefreshing}
+                className="rounded-xl border-line hover:border-line-highlight"
+              >
+                <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+                Refresh All Views
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportAnalytics}
+                disabled={!analyticsData}
+                className="rounded-xl border-line hover:border-line-highlight"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Export Analytics
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -285,7 +287,7 @@ const AdminDashboard = () => {
 
         {/* Recent Activity */}
         <div className="grid md:grid-cols-2 gap-6">
-          <div className="p-6 rounded-2xl bg-matte border border-border/30">
+          <div className="data-panel p-6">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-display font-bold">Recent Submissions</h3>
               <Link to="/admin/submissions" className="text-sm text-primary hover:underline">View all</Link>
@@ -294,13 +296,15 @@ const AdminDashboard = () => {
               {isLoading ? (
                 Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-12 rounded-xl" />)
               ) : pendingSubmissions.length === 0 ? (
-                <div className="text-center py-6 text-muted-foreground">
-                  <CheckCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">All caught up!</p>
+                <div className="empty-state">
+                  <CheckCircle className="h-8 w-8 text-emerald-400" />
+                  <p className="empty-state-title">All caught up!</p>
+                  <p className="empty-state-copy">New submissions awaiting review will appear here.</p>
+                  <Link to="/admin/submissions" className="text-sm text-primary hover:underline font-medium">Review all submissions</Link>
                 </div>
               ) : (
                 pendingSubmissions.slice(0, 5).map((sub) => (
-                  <div key={sub.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition-colors">
+                  <div key={sub.id} className="flex items-center justify-between p-3 rounded-xl bg-raised hover:bg-raised transition-colors">
                     <div className="flex items-center gap-3">
                       <AlertCircle className="h-4 w-4 text-amber-500" />
                       <div>
@@ -308,14 +312,14 @@ const AdminDashboard = () => {
                         <p className="text-xs text-muted-foreground">{sub.campaign?.name}</p>
                       </div>
                     </div>
-                    <span className="text-xs px-2 py-1 rounded-lg bg-amber-500/10 text-amber-400 backdrop-blur-sm">Pending</span>
+                    <span className="status status-warning"><span className="status-dot" />Pending</span>
                   </div>
                 ))
               )}
             </div>
           </div>
 
-          <div className="p-6 rounded-2xl bg-matte border border-border/30">
+          <div className="data-panel p-6">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-display font-bold">Pending Payouts</h3>
               <Link to="/admin/payouts" className="text-sm text-primary hover:underline">View all</Link>
@@ -324,13 +328,15 @@ const AdminDashboard = () => {
               {isLoading ? (
                 Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-12 rounded-xl" />)
               ) : pendingPayouts.length === 0 ? (
-                <div className="text-center py-6 text-muted-foreground">
-                  <CheckCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">No pending payouts</p>
+                <div className="empty-state">
+                  <CheckCircle className="h-8 w-8 text-emerald-400" />
+                  <p className="empty-state-title">No pending payouts</p>
+                  <p className="empty-state-copy">Creators' payout requests will queue here for approval.</p>
+                  <Link to="/admin/payouts" className="text-sm text-primary hover:underline font-medium">View payout queues</Link>
                 </div>
               ) : (
                 pendingPayouts.slice(0, 5).map((payout) => (
-                  <div key={payout.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition-colors">
+                  <div key={payout.id} className="flex items-center justify-between p-3 rounded-xl bg-raised hover:bg-raised transition-colors">
                     <div className="flex items-center gap-3">
                       <Clock className="h-4 w-4 text-amber-500" />
                       <div>
@@ -378,7 +384,7 @@ function StatCard({
   }[variant];
 
   return (
-    <div className="group p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+    <div className="group p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
       <div className={`p-2 rounded-xl ${iconBg} w-fit mb-3`}>
         <Icon className={`h-5 w-5 ${iconColor} group-hover:scale-110 transition-all duration-300`} />
       </div>
@@ -405,8 +411,8 @@ function QuickActionCard({
   return (
     <Link 
       to={to} 
-      className={`group p-5 rounded-2xl bg-matte border transition-all duration-300 hover:scale-[1.02] hover:shadow-lg flex items-center justify-between ${
-        highlight ? "border-amber-500/50 hover:border-amber-500 hover:shadow-amber-500/10" : "border-border/30 hover:border-platinum/40"
+      className={`group p-5 rounded-2xl bg-elevated border transition-all duration-300 hover:scale-[1.02] hover:shadow-lg flex items-center justify-between ${
+        highlight ? "border-amber-500/50 hover:border-amber-500 hover:shadow-amber-500/10" : "border-line hover:border-line-highlight"
       }`}
     >
       <div className="flex items-center gap-4">

@@ -50,23 +50,27 @@ export function TrustPipeline() {
   const stepsRef = useScrollReveal();
 
   return (
-    <section id="how-we-verify" className="py-24 sm:py-32 px-4 relative">
-      <div className="container relative max-w-5xl">
-        <div ref={headerRef} className="scroll-reveal text-center mb-14">
-          <span className="type-eyebrow mb-4 block">
+    <section id="how-we-verify" className="bg-glow-verify section-pad relative">
+      <div className="container relative content-standard">
+        <div ref={headerRef} className="scroll-reveal section-intro section-intro--center">
+          <span className="section-intro-eyebrow block">
             How we verify
           </span>
-          <h2 className="type-h2 mb-4">
+          <h2 className="section-intro-title">
             Views you can trust
           </h2>
-          <p className="text-muted-foreground max-w-xl mx-auto text-sm sm:text-base">
+          <p className="section-intro-copy">
             Brands pay for verified views, so verification is the product. Here is exactly what happens to every clip.
           </p>
         </div>
 
-        <div ref={stepsRef} className="scroll-reveal grid md:grid-cols-3 gap-4 mb-4">
+        {/* The 3-stage process, exactly as the product runs it. No animated
+            progress is shown here because there is no live submission state
+            on a public page to drive it. */}
+        <div ref={stepsRef} className="scroll-reveal">
+        <ol className="grid md:grid-cols-3 gap-4 mb-4">
           {steps.map((step, i) => (
-            <div key={step.title} className="relative rounded-2xl border border-border/30 bg-card/50 p-6">
+            <li key={step.title} className="relative rounded-2xl border border-border/30 bg-card/50 p-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-platinum/10">
                   <step.icon className="h-5 w-5 text-platinum" />
@@ -76,10 +80,11 @@ export function TrustPipeline() {
               <h3 className="font-display text-xl font-bold mb-2">{step.title}</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">{step.text}</p>
               {i < steps.length - 1 && (
-                <div className="hidden md:block absolute top-1/2 -right-3 z-10 h-px w-6 bg-platinum/40" />
+                <div className="hidden md:block absolute top-1/2 -right-3 z-10 h-px w-6 bg-platinum/40" aria-hidden="true" />
               )}
-            </div>
+            </li>
           ))}
+        </ol>
         </div>
 
         {/* Assurances — a separate idea from the 3 steps above, so it gets

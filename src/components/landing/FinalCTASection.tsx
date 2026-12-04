@@ -9,8 +9,10 @@ const FinalCTASection = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement
     const revealRef = useScrollReveal();
 
     return (
-      <section ref={ref} className="py-24 sm:py-32 px-4 relative overflow-hidden" {...props}>
-        <div className="container relative z-10 max-w-5xl">
+      <section ref={ref} className="section-pad-roomy relative overflow-hidden" {...props}>
+        {/* Animated light layer (final CTA only, per the foundation engine). */}
+        <div aria-hidden="true" className="bg-glow-layer animate-glow-drift bg-glow-cta" />
+        <div className="container relative z-10 content-standard">
           <div
             ref={revealRef}
             className="scroll-reveal effect-metal-frame rounded-3xl bg-card p-10 sm:p-16 text-center relative overflow-hidden"
@@ -27,9 +29,11 @@ const FinalCTASection = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement
               </p>
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                {/* Featured action: the only chrome-flow surface in the
+                    final CTA. The Brand button stays plain secondary. */}
                 <button
                   onClick={() => navigate("/auth")}
-                  className="btn-primary btn-shimmer w-full sm:w-auto"
+                  className="btn-primary chrome-flow w-full sm:w-auto"
                 >
                   I&apos;m a Creator
                   <ArrowRight className="h-4 w-4" />

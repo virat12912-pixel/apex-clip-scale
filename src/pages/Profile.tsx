@@ -11,7 +11,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useCreatorStats } from "@/hooks/useStats";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
-import { ElevatedCard, ElevatedCardContent, ElevatedCardHeader, ElevatedCardTitle } from "@/components/ui/elevated-card";
 import { SectionDivider } from "@/components/ui/section-divider";
 import { ErrorState } from "@/components/ui/ErrorState";
 
@@ -145,9 +144,6 @@ const Profile = () => {
             {/* Animated gradient background */}
             <div className="absolute inset-0 texture-concrete" />
             <div className="absolute inset-0 bg-gradient-to-t from-obsidian/80 via-transparent to-obsidian/40" />
-            <div className="absolute inset-0 texture-mesh opacity-50" />
-            <div className="absolute top-4 right-8 w-32 h-32 bg-primary/15 rounded-full blur-[60px]" />
-            <div className="absolute bottom-4 left-16 w-20 h-20 bg-primary/10 rounded-full blur-[40px] float" />
           </div>
           <div className="absolute -bottom-16 left-6 flex items-end gap-4">
             {/* M-15: the avatar is a real button with an accessible name so
@@ -188,21 +184,21 @@ const Profile = () => {
 
         <div className="mt-20 grid lg:grid-cols-3 gap-6 stagger-enter">
           <div className="lg:col-span-2 space-y-6">
-            <ElevatedCard variant="elevated" className="rounded-2xl">
-              <ElevatedCardHeader>
-                <ElevatedCardTitle className="section-header font-display">Profile Information</ElevatedCardTitle>
-              </ElevatedCardHeader>
-              <ElevatedCardContent className="space-y-4">
+            <div className="data-panel">
+              <div className="data-panel-header">
+                <span className="data-panel-title text-base">Profile Information</span>
+              </div>
+              <div className="data-panel-body space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-muted-foreground/60">Full Name</Label>
+                  <Label className="text-muted-foreground">Full Name</Label>
                   <Input value={formData.full_name} onChange={(e) => setFormData({...formData, full_name: e.target.value})} disabled={!isEditing} className="h-12 bg-matte border-border/30 rounded-xl" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-muted-foreground/60">Email</Label>
+                  <Label className="text-muted-foreground">Email</Label>
                   <Input value={profile?.email || ""} disabled className="h-12 bg-matte border-border/30 rounded-xl" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-muted-foreground/60">Bio</Label>
+                  <Label className="text-muted-foreground">Bio</Label>
                   <Textarea value={formData.bio} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-matte border-border/30 rounded-xl resize-none" />
                 </div>
                 
@@ -214,7 +210,7 @@ const Profile = () => {
                   </h3>
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label className="text-muted-foreground/60">Payout Method</Label>
+                      <Label className="text-muted-foreground">Payout Method</Label>
                       <Select value={formData.payout_method} onValueChange={(value) => setFormData({...formData, payout_method: value})} disabled={!isEditing}>
                         <SelectTrigger className="h-12 bg-matte border-border/30 rounded-xl"><SelectValue /></SelectTrigger>
                         <SelectContent>
@@ -225,28 +221,28 @@ const Profile = () => {
                     </div>
                     {formData.payout_method === "paypal" && (
                       <div className="space-y-2">
-                        <Label className="text-muted-foreground/60">PayPal Email</Label>
+                        <Label className="text-muted-foreground">PayPal Email</Label>
                         <Input value={formData.payout_email} onChange={(e) => handleEmailChange(e.target.value)} disabled={!isEditing} placeholder="your@paypal.email" className={`h-12 bg-matte border-border/30 rounded-xl ${emailError ? "border-destructive" : ""}`} />
                         {emailError && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{emailError}</p>}
                       </div>
                     )}
                     {formData.payout_method === "usdc_solana" && (
                       <div className="space-y-2">
-                        <Label className="text-muted-foreground/60">Solana Wallet Address</Label>
+                        <Label className="text-muted-foreground">Solana Wallet Address</Label>
                         <Input value={formData.solana_wallet_address} onChange={(e) => handleWalletChange(e.target.value)} disabled={!isEditing} placeholder="Your Solana wallet address" className={`h-12 bg-matte border-border/30 rounded-xl font-mono text-sm ${walletError ? "border-destructive" : ""}`} />
                         {walletError && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{walletError}</p>}
                       </div>
                     )}
                   </div>
                 </div>
-              </ElevatedCardContent>
-            </ElevatedCard>
+              </div>
+            </div>
 
-            <ElevatedCard variant="glass" className="rounded-2xl">
-              <ElevatedCardHeader>
-                <ElevatedCardTitle className="section-header font-display">Stats</ElevatedCardTitle>
-              </ElevatedCardHeader>
-              <ElevatedCardContent>
+            <div className="data-panel">
+              <div className="data-panel-header">
+                <span className="data-panel-title text-base">Stats</span>
+              </div>
+              <div className="data-panel-body">
                 {statsError ? (
                   <ErrorState
                     title="Couldn't load your stats"
@@ -258,37 +254,37 @@ const Profile = () => {
                     {statItems.map((stat) => (
                       <div key={stat.label} className="text-center p-4 rounded-xl bg-secondary/20 border border-border/15 transition-all duration-300 hover:border-platinum/30 hover:-translate-y-0.5 group">
                         <div className="text-2xl font-display font-bold text-primary transition-all duration-300 group-hover:scale-105">{stat.value}</div>
-                        <div className="text-sm text-muted-foreground/50">{stat.label}</div>
+                        <div className="text-sm text-ink-muted">{stat.label}</div>
                       </div>
                     ))}
                   </div>
                 )}
-              </ElevatedCardContent>
-            </ElevatedCard>
+              </div>
+            </div>
           </div>
 
           <div className="space-y-6">
-            <ElevatedCard variant="spotlight" className="rounded-2xl">
-              <ElevatedCardHeader>
-                <ElevatedCardTitle className="font-display">Account Info</ElevatedCardTitle>
-              </ElevatedCardHeader>
-              <ElevatedCardContent className="space-y-4">
+            <div className="data-panel">
+              <div className="data-panel-header">
+                <span className="data-panel-title">Account Info</span>
+              </div>
+              <div className="data-panel-body space-y-4">
                 <div className="flex items-center gap-3 text-sm group">
                   <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><User className="h-4 w-4 text-primary" /></div>
                   <div>
-                    <div className="text-muted-foreground/50 text-xs">Role</div>
+                    <div className="text-ink-muted text-xs">Role</div>
                     <div className="font-display font-bold capitalize">{role}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-sm group">
                   <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><Mail className="h-4 w-4 text-primary" /></div>
                   <div>
-                    <div className="text-muted-foreground/50 text-xs">Email</div>
+                    <div className="text-ink-muted text-xs">Email</div>
                     <div className="font-semibold">{profile?.email}</div>
                   </div>
                 </div>
-              </ElevatedCardContent>
-            </ElevatedCard>
+              </div>
+            </div>
           </div>
         </div>
       </div>

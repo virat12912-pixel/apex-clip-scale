@@ -5,6 +5,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useAllBrandApplications, useUpdateBrandApplication } from "@/hooks/useBrandApplications";
 import { CheckCircle, XCircle, Clock, Building2, Mail } from "lucide-react";
 import { useState } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +20,7 @@ import {
 import { format } from "date-fns";
 
 const AdminBrands = () => {
-  const { data: applications, isLoading } = useAllBrandApplications();
+  const { data: applications, isLoading, isError, refetch } = useAllBrandApplications();
   const updateApplication = useUpdateBrandApplication();
   const { toast } = useToast();
   // P2-12: Approve/Reject upgrades or refuses a brand role — confirm first.
@@ -53,23 +55,37 @@ const AdminBrands = () => {
   return (
     <AppLayout title="Brand Applications">
       <div className="page-enter">
+        {/* Page header */}
+        <div className="page-header">
+          <h1 className="page-header-title font-display">Brand Applications</h1>
+          <p className="page-header-sub">Approve a brand to upgrade its account so it can launch campaigns. Rejection is final for that application.</p>
+        </div>
+
+        {isError ? (
+          <ErrorState
+            title="Couldn't load brand applications"
+            message="Applications couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetch()}
+          />
+        ) : (
+        <>
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-4 mb-8 stagger-enter">
-          <div className="p-4 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
-            <div className="text-2xl font-display font-bold text-primary">{pendingApps.length}</div>
-            <div className="text-sm text-muted-foreground">Pending</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 stagger-enter">
+          <div className="metric p-4 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+            <div className="metric-value text-primary">{pendingApps.length}</div>
+            <div className="metric-label">Pending</div>
           </div>
-          <div className="p-4 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
-            <div className="text-2xl font-display font-bold text-emerald-400">
+          <div className="metric p-4 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+            <div className="metric-value text-emerald-400">
               {applications?.filter((a) => a.status === "approved").length || 0}
             </div>
-            <div className="text-sm text-muted-foreground">Approved</div>
+            <div className="metric-label">Approved</div>
           </div>
-          <div className="p-4 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
-            <div className="text-2xl font-display font-bold text-red-400">
+          <div className="metric p-4 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+            <div className="metric-value text-red-400">
               {applications?.filter((a) => a.status === "rejected").length || 0}
             </div>
-            <div className="text-sm text-muted-foreground">Rejected</div>
+            <div className="metric-label">Rejected</div>
           </div>
         </div>
 
@@ -83,16 +99,25 @@ const AdminBrands = () => {
               ))}
             </div>
           ) : pendingApps.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center">
-              <Clock className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <p className="text-muted-foreground">No pending applications</p>
-            </div>
+            <EmptyState
+              icon={Clock}
+              title="No pending applications"
+              description="New brand applications will appear here for review."
+              action={
+                processedApps.length > 0
+                  ? {
+                      label: "View processed applications",
+                      onClick: () => document.getElementById("processed-applications")?.scrollIntoView({ behavior: "smooth" }),
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <div className="space-y-4 stagger-enter">
               {pendingApps.map((app) => (
                 <div
                   key={app.id}
-                  className="p-6 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                  className="p-6 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-4">
@@ -107,12 +132,13 @@ const AdminBrands = () => {
                         </div>
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-lg text-xs bg-primary/10 text-primary backdrop-blur-sm">
+                    <span className="status status-warning">
+                      <span className="status-dot" />
                       Pending
                     </span>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-secondary/20 border border-border/15 mb-4">
+                  <div className="p-4 rounded-xl bg-raised border border-line-subtle mb-4">
                     <div className="text-sm text-muted-foreground mb-1">Campaign Goals</div>
                     <p className="text-sm">{app.campaign_goals}</p>
                   </div>
@@ -127,7 +153,7 @@ const AdminBrands = () => {
                         variant="outline"
                         onClick={() => setPendingAction({ id: app.id, userId: app.user_id, status: "rejected", company: app.company_name })}
                         disabled={updateApplication.isPending}
-                        className="text-red-400 hover:text-red-300 rounded-xl border-border/30"
+                        className="text-red-400 hover:text-red-300 rounded-xl border-line"
                       >
                         <XCircle className="h-4 w-4 mr-1" />
                         Reject
@@ -151,13 +177,13 @@ const AdminBrands = () => {
 
         {/* Processed Applications */}
         {processedApps.length > 0 && (
-          <div>
+          <div id="processed-applications">
             <h2 className="text-lg font-display font-bold mb-4">Processed Applications</h2>
             <div className="space-y-3 stagger-enter">
               {processedApps.map((app) => (
                 <div
                   key={app.id}
-                  className="p-4 rounded-2xl bg-matte border border-border/30 flex items-center justify-between hover:border-platinum/30 transition-all duration-300"
+                  className="p-4 rounded-2xl bg-elevated border border-line flex items-center justify-between hover:border-line-highlight transition-all duration-300"
                 >
                   <div className="flex items-center gap-3">
                     <div
@@ -191,6 +217,8 @@ const AdminBrands = () => {
               ))}
             </div>
           </div>
+        )}
+        </>
         )}
       </div>
       <AlertDialog open={pendingAction !== null} onOpenChange={(open) => { if (!open) setPendingAction(null); }}>

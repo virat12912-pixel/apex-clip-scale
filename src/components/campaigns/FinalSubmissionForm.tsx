@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useFinalSubmission, useCreateFinalSubmission, useResubmitFinalSubmission, MAX_FINAL_ATTEMPTS, uploadFinalSubmissionScreenshot, getFinalSubmissionFilePath, FinalSubmission } from "@/hooks/useFinalSubmissions";
 import { FinalSubmissionTimeline } from "./FinalSubmissionTimeline";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingLine } from "@/components/ui/loading";
 import { validateClipUrl, SocialPlatform } from "@/lib/urlValidation";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -38,12 +40,13 @@ function useRefreshedSignedUrl(url: string | null): string | null {
   return playableUrl;
 }
 
-function RecordingUploader({ label, onUpload, onRemove, uploading, url }: {
+function RecordingUploader({ label, onUpload, onRemove, uploading, url, error }: {
   label: string;
   onUpload: (file: File) => void;
   onRemove: () => void;
   uploading: boolean;
   url: string | null;
+  error?: string | null;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const playableUrl = useRefreshedSignedUrl(url);
@@ -74,16 +77,18 @@ function RecordingUploader({ label, onUpload, onRemove, uploading, url }: {
           <span className="text-xs">{uploading ? "Uploading..." : "Upload screen recording"}</span>
         </button>
       )}
+      {error && <p role="alert" className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3 shrink-0" />{error}</p>}
     </div>
   );
 }
 
-function ImageUploader({ label, onUpload, onRemove, uploading, url }: {
+function ImageUploader({ label, onUpload, onRemove, uploading, url, error }: {
   label: string;
   onUpload: (file: File) => void;
   onRemove: () => void;
   uploading: boolean;
   url: string | null;
+  error?: string | null;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const playableUrl = useRefreshedSignedUrl(url);
@@ -114,6 +119,7 @@ function ImageUploader({ label, onUpload, onRemove, uploading, url }: {
           <span className="text-xs">{uploading ? "Uploading..." : "Upload screenshot"}</span>
         </button>
       )}
+      {error && <p role="alert" className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3 shrink-0" />{error}</p>}
     </div>
   );
 }
@@ -147,12 +153,23 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
   const [videosDeleted, setVideosDeleted] = useState(false);
   const [contentIsOriginal, setContentIsOriginal] = useState(false);
   const [uploading, setUploading] = useState<Record<string, boolean>>({});
+  // Inline per-field validation (P0-2 remainder): errors live next to the
+  // field that caused them, not only in a submit-time toast.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // Upload failures, keyed by uploader label, shown under that uploader.
+  const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
+  // Submit failure banner (cleared on the next attempt).
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Set ONLY after create/resubmit mutateAsync resolves — i.e. after the
+  // backend confirms the submission. Never shown speculatively.
+  const [justSubmitted, setJustSubmitted] = useState(false);
 
   // P0-2 (partial): a skeleton while the existing submission loads —
   // the old `return null` left a blank page that read as broken.
   if (isLoading) {
     return (
-      <div className="p-6 rounded-2xl bg-matte border border-steel effect-metal-frame space-y-6" aria-busy="true">
+      <div className="data-panel" aria-busy="true"><div className="data-panel-body space-y-6">
+        <LoadingLine />
         <div className="flex items-center gap-3">
           <Skeleton className="h-10 w-10 rounded-xl" />
           <div className="space-y-2">
@@ -161,14 +178,14 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
           </div>
         </div>
         {[0, 1, 2].map((i) => (
-          <div key={i} className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-3">
+          <div key={i} className={`p-4 rounded-xl bg-raised border space-y-3 ${fieldErrors[`videoLink${i + 1}`] ? "border-destructive/40" : "border-line"}`}>
             <Skeleton className="h-4 w-48" />
             <Skeleton className="h-12 w-full rounded-xl" />
             <Skeleton className="h-32 w-full rounded-lg" />
           </div>
         ))}
         <Skeleton className="h-12 w-full rounded-xl" />
-      </div>
+      </div></div>
     );
   }
 
@@ -199,11 +216,15 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
       return;
     }
     setUploading(p => ({ ...p, [label]: true }));
+    setUploadErrors(p => ({ ...p, [label]: "" }));
     try {
       const url = await uploadFinalSubmissionScreenshot(user.id, campaignId, file, label);
       setter(url);
+      setFieldErrors(p => ({ ...p, [label]: "" }));
     } catch (err: unknown) {
-      toast({ title: "Upload failed", description: err instanceof Error ? err.message : "Upload failed", variant: "destructive" });
+      const message = err instanceof Error ? err.message : "Upload failed";
+      setUploadErrors(p => ({ ...p, [label]: message }));
+      toast({ title: "Upload failed", description: message, variant: "destructive" });
     } finally {
       setUploading(p => ({ ...p, [label]: false }));
     }
@@ -221,32 +242,30 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
   };
 
   const handleSubmit = async () => {
-    const linkErrors = [videoLink1, videoLink2, videoLink3]
-      .map((link, i) => validateVideoLink(link, i + 1))
-      .filter((e): e is string => e !== null);
-    if (linkErrors.length > 0) {
-      toast({ title: "Invalid video links", description: linkErrors.join(" "), variant: "destructive" });
-      return;
-    }
-    if (!videoScreenshot1 || !videoScreenshot2 || !videoScreenshot3) {
-      toast({ title: "Please upload screen recordings for all 3 videos", variant: "destructive" });
-      return;
-    }
-    if (!accountScreenshot) {
-      toast({ title: "Please upload the account analytics recording", variant: "destructive" });
-      return;
-    }
-    if (!demographicsScreenshot) {
-      toast({ title: "Demographics screenshot required", description: "Upload the demographics screenshot — payouts are verified against it.", variant: "destructive" });
-      return;
-    }
+    // Validate every field up front and pin each error to its field.
+    const errors: Record<string, string> = {};
+    [videoLink1, videoLink2, videoLink3].forEach((link, i) => {
+      const err = validateVideoLink(link, i + 1);
+      if (err) errors[`videoLink${i + 1}`] = err;
+    });
+    if (!videoScreenshot1) errors.recording1 = "Upload the analytics screen recording for Video 1.";
+    if (!videoScreenshot2) errors.recording2 = "Upload the analytics screen recording for Video 2.";
+    if (!videoScreenshot3) errors.recording3 = "Upload the analytics screen recording for Video 3.";
+    if (!accountScreenshot) errors.accountAnalytics = "Upload the account analytics screen recording.";
+    if (!demographicsScreenshot) errors.demographics = "Upload the demographics screenshot — payouts are verified against it.";
     const followers = Number(followersCount);
     if (!Number.isFinite(followers) || followers < 0 || !Number.isInteger(followers)) {
-      toast({ title: "Followers count required", description: "Enter your current follower count (0 or more).", variant: "destructive" });
-      return;
+      errors.followers = "Enter your current follower count (0 or more).";
     }
     if (!contentIsOriginal) {
-      toast({ title: "Originality attestation required", description: "Confirm the content is original to submit.", variant: "destructive" });
+      errors.originality = "Confirm the content is original to submit.";
+    }
+    // Drop cleared entries so fixed fields lose their error styling.
+    Object.keys(errors).forEach((k) => { if (!errors[k]) delete errors[k]; });
+    setFieldErrors(errors);
+    setSubmitError(null);
+    if (Object.keys(errors).length > 0) {
+      toast({ title: "Check the highlighted fields", description: "Some required details are missing or invalid — see the notes under each field.", variant: "destructive" });
       return;
     }
 
@@ -265,6 +284,7 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
           content_is_original: contentIsOriginal,
         });
         toast({ title: "Analytics resent!", description: "Your submission is back under review." });
+        setJustSubmitted(true);
         return;
       }
       await createFinalSubmission.mutateAsync({
@@ -284,18 +304,69 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         tracked_views: trackedViews,
       });
       toast({ title: "Final submission sent!", description: "Your submission is now under review." });
+      setJustSubmitted(true);
     } catch (err: unknown) {
-      toast({ title: "Submission failed", description: err instanceof Error ? err.message : "Submission failed", variant: "destructive" });
+      const message = err instanceof Error ? err.message : "Submission failed";
+      setSubmitError(message);
+      toast({ title: "Submission failed", description: message, variant: "destructive" });
     }
   };
+
+  // Success state — shown only after the mutation resolved, i.e. the
+  // backend confirmed the submission. The locked view takes over on the
+  // next load, once the saved submission is refetched.
+  if (justSubmitted) {
+    return (
+      <div className="data-panel">
+        <div className="data-panel-body space-y-4">
+          <div className="flex items-start gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+            <CheckCircle className="h-6 w-6 text-emerald-400 mt-0.5 shrink-0" />
+            <div>
+              <h3 className="font-display font-bold text-emerald-400">Final submission sent</h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Your report is saved and under review. You will see the decision on the Earnings page once an admin checks it — nothing more to do here.
+              </p>
+            </div>
+          </div>
+          <FinalSubmissionTimeline status="submitted" />
+          <div className="flex flex-wrap gap-2">
+            <Button asChild className="bg-gradient-primary hover:opacity-90 rounded-xl font-display font-bold">
+              <Link to="/earnings">View Earnings</Link>
+            </Button>
+            <Button variant="outline" asChild className="rounded-xl border-line-highlight">
+              <Link to={`/campaigns/${campaignId}`}>Back to campaign</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // If already submitted, show locked view (unless rejected with attempts left)
   if (existing && !canResubmit) {
     return <LockedFinalSubmission submission={existing} />;
   }
 
+  // Step progress, derived from what is actually filled in — never
+  // claimed ahead of the data.
+  const step1Done =
+    [videoLink1, videoLink2, videoLink3].every((link, i) => validateVideoLink(link, i + 1) === null) &&
+    !!videoScreenshot1 && !!videoScreenshot2 && !!videoScreenshot3;
+  const followersValid = (() => {
+    const n = Number(followersCount);
+    return Number.isFinite(n) && n >= 0 && Number.isInteger(n);
+  })();
+  const step2Done =
+    !!accountScreenshot && !!demographicsScreenshot && followersValid && contentIsOriginal;
+  const steps = [
+    { label: "Upload", done: step1Done, active: !step1Done },
+    { label: "Details", done: step2Done, active: step1Done && !step2Done },
+    { label: "Review", done: false, active: step1Done && step2Done },
+  ];
+
   return (
-    <div className="p-6 rounded-2xl bg-matte border border-steel effect-metal-frame space-y-6">
+    <div className="data-panel">
+      <div className="data-panel-body space-y-6">
       <div className="flex items-center gap-3">
         <div className="p-2.5 rounded-xl bg-primary/10">
           <CheckCircle className="h-5 w-5 text-primary" />
@@ -317,15 +388,17 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         </div>
       )}
 
-      {/* Upload Studio steps — this form is step 1 (upload); details and
-          review happen in the same flow below. */}
-      <ol className="flex items-center gap-2 text-xs font-semibold">
-        {["Upload", "Details", "Review"].map((step, i) => (
-          <li key={step} className="flex items-center gap-2">
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full ${i === 0 ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>
-              {i + 1}
+      {/* Upload Studio steps — each step lights up only when its part of
+          the form is actually complete. Review is the submit below. */}
+      <ol className="flex items-center gap-2 text-xs font-semibold" aria-label="Submission progress">
+        {steps.map((step, i) => (
+          <li key={step.label} className="flex items-center gap-2" aria-current={step.active ? "step" : undefined}>
+            <span className={`flex h-6 w-6 items-center justify-center rounded-full ${
+              step.done ? "bg-emerald-500/15 text-emerald-400" : step.active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
+            }`}>
+              {step.done ? <CheckCircle className="h-4 w-4" /> : i + 1}
             </span>
-            <span className={i === 0 ? "text-foreground" : "text-muted-foreground"}>{step}</span>
+            <span className={step.done || step.active ? "text-foreground" : "text-muted-foreground"}>{step.label}</span>
             {i < 2 && <span className="h-px w-6 bg-border" aria-hidden="true" />}
           </li>
         ))}
@@ -343,28 +416,46 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
           { val: videoLink2, set: setVideoLink2, ss: videoScreenshot2, setSs: setVideoScreenshot2, label: "video-2", ordinal: "Second best clip" },
           { val: videoLink3, set: setVideoLink3, ss: videoScreenshot3, setSs: setVideoScreenshot3, label: "video-3", ordinal: "Third best clip" },
         ].map((v, i) => (
-          <div key={i} className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-3">
+          <div key={i} className={`p-4 rounded-xl bg-raised border space-y-3 ${fieldErrors[`videoLink${i + 1}`] ? "border-destructive/40" : "border-line"}`}>
             <div className="flex items-center gap-2">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-platinum/15 font-display text-xs font-bold text-platinum">
                 {i + 1}
               </span>
               <Label className="text-xs font-semibold">Video {i + 1} — {v.ordinal}</Label>
             </div>
-            <Input placeholder="https://tiktok.com/..." value={v.val} onChange={(e) => v.set(e.target.value)} className="bg-secondary border-border" aria-label={`Video ${i + 1} link, ${v.ordinal}`} />
+            <Input
+              placeholder="https://tiktok.com/..."
+              value={v.val}
+              onChange={(e) => { v.set(e.target.value); setFieldErrors(p => ({ ...p, [`videoLink${i + 1}`]: "" })); }}
+              onBlur={() => {
+                const err = validateVideoLink(v.val, i + 1);
+                setFieldErrors(p => ({ ...p, [`videoLink${i + 1}`]: err || "" }));
+              }}
+              className={`bg-secondary border-border ${fieldErrors[`videoLink${i + 1}`] ? "border-destructive" : ""}`}
+              aria-label={`Video ${i + 1} link, ${v.ordinal}`}
+              aria-invalid={!!fieldErrors[`videoLink${i + 1}`]}
+              aria-describedby={fieldErrors[`videoLink${i + 1}`] ? `video-link-${i + 1}-error` : undefined}
+            />
+            {fieldErrors[`videoLink${i + 1}`] && (
+              <p id={`video-link-${i + 1}-error`} role="alert" className="text-xs text-destructive flex items-center gap-1">
+                <AlertCircle className="h-3 w-3 shrink-0" />{fieldErrors[`videoLink${i + 1}`]}
+              </p>
+            )}
             {v.val.trim() ? (
               <a href={v.val.trim()} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-xs text-platinum hover:underline truncate">
                 <Link2 className="h-3 w-3 shrink-0" />
                 <span className="truncate">{v.val.trim()}</span>
               </a>
             ) : (
-              <p className="text-xs text-muted-foreground/50">Paste the clip link above — it shows here, next to its recording.</p>
+              <p className="text-xs text-ink-muted">Paste the clip link above — it shows here, next to its recording.</p>
             )}
             <RecordingUploader
               label={`Analytics screen recording (Video ${i + 1} — ${v.ordinal})`}
               onUpload={(f) => handleUpload(f, v.label, v.setSs, "recording")}
-              onRemove={() => v.setSs(null)}
+              onRemove={() => { v.setSs(null); setFieldErrors(p => ({ ...p, [`recording${i + 1}`]: "" })); }}
               uploading={!!uploading[v.label]}
               url={v.ss}
+              error={uploadErrors[v.label] || fieldErrors[`recording${i + 1}`]}
             />
           </div>
         ))}
@@ -375,13 +466,14 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         <div className="flex items-center gap-2 text-sm font-semibold">
           <BarChart3 className="h-4 w-4 text-primary" /> Account Analytics
         </div>
-        <div className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-3">
+        <div className={`p-4 rounded-xl bg-raised border space-y-3 ${fieldErrors.accountAnalytics ? "border-destructive/40" : "border-line"}`}>
           <RecordingUploader
             label="Account analytics screen recording"
             onUpload={(f) => handleUpload(f, "account-analytics", setAccountScreenshot, "recording")}
-            onRemove={() => setAccountScreenshot(null)}
+            onRemove={() => { setAccountScreenshot(null); setFieldErrors(p => ({ ...p, accountAnalytics: "" })); }}
             uploading={!!uploading["account-analytics"]}
             url={accountScreenshot}
+            error={uploadErrors["account-analytics"] || fieldErrors.accountAnalytics}
           />
         </div>
       </div>
@@ -391,13 +483,14 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         <div className="flex items-center gap-2 text-sm font-semibold">
           <BarChart3 className="h-4 w-4 text-primary" /> Demographics
         </div>
-        <div className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-3">
+        <div className={`p-4 rounded-xl bg-raised border space-y-3 ${fieldErrors.demographics ? "border-destructive/40" : "border-line"}`}>
           <ImageUploader
             label="Demographics screenshot (required)"
             onUpload={(f) => handleUpload(f, "demographics", setDemographicsScreenshot, "screenshot")}
-            onRemove={() => setDemographicsScreenshot(null)}
+            onRemove={() => { setDemographicsScreenshot(null); setFieldErrors(p => ({ ...p, demographics: "" })); }}
             uploading={!!uploading["demographics"]}
             url={demographicsScreenshot}
+            error={uploadErrors["demographics"] || fieldErrors.demographics}
           />
           <p className="text-xs text-muted-foreground">Screenshot of your audience demographics — admins verify payouts against it.</p>
         </div>
@@ -408,7 +501,7 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         <div className="flex items-center gap-2 text-sm font-semibold">
           <CheckCircle className="h-4 w-4 text-primary" /> Attestations
         </div>
-        <div className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-4">
+        <div className="p-4 rounded-xl bg-raised border border-line space-y-4">
           <div className="space-y-2">
             <Label className="text-xs" htmlFor="followers-count">Follower count *</Label>
             <Input
@@ -418,9 +511,16 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
               step={1}
               placeholder="e.g. 12500"
               value={followersCount}
-              onChange={(e) => setFollowersCount(e.target.value)}
-              className="bg-secondary border-border"
+              onChange={(e) => { setFollowersCount(e.target.value); setFieldErrors(p => ({ ...p, followers: "" })); }}
+              className={`bg-secondary border-border ${fieldErrors.followers ? "border-destructive" : ""}`}
+              aria-invalid={!!fieldErrors.followers}
+              aria-describedby={fieldErrors.followers ? "followers-count-error" : undefined}
             />
+            {fieldErrors.followers && (
+              <p id="followers-count-error" role="alert" className="text-xs text-destructive flex items-center gap-1">
+                <AlertCircle className="h-3 w-3 shrink-0" />{fieldErrors.followers}
+              </p>
+            )}
           </div>
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" checked={ranPaidAds} onChange={(e) => setRanPaidAds(e.target.checked)} className="h-4 w-4 accent-primary" />
@@ -434,16 +534,35 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
             <input type="checkbox" checked={contentIsOriginal} onChange={(e) => setContentIsOriginal(e.target.checked)} className="h-4 w-4 accent-primary" />
             This content is original — I created it myself *
           </label>
+          {fieldErrors.originality && (
+            <p role="alert" className="text-xs text-destructive flex items-center gap-1">
+              <AlertCircle className="h-3 w-3 shrink-0" />{fieldErrors.originality}
+            </p>
+          )}
         </div>
       </div>
+
+      {submitError && (
+        <div role="alert" className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 flex items-start gap-3">
+          <AlertCircle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
+          <div>
+            <p className="font-display font-bold text-destructive">Submission failed</p>
+            <p className="text-sm text-destructive/80 mt-1">{submitError}</p>
+            <p className="text-xs text-muted-foreground mt-1">Nothing was saved. Check your connection and try again — your links and uploads above are kept.</p>
+          </div>
+        </div>
+      )}
 
       <Button
         onClick={handleSubmit}
         disabled={createFinalSubmission.isPending || resubmit.isPending}
         className="w-full bg-gradient-primary hover:opacity-90 btn-shimmer rounded-xl font-display font-bold h-12"
       >
-        {createFinalSubmission.isPending || resubmit.isPending ? "Submitting..." : canResubmit ? "Resend Analytics" : "Submit Final Report"}
+        {createFinalSubmission.isPending || resubmit.isPending ? (
+          <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Submitting...</>
+        ) : canResubmit ? "Resend Analytics" : "Submit Final Report"}
       </Button>
+      </div>
     </div>
   );
 }
@@ -453,7 +572,7 @@ function LockedFinalSubmission({ submission }: { submission: FinalSubmission }) 
   const isRejected = submission.status === "rejected";
 
   return (
-    <div className={`p-6 rounded-2xl bg-matte border space-y-5 ${isApproved ? "border-emerald-500/30" : isRejected ? "border-destructive/30" : "border-border/30"}`}>
+    <div className={`p-6 rounded-2xl bg-elevated border space-y-5 ${isApproved ? "border-emerald-500/30" : isRejected ? "border-destructive/30" : "border-border/30"}`}>
       {/* Approval / Rejection Banner */}
       {isApproved && (
         <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
@@ -497,22 +616,22 @@ function LockedFinalSubmission({ submission }: { submission: FinalSubmission }) 
       {/* Summary */}
       <div className="grid grid-cols-2 gap-3">
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/50">Tracked Views</div>
+          <div className="text-xs text-ink-muted">Tracked Views</div>
           <div className="font-display font-bold">{submission.tracked_views.toLocaleString()}</div>
         </div>
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/50">Verified Views</div>
+          <div className="text-xs text-ink-muted">Verified Views</div>
           <div className="font-display font-bold">{submission.verified_views?.toLocaleString() ?? "Pending"}</div>
         </div>
         <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-          <div className="text-xs text-muted-foreground/50">Earnings</div>
+          <div className="text-xs text-ink-muted">Earnings</div>
           <div className="font-display font-bold text-primary">${Number(submission.final_earnings || 0).toFixed(2)}</div>
         </div>
       </div>
 
       {/* Video links */}
       <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground/50">Top 3 Videos</Label>
+        <Label className="text-xs text-ink-muted">Top 3 Videos</Label>
         {[submission.video_link_1, submission.video_link_2, submission.video_link_3].map((link, i) => (
           <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="block text-sm text-primary hover:underline truncate">
             {i + 1}. {link}

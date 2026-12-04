@@ -7,6 +7,15 @@ export const useScrollReveal = () => {
     const el = ref.current;
     if (!el) return;
 
+    // No IntersectionObserver (very old browser, or a test harness that
+    // never delivers callbacks): reveal immediately. The CSS 2.4s
+    // fallback in .scroll-reveal is the second line of defence; this
+    // is the first — content must never depend on an observer firing.
+    if (!("IntersectionObserver" in window)) {
+      el.classList.add("revealed");
+      return;
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {

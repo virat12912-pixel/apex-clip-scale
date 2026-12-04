@@ -23,21 +23,22 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const isVideoUrl = (url: string) => /\.(mp4|mov|webm|m4v|avi|mkv|quicktime)(\?|$)/i.test(url);
 
 function ScreenshotGallery({ urls, labels }: { urls: (string | null)[]; labels: string[] }) {
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
       {urls.map((url, i) => url ? (
         isVideoUrl(url) ? (
-          <div key={i} className="rounded-lg overflow-hidden border border-border/30 aspect-video bg-black">
+          <div key={i} className="rounded-lg overflow-hidden border border-line aspect-video bg-black">
             <video src={url} controls className="w-full h-full object-contain" />
           </div>
         ) : (
         <Dialog key={i}>
           <DialogTrigger asChild>
-            <button className="relative group rounded-lg overflow-hidden border border-border/30 aspect-video">
+            <button className="relative group rounded-lg overflow-hidden border border-line aspect-video">
               <img src={url} alt={labels[i]} className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                 <Eye className="h-5 w-5 text-white" />
@@ -52,7 +53,7 @@ function ScreenshotGallery({ urls, labels }: { urls: (string | null)[]; labels: 
         </Dialog>
         )
       ) : (
-        <div key={i} className="rounded-lg border border-dashed border-border/30 aspect-video flex items-center justify-center">
+        <div key={i} className="rounded-lg border border-dashed border-line aspect-video flex items-center justify-center">
           <Image className="h-5 w-5 text-muted-foreground/30" />
         </div>
       ))}
@@ -178,28 +179,29 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
   const estimatedEarnings = verifiedViews ? (Number(verifiedViews) / rateUnit) * rate : 0;
 
   const statusColors: Record<string, string> = {
-    submitted: "bg-yellow-500/10 text-yellow-400",
-    under_review: "bg-blue-500/10 text-blue-400",
-    approved: "bg-emerald-500/10 text-emerald-400",
-    rejected: "bg-red-500/10 text-red-400",
-    paid: "bg-primary/10 text-primary",
+    submitted: "status-warning",
+    under_review: "status-info",
+    approved: "status-success",
+    rejected: "status-error",
+    paid: "status-info",
   };
 
   return (
-    <div className="rounded-2xl bg-matte border border-border/30 overflow-hidden">
+    <div className="rounded-2xl bg-elevated border border-line overflow-hidden">
       {/* Header */}
-      <button onClick={() => setExpanded(!expanded)} className="w-full p-5 flex items-center justify-between hover:bg-secondary/10 transition-colors">
+      <button onClick={() => setExpanded(!expanded)} className="w-full p-5 flex items-center justify-between hover:bg-raised transition-colors">
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 rounded-xl bg-gradient-primary flex items-center justify-center text-sm font-bold text-primary-foreground">
             {submission.creator_profile?.full_name?.charAt(0) || "?"}
           </div>
           <div className="text-left">
             <div className="font-display font-bold">{submission.creator_profile?.full_name || "Unknown"}</div>
-            <div className="text-xs text-muted-foreground/50">{submission.campaign?.name} • {new Date(submission.submitted_at).toLocaleDateString()}</div>
+            <div className="text-xs text-ink-muted">{submission.campaign?.name} • {new Date(submission.submitted_at).toLocaleDateString()}</div>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize ${statusColors[submission.status]}`}>
+          <span className={`status capitalize ${statusColors[submission.status]}`}>
+            <span className="status-dot" />
             {submission.status.replace("_", " ")}
           </span>
           {expanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
@@ -207,28 +209,28 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
       </button>
 
       {expanded && (
-        <div className="px-5 pb-5 space-y-5 border-t border-border/20 pt-5">
+        <div className="px-5 pb-5 space-y-5 border-t border-line-subtle pt-5">
           <FinalSubmissionTimeline status={submission.status} />
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/50">Tracked Views</div>
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
+            <div className="p-3 rounded-xl bg-raised border border-line-subtle">
+              <div className="text-xs text-ink-muted">Tracked Views</div>
               <div className="font-bold">{submission.tracked_views.toLocaleString()}</div>
             </div>
-            <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/50">Verified Views</div>
+            <div className="p-3 rounded-xl bg-raised border border-line-subtle">
+              <div className="text-xs text-ink-muted">Verified Views</div>
               <div className="font-bold">{submission.verified_views?.toLocaleString() ?? "—"}</div>
             </div>
-            <div className="p-3 rounded-xl bg-secondary/20 border border-border/20">
-              <div className="text-xs text-muted-foreground/50">Rate</div>
+            <div className="p-3 rounded-xl bg-raised border border-line-subtle">
+              <div className="text-xs text-ink-muted">Rate</div>
               <div className="font-bold">${rate}/{(rateUnit / 1000).toFixed(0)}K</div>
             </div>
           </div>
 
           {/* Video Links */}
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground/50 flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Video Links</Label>
+            <Label className="text-xs text-ink-muted flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Video Links</Label>
             {[submission.video_link_1, submission.video_link_2, submission.video_link_3].map((link, i) => (
               <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="block text-sm text-primary hover:underline truncate">
                 Video {i + 1}: {link}
@@ -238,7 +240,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 
           {/* Video Recordings */}
           <div>
-            <Label className="text-xs text-muted-foreground/50 flex items-center gap-1 mb-2"><BarChart3 className="h-3 w-3" /> Video Analytics Recordings</Label>
+            <Label className="text-xs text-ink-muted flex items-center gap-1 mb-2"><BarChart3 className="h-3 w-3" /> Video Analytics Recordings</Label>
             <ScreenshotGallery
               urls={recordingUrls}
               labels={["Video 1 Analytics", "Video 2 Analytics", "Video 3 Analytics"]}
@@ -247,16 +249,16 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 
           {/* Account Analytics */}
           <div>
-            <Label className="text-xs text-muted-foreground/50 flex items-center gap-1 mb-2"><Users className="h-3 w-3" /> Account Analytics Recording</Label>
+            <Label className="text-xs text-ink-muted flex items-center gap-1 mb-2"><Users className="h-3 w-3" /> Account Analytics Recording</Label>
             <ScreenshotGallery urls={[accountRecordingUrl]} labels={["Account Analytics"]} />
           </div>
 
 
           {/* Admin Actions */}
           {(submission.status === "submitted" || submission.status === "under_review") && (
-            <div className="space-y-4 p-4 rounded-xl bg-secondary/10 border border-border/20">
+            <div className="space-y-4 p-4 rounded-xl bg-raised border border-line-subtle">
               <h4 className="text-sm font-semibold flex items-center gap-2"><DollarSign className="h-4 w-4 text-primary" /> Review Actions</h4>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs">Verified Views</Label>
                   <Input
@@ -264,11 +266,11 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
                     value={verifiedViews}
                     onChange={(e) => setVerifiedViews(e.target.value)}
                     placeholder="Enter verified views"
-                    className="bg-secondary border-border"
+                    className="bg-raised border-line"
                   />
                 </div>
                 <div className="p-3 rounded-xl bg-white/5 border border-primary/10 flex flex-col justify-center">
-                  <div className="text-xs text-muted-foreground/50">Estimated Earnings</div>
+                  <div className="text-xs text-ink-muted">Estimated Earnings</div>
                   <div className="text-lg font-display font-bold text-primary">${estimatedEarnings.toFixed(2)}</div>
                 </div>
               </div>
@@ -278,7 +280,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Admin notes (required when rejecting)"
-                  className="bg-secondary border-border"
+                  className="bg-raised border-line"
                   rows={2}
                 />
               </div>
@@ -336,7 +338,7 @@ function ReviewCard({ submission }: { submission: FinalSubmission }) {
 }
 
 const AdminFinalReviews = () => {
-  const { data: submissions, isLoading } = useAllFinalSubmissions();
+  const { data: submissions, isLoading, isError, refetch } = useAllFinalSubmissions();
   const [filter, setFilter] = useState<string>("all");
 
   const filtered = submissions?.filter(s => filter === "all" || s.status === filter) || [];
@@ -353,7 +355,7 @@ const AdminFinalReviews = () => {
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 filter === f
                   ? "bg-primary text-primary-foreground"
-                  : "bg-secondary/50 text-muted-foreground hover:text-foreground"
+                  : "bg-raised text-muted-foreground hover:text-foreground"
               }`}
             >
               {f === "all" ? "All" : f.replace("_", " ").replace(/\b\w/g, l => l.toUpperCase())}
@@ -362,10 +364,29 @@ const AdminFinalReviews = () => {
           ))}
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <ErrorState
+            title="Couldn't load final submissions"
+            message="Final submissions couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetch()}
+          />
+        ) : isLoading ? (
           <div className="space-y-4">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
         ) : filtered.length === 0 ? (
-          <EmptyState icon={Eye} title="No submissions found" description="No final submissions match the selected filter" />
+          <EmptyState
+            icon={Eye}
+            title="No submissions found"
+            description={
+              filter === "all"
+                ? "No final submissions have been sent for review yet."
+                : `No final submissions are ${filter.replace("_", " ")} right now.`
+            }
+            action={
+              filter !== "all"
+                ? { label: "Show all submissions", onClick: () => setFilter("all") }
+                : undefined
+            }
+          />
         ) : (
           <div className="space-y-4">
             {filtered.map((s) => <ReviewCard key={s.id} submission={s} />)}

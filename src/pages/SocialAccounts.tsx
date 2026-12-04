@@ -45,7 +45,7 @@ const AccountCard = ({ account, onVerify, onDelete, onCopy, copiedCode, verifyin
   copiedCode: string | null;
   verifyingId: string | null;
 }) => (
-  <div className="p-4 rounded-2xl bg-matte border border-border/20 transition-all duration-300 hover:border-platinum/30 hover:shadow-lg group">
+  <div className="p-4 rounded-2xl bg-elevated border border-line transition-all duration-300 hover:border-line-highlight hover:shadow-lg group">
     <div className="flex items-center gap-3 mb-3">
       <div className={`p-2.5 rounded-xl transition-all duration-300 group-hover:scale-110 flex-shrink-0 ${account.verified ? "bg-emerald-500/10" : "bg-primary/10"}`}>
         <span className={account.verified ? "text-emerald-400" : "text-primary"}>
@@ -55,7 +55,10 @@ const AccountCard = ({ account, onVerify, onDelete, onCopy, copiedCode, verifyin
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-display font-bold truncate">{account.username}</span>
-          <span className="text-xs px-2 py-0.5 rounded-lg bg-secondary/50 text-muted-foreground/60 capitalize">{platformLabels[account.platform as PlatformType]}</span>
+          <span className="text-xs px-2 py-0.5 rounded-lg bg-secondary/50 text-muted-foreground capitalize">{platformLabels[account.platform as PlatformType]}</span>
+          {account.verified && (
+            <span className="status status-success"><span className="status-dot" />Verified</span>
+          )}
         </div>
         {account.profile_url && (
           <a href={account.profile_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary/60 hover:text-primary flex items-center gap-1 mt-0.5 transition-colors duration-200 truncate">
@@ -150,14 +153,13 @@ const SocialAccounts = () => {
   };
 
   return (
-    <AppLayout title="Social Accounts">
+    <AppLayout>
       <div className="max-w-5xl mx-auto page-enter">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-display font-bold">Linked Social Accounts</h1>
-            <p className="text-muted-foreground/60 text-sm">Connect your social accounts to verify ownership</p>
-          </div>
+        <header className="page-header">
+          <h1 className="page-header-title">Linked Social Accounts</h1>
+          <p className="page-header-sub">Connect TikTok, Instagram or YouTube and verify ownership in your bio — only clips from verified accounts count toward earnings.</p>
+          <div className="page-header-actions">
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
               <Button className="bg-gradient-primary hover:opacity-90 glow-primary-sm btn-shimmer rounded-xl font-display font-bold">
@@ -195,14 +197,15 @@ const SocialAccounts = () => {
               </form>
             </DialogContent>
           </Dialog>
-        </div>
+          </div>
+        </header>
 
         {/* Info box */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-platinum/25 mb-6 flex items-start gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl bg-elevated border border-line mb-6 flex items-start gap-3">
           <Info className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
           <div className="text-sm">
             <p className="font-display font-bold mb-1">How verification works</p>
-            <p className="text-muted-foreground/60">
+            <p className="text-muted-foreground">
               1. Add your account below &bull; 2. Copy the verification code and add it to your bio &bull; 3. Click "Verify" to check
             </p>
           </div>
@@ -221,11 +224,11 @@ const SocialAccounts = () => {
             onRetry={() => void refetch()}
           />
         ) : accounts?.length === 0 ? (
-          <div className="text-center py-16 px-4 rounded-2xl bg-matte border border-border/20">
-            <Smartphone className="h-12 w-12 mx-auto mb-4 text-muted-foreground/30" />
-            <h3 className="text-lg font-display font-bold mb-2">No accounts linked</h3>
-            <p className="text-muted-foreground/50 mb-4">Add your social media accounts to verify ownership</p>
-            <Button onClick={() => setIsOpen(true)} className="bg-gradient-primary hover:opacity-90 btn-shimmer rounded-xl font-display font-bold">
+          <div className="empty-state">
+            <Smartphone className="h-8 w-8 text-ink-muted" />
+            <p className="empty-state-title">No accounts linked</p>
+            <p className="empty-state-copy">Link TikTok, Instagram or YouTube, add the verification code to your bio, then verify. Only verified accounts can submit clips that earn.</p>
+            <Button onClick={() => setIsOpen(true)} className="mt-2 bg-gradient-primary hover:opacity-90 btn-shimmer rounded-xl font-display font-bold">
               <Plus className="h-4 w-4 mr-2" />Add Your First Account
             </Button>
           </div>
@@ -234,13 +237,12 @@ const SocialAccounts = () => {
             {/* Pending Column */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <Clock className="h-4 w-4 text-yellow-400" />
-                <h2 className="text-sm font-display font-bold text-yellow-400 uppercase tracking-wider">Pending ({pendingAccounts.length})</h2>
+                <h2 className="text-sm font-display font-bold uppercase tracking-wider"><span className="status status-warning"><span className="status-dot" />Pending ({pendingAccounts.length})</span></h2>
               </div>
               {pendingAccounts.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-matte border border-border/20 border-dashed">
-                  <CheckCircle className="h-8 w-8 mx-auto mb-2 text-emerald-400/40" />
-                  <p className="text-sm text-muted-foreground/50">All accounts verified!</p>
+                <div className="empty-state">
+                  <p className="empty-state-title">All accounts verified</p>
+                  <p className="empty-state-copy">Every linked account is verified. Add another platform from the button above if you post there too.</p>
                 </div>
               ) : (
                 <div className="space-y-3 stagger-enter">
@@ -262,13 +264,12 @@ const SocialAccounts = () => {
             {/* Verified Column */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <CheckCircle className="h-4 w-4 text-emerald-400" />
-                <h2 className="text-sm font-display font-bold text-emerald-400 uppercase tracking-wider">Verified ({verifiedAccounts.length})</h2>
+                <h2 className="text-sm font-display font-bold uppercase tracking-wider"><span className="status status-success"><span className="status-dot" />Verified ({verifiedAccounts.length})</span></h2>
               </div>
               {verifiedAccounts.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-matte border border-border/20 border-dashed">
-                  <Clock className="h-8 w-8 mx-auto mb-2 text-yellow-400/40" />
-                  <p className="text-sm text-muted-foreground/50">No verified accounts yet</p>
+                <div className="empty-state">
+                  <p className="empty-state-title">No verified accounts yet</p>
+                  <p className="empty-state-copy">Verify a pending account below — copy its code into your bio, then click Verify. Clips only earn from verified accounts.</p>
                 </div>
               ) : (
                 <div className="space-y-3 stagger-enter">

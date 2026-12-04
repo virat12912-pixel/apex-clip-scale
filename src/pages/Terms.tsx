@@ -4,21 +4,21 @@ import logo from "@/assets/logo.png";
 
 const Terms = () => {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="container max-w-3xl px-4 py-12 sm:py-20">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8">
+    <div className="min-h-screen bg-canvas bg-glow-faq text-foreground">
+      <div className="content-narrow gutter-x section-pad mx-auto">
+        <Link to="/" className="inline-flex items-center gap-2 text-sm text-ink-secondary hover:text-foreground transition-colors mb-8">
           <ArrowLeft className="w-4 h-4" />
           Back to Home
         </Link>
 
         <div className="flex items-center gap-3 mb-8">
           <img src={logo} alt="Amplify" className="w-8 h-8 rounded-md" />
-          <h1 className="text-2xl sm:text-3xl font-display font-bold">Terms of Service</h1>
+          <h1 className="type-page-title font-display">Terms of Service</h1>
         </div>
 
-        <p className="text-xs text-muted-foreground/50 mb-10">Last updated: February 2026</p>
+        <p className="text-xs text-ink-muted mb-10">Last updated: February 2026</p>
 
-        <div className="prose prose-invert prose-sm max-w-none space-y-8 text-muted-foreground/80 leading-relaxed">
+        <div className="prose prose-invert prose-sm max-w-none space-y-8 text-ink-secondary leading-relaxed">
           <section className="space-y-3">
             <h2 className="text-lg font-display font-semibold text-foreground">1. Overview</h2>
             <p>Amplify is a managed short-form content growth platform. Clients apply to work with Amplify, campaign terms are finalized between the client and our team, and campaigns are created and managed by Amplify administrators. Performance is reported via the client dashboard.</p>
@@ -64,6 +64,12 @@ const Terms = () => {
             <p>Amplify reserves the right to update these terms at any time. Clients will be notified of material changes via email or through the client dashboard. Continued use of Amplify services after notification constitutes acceptance of the updated terms.</p>
           </section>
         </div>
+
+        <nav className="mt-12 pt-6 border-t border-line-subtle flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Legal pages">
+          <Link to="/privacy" className="text-ink-secondary hover:text-foreground transition-colors">Privacy Policy</Link>
+          <Link to="/contact" className="text-ink-secondary hover:text-foreground transition-colors">Contact Us</Link>
+          <Link to="/auth" className="text-ink-secondary hover:text-foreground transition-colors">Sign in</Link>
+        </nav>
       </div>
     </div>
   );

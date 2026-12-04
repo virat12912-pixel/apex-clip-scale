@@ -23,7 +23,8 @@ import {
   Camera,
   Play,
   Trophy,
-  BarChart3
+  BarChart3,
+  Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -413,26 +414,31 @@ const CampaignDetail = () => {
         {/* Main content */}
         <div className="lg:col-span-2 space-y-6">
           {/* Header */}
-          <div className="p-6 rounded-2xl bg-matte border border-steel effect-metal-frame hover:border-platinum/30 hover:shadow-lg transition-all duration-300">
-            {/* Campaign Image */}
+          <div className="data-panel">
+            {/* Campaign artwork on the metallic light field — the visual
+                focus. Only rendered when the campaign has artwork. */}
             {campaign.image_url && (
-              <div className="w-full h-48 rounded-lg overflow-hidden mb-4">
-                <img src={campaign.image_url} alt={campaign.name} className="w-full h-full object-cover" />
+              <div className="bg-glow-campaign bg-metal-field border-b border-line-subtle p-3 sm:p-4">
+                <div className="w-full h-48 sm:h-56 rounded-xl overflow-hidden">
+                  <img src={campaign.image_url} alt={campaign.name} className="w-full h-full object-cover" />
+                </div>
               </div>
             )}
 
+            <div className="data-panel-body">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <h1 className="text-2xl font-display font-bold">{campaign.name}</h1>
               </div>
               <div className="flex items-center gap-2">
-                <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                <span className={`status ${
                   isActive
-                    ? "bg-emerald-500/10 text-emerald-400"
+                    ? "status-success"
                     : campaign.status === "paused"
-                    ? "bg-amber-500/10 text-amber-400"
-                    : "bg-secondary text-muted-foreground"
+                    ? "status-warning"
+                    : "status-neutral"
                 }`}>
+                  {isActive && <span className="status-dot animate-pulse" />}
                   {campaign.status}
                 </span>
               </div>
@@ -444,7 +450,7 @@ const CampaignDetail = () => {
                 {campaign.platforms.map((platform) => (
                   <span 
                     key={platform}
-                    className="px-3 py-1.5 rounded-lg bg-secondary text-sm capitalize flex items-center gap-2"
+                    className="px-3 py-1.5 rounded-lg bg-raised border border-line-subtle text-sm capitalize flex items-center gap-2"
                   >
                     {platformIcons[platform]} {platform}
                   </span>
@@ -462,13 +468,14 @@ const CampaignDetail = () => {
 
             {/* Requirements */}
             {campaign.requirements && (
-              <div className="p-4 rounded-lg bg-secondary/50 border border-border">
+              <div className="rounded-xl border border-line-subtle bg-raised/40 p-4">
                 <h3 className="font-semibold mb-2">Requirements</h3>
                 <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                   {campaign.requirements}
                 </p>
               </div>
             )}
+            </div>
           </div>
 
           {/* H-25: paused / budget-exhausted notices live ABOVE the tabs.
@@ -506,7 +513,7 @@ const CampaignDetail = () => {
           <Tabs defaultValue={isActive ? "submit" : "leaderboard"} className="w-full">
             {/* P2-19: horizontally scrollable on mobile — a forced 2–3 col
                 grid truncated the labels at 320px. */}
-            <TabsList className="flex w-full justify-start overflow-x-auto mb-4">
+            <TabsList className="flex w-full justify-start overflow-x-auto scrollbar-hide mb-4">
               {isActive && (
                 <TabsTrigger value="submit" className="flex shrink-0 items-center gap-2">
                   <Plus className="h-4 w-4" />
@@ -529,7 +536,7 @@ const CampaignDetail = () => {
               {/* H-24: a campaign with no platforms configured can't accept
                   clips — explain instead of validating against TikTok. */}
               {isCreatorOrClipper && isActive && !isBudgetExhausted && !hasPlatforms && (
-                <div className="p-6 rounded-xl bg-secondary/30 border border-border/30">
+                <div className="p-6 rounded-xl bg-raised/40 border border-line-subtle">
                   <div className="flex items-center gap-3">
                     <AlertCircle className="h-6 w-6 text-muted-foreground" />
                     <div>
@@ -544,7 +551,7 @@ const CampaignDetail = () => {
 
               {/* Submit clips (for creators) */}
               {isCreatorOrClipper && isActive && !isBudgetExhausted && hasPlatforms && (
-            <div className="p-6 rounded-2xl bg-matte border border-steel effect-metal-frame">
+            <div className="data-panel p-6">
                   <h3 className="text-lg font-display font-bold mb-4">Submit Your Clips</h3>
 
                   <div className="space-y-4">
@@ -559,7 +566,7 @@ const CampaignDetail = () => {
                             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
                               selectedPlatform === platform
                                 ? "bg-primary text-primary-foreground glow-primary-sm"
-                                : "bg-secondary text-muted-foreground hover:text-foreground hover:bg-secondary/80"
+                                : "bg-raised border border-line-subtle text-ink-secondary hover:text-ink hover:border-line-highlight"
                             }`}
                           >
                             {platformIcons[platform]} {platform}
@@ -595,7 +602,7 @@ const CampaignDetail = () => {
                               placeholder={`https://${selectedPlatform}.com/...`}
                               value={url}
                               onChange={(e) => updateClipUrl(index, e.target.value)}
-                              className={`bg-secondary ${urlErrors[index] ? 'border-red-500' : 'border-border'}`}
+                              className={`bg-raised ${urlErrors[index] ? 'border-red-500' : 'border-line'}`}
                             />
                             {clipUrls.length > 1 && (
                               <Button
@@ -619,7 +626,7 @@ const CampaignDetail = () => {
                     </div>
 
                     {/* Agreement */}
-                    <div className="flex items-start gap-3 p-4 rounded-lg bg-secondary/50">
+                    <div className="flex items-start gap-3 p-4 rounded-lg bg-raised/60">
                       <Checkbox
                         id="agree"
                         checked={agreeToTerms}
@@ -638,7 +645,7 @@ const CampaignDetail = () => {
                       {isVerificationRequired && !hasVerifiedSocialAccount 
                         ? "Verification Required" 
                         : createSubmission.isPending 
-                        ? "Submitting..." 
+                        ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Submitting...</>) 
                         : "Submit Clips"}
                     </Button>
                   </div>
@@ -647,13 +654,13 @@ const CampaignDetail = () => {
 
               {/* Submissions list (for brand/admin) */}
               {(role === "brand" || role === "admin") && submissions && submissions.length > 0 && (
-              <div className="p-6 rounded-2xl bg-matte border border-border/30">
+              <div className="data-panel p-6">
                   <h3 className="text-lg font-display font-bold mb-4">
                     Submissions ({submissions.length})
                   </h3>
                   <div className="space-y-3 stagger-enter">
                     {submissions.map((sub) => (
-                      <div key={sub.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 hover-scale">
+                      <div key={sub.id} className="flex items-center justify-between p-3 rounded-lg bg-raised/60 hover-scale">
                         <div className="flex items-center gap-3">
                           <span className={`p-2 rounded-lg ${
                             sub.status === "approved" || sub.status === "paid"
@@ -672,7 +679,7 @@ const CampaignDetail = () => {
                             <p className="text-sm font-medium">{sub.creator_profile?.full_name || "Creator"}</p>
                             <p className="text-xs text-muted-foreground">{formatNumber(sub.views)} views</p>
                           </div>
-                          <span className="px-2 py-1 rounded bg-secondary text-xs capitalize flex items-center gap-1">
+                          <span className="px-2 py-1 rounded bg-raised border border-line-subtle text-xs capitalize flex items-center gap-1">
                             {platformIcons[sub.platform]}
                             {sub.platform}
                           </span>
@@ -705,7 +712,7 @@ const CampaignDetail = () => {
                     showEarnings={true}
                   />
                 ) : (
-                  <div className="p-6 rounded-xl bg-card border border-border text-center">
+                  <div className="data-panel p-6 text-center">
                     <BarChart3 className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
                     <p className="text-muted-foreground">No analytics data available yet</p>
                     <p className="text-sm text-muted-foreground mt-1">
@@ -721,7 +728,7 @@ const CampaignDetail = () => {
         {/* Sidebar */}
         <div className="space-y-6">
           {/* Stats */}
-          <div className="p-6 rounded-2xl bg-matte border border-border/30">
+          <div className="data-panel p-6">
             <h3 className="font-display font-bold mb-4">Campaign Stats</h3>
 
             <div className="space-y-4">
@@ -772,7 +779,7 @@ const CampaignDetail = () => {
           </div>
 
           {/* Budget */}
-          <div className="p-6 rounded-2xl bg-matte border border-border/30">
+          <div className="data-panel p-6">
             <h3 className="font-display font-bold mb-4">Budget</h3>
 
             <div className="space-y-4">

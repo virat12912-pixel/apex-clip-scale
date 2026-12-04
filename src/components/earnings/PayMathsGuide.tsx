@@ -53,10 +53,10 @@ const minimums = [
 
 export function PayMathsGuide() {
   return (
-    <section className="mb-8 rounded-2xl border border-steel bg-matte p-5 sm:p-6 effect-metal-frame">
+    <section className="mb-8 data-panel"><div className="data-panel-body p-5 sm:p-6">
       <div className="mb-5 flex items-center gap-2">
         <Calculator className="h-5 w-5 text-primary" />
-        <h2 className="font-display text-xl font-bold">How your pay is worked out</h2>
+        <h2 className="type-section-title">How your pay is worked out</h2>
       </div>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-2">
@@ -126,6 +126,7 @@ export function PayMathsGuide() {
           paid clips only. Pending clips are estimates until they are approved, so they never inflate the total.
         </p>
       </div>
+    </div>
     </section>
   );
 }

@@ -27,6 +27,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Shield, Search, Users, Mail, Ban, CheckCircle, Trash2, MoreVertical } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -97,7 +99,7 @@ const getRoleBadgeVariant = (role: string) => {
 const AdminUsers = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data: users, isLoading } = useAllUsersWithRoles();
+  const { data: users, isLoading, isError, refetch } = useAllUsersWithRoles();
   const changeRole = useChangeUserRole();
   const updateUserStatus = useUpdateUserStatus();
 
@@ -174,16 +176,14 @@ const AdminUsers = () => {
     <AppLayout title="User Management">
       <div className="space-y-6 page-enter">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-display font-bold flex items-center gap-2">
-              <Users className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
-              User Management
-            </h1>
-            <p className="text-muted-foreground text-sm mt-1">
-              {users?.length || 0} registered users • Manage roles, ban, or delete accounts
-            </p>
-          </div>
+        <div className="page-header">
+          <h1 className="page-header-title font-display flex items-center gap-2">
+            <Users className="h-6 w-6 text-primary" />
+            User Management
+          </h1>
+          <p className="page-header-sub">
+            {users?.length || 0} registered users • Manage roles, ban, or delete accounts
+          </p>
         </div>
 
         {/* Filters */}
@@ -214,22 +214,45 @@ const AdminUsers = () => {
         </div>
 
         {/* Users List */}
-        {isLoading ? (
+        {isError ? (
+          <ErrorState
+            title="Couldn't load users"
+            message="The user list couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetch()}
+          />
+        ) : isLoading ? (
           <div className="space-y-3">
             {Array(5).fill(0).map((_, i) => (
               <Skeleton key={i} className="h-16 rounded-xl" />
             ))}
           </div>
         ) : filteredUsers?.length === 0 ? (
-          <div className="p-12 rounded-xl bg-card border border-border text-center text-muted-foreground">
-            No users found
-          </div>
+          <EmptyState
+            icon={Users}
+            title={search || filterRole !== "all" ? "No users match your filters" : "No users yet"}
+            description={
+              search || filterRole !== "all"
+                ? "Try a different name, email, or role filter."
+                : "New accounts will appear here as creators and brands sign up."
+            }
+            action={
+              search || filterRole !== "all"
+                ? {
+                    label: "Clear search and filters",
+                    onClick: () => {
+                      setSearch("");
+                      setFilterRole("all");
+                    },
+                  }
+                : undefined
+            }
+          />
         ) : (
           <div className="space-y-2">
             {filteredUsers?.map((user) => (
               <div
                 key={user.id}
-                className="flex items-center justify-between p-3 sm:p-4 rounded-xl bg-matte border border-border/30 hover:bg-card/80 transition-colors gap-2"
+                className="flex items-center justify-between p-3 sm:p-4 rounded-xl bg-elevated border border-line hover:bg-raised transition-colors gap-2"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-primary flex items-center justify-center text-sm font-bold text-primary-foreground flex-shrink-0 overflow-hidden">

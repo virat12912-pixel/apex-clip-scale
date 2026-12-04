@@ -2,7 +2,6 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { useMySubmissions, useReprocessSubmission, type Submission } from "@/hooks/useSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
-import { EmptyState } from "@/components/ui/empty-state";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -139,16 +138,24 @@ const MySubmissions = () => {
     return num.toString();
   };
 
-  return (
-    <AppLayout title="My Submissions">
-      <div className="page-enter">
-        {/* Campaign List */}
-        <h3 className="text-lg font-display font-bold mb-4 flex items-center gap-2">
-          <Film className="h-5 w-5 text-primary" />
-          Campaigns ({campaignGroups.length})
-        </h3>
+  const totalViews = campaignGroups.reduce((n, g) => n + g.total_views, 0);
+  const totalEarnings = campaignGroups.reduce((n, g) => n + g.total_earnings, 0);
 
-        {/* Status tabs — board My Submissions panel */}
+  return (
+    <AppLayout atmosphere="bg-glow-dashboard">
+      <div className="page-enter">
+        <header className="page-header">
+          <h1 className="page-header-title">My Submissions</h1>
+          <p className="page-header-sub">
+            {isLoading
+              ? "Loading your clips…"
+              : campaignGroups.length === 0
+                ? "Every clip you submit shows up here, grouped by campaign, with its review status."
+                : `${tabCounts.all} clip${tabCounts.all === 1 ? "" : "s"} across ${campaignGroups.length} campaign${campaignGroups.length === 1 ? "" : "s"} · ${formatNumber(totalViews)} views · $${totalEarnings.toFixed(2)} earned.`}
+          </p>
+        </header>
+
+        {/* Status tabs — board My Submissions panel, live clip counts */}
         {!isLoading && campaignGroups.length > 0 && (
         <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter submissions by status">
           {([
@@ -165,7 +172,7 @@ const MySubmissions = () => {
               className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all duration-200 border ${
                 tabFilter === tab.id
                   ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-matte text-muted-foreground border-border/30 hover:text-foreground hover:border-platinum/30"
+                  : "bg-elevated text-muted-foreground border-line hover:text-foreground hover:border-line-highlight"
               }`}
             >
               {tab.label} ({tabCounts[tab.id]})
@@ -179,20 +186,30 @@ const MySubmissions = () => {
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
           </div>
         ) : campaignGroups.length === 0 ? (
-          <EmptyState
-            icon={Film}
-            title="No submissions yet"
-            description="Submit clips to campaigns to see them here"
-            variant="gradient"
-            action={{ label: "Browse Campaigns", onClick: () => window.location.href = "/campaigns" }}
-          />
+          <div className="empty-state">
+            <Film className="h-8 w-8 text-ink-muted" />
+            <p className="empty-state-title">No submissions yet</p>
+            <p className="empty-state-copy">Pick a campaign, post your clip on TikTok, Instagram or YouTube, then paste the link on the campaign page. Your clips and their review status will live here.</p>
+            <Button asChild className="mt-2 bg-gradient-primary hover:opacity-90 rounded-xl">
+              <Link to="/campaigns">Browse Campaigns</Link>
+            </Button>
+          </div>
+        ) : visibleGroups.length === 0 ? (
+          <div className="empty-state">
+            <Film className="h-8 w-8 text-ink-muted" />
+            <p className="empty-state-title">Nothing in this status</p>
+            <p className="empty-state-copy">No clips in this group match the selected tab. Try another status above.</p>
+            <Button variant="outline" onClick={() => setTabFilter("all")} className="mt-2 rounded-xl border-line-highlight">
+              Show all clips
+            </Button>
+          </div>
         ) : (
           <div className="space-y-3 stagger-enter">
             {visibleGroups.map((campaign) => (
               <div key={campaign.campaign_id} className="space-y-2">
               <Link
                 to={`/my-submissions/${campaign.campaign_id}`}
-                className="block p-4 sm:p-5 rounded-2xl bg-matte border border-steel effect-metal-frame hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="block p-4 sm:p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -209,24 +226,24 @@ const MySubmissions = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="flex items-center gap-1 rounded-lg bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-400">
+                  <span className="status status-success">
                     <CheckCircle className="h-4 w-4" /> {campaign.approved_count} approved
                   </span>
                   {campaign.rejected_count > 0 && (
-                    <span className="flex items-center gap-1 rounded-lg bg-red-500/10 px-2 py-1 text-xs font-semibold text-red-400">
+                    <span className="status status-error">
                       <XCircle className="h-4 w-4" /> {campaign.rejected_count} rejected
                     </span>
                   )}
                   {campaign.pending_count > 0 && (
-                    <span className="flex items-center gap-1 rounded-lg bg-yellow-500/10 px-2 py-1 text-xs font-semibold text-yellow-400">
+                    <span className="status status-warning">
                       <Clock className="h-4 w-4" /> {campaign.pending_count} in review
                     </span>
                   )}
-                  <span className="ml-auto flex items-center gap-1">
+                  <span className="ml-auto flex items-center gap-1 tabular-nums">
                     <Eye className="h-4 w-4 text-muted-foreground" />
                     {formatNumber(campaign.total_views)}
                   </span>
-                  <span className="flex items-center gap-1 rounded-lg bg-platinum/10 px-2 py-1 text-platinum font-display font-bold">
+                  <span className="flex items-center gap-1 rounded-lg bg-platinum/10 px-2 py-1 text-platinum font-display font-bold tabular-nums">
                     <DollarSign className="h-4 w-4" />
                     ${campaign.total_earnings.toFixed(2)}
                   </span>

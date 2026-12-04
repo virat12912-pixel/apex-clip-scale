@@ -14,6 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { ExecutiveKPICard } from "@/components/dashboard/ExecutiveKPICard";
 import { ElevatedCard, ElevatedCardContent, ElevatedCardHeader, ElevatedCardTitle } from "@/components/ui/elevated-card";
 import {
@@ -160,8 +162,8 @@ const AdminBalances = () => {
   const [creditUserId, setCreditUserId] = useState("");
   const [actionType, setActionType] = useState<"credit" | "debit">("credit");
 
-  const { data: balances, isLoading: balancesLoading } = useAllClientBalances();
-  const { data: topUps, isLoading: topUpsLoading } = usePendingTopUps();
+  const { data: balances, isLoading: balancesLoading, isError: balancesError, refetch: refetchBalances } = useAllClientBalances();
+  const { data: topUps, isLoading: topUpsLoading, isError: topUpsError, refetch: refetchTopUps } = usePendingTopUps();
   const { data: transactions, isLoading: txLoading } = useAllBalanceTransactions(selectedUserId || undefined);
   const { data: allProfiles } = useAllProfiles();
 
@@ -293,6 +295,25 @@ const AdminBalances = () => {
   return (
     <AppLayout title="Client Balances">
       <div className="page-enter">
+        {/* Page header */}
+        <div className="page-header">
+          <h1 className="page-header-title font-display">Client Balances</h1>
+          <p className="page-header-sub">Fund client accounts, approve top-ups, and review every balance movement.</p>
+        </div>
+
+        {(balancesError || topUpsError) && (
+          <div className="mb-6">
+            <ErrorState
+              title="Couldn't load balances"
+              message="Client balances or top-up requests couldn't be loaded. Check your connection and try again."
+              onRetry={() => {
+                void refetchBalances();
+                void refetchTopUps();
+              }}
+            />
+          </div>
+        )}
+
         {/* KPI Overview */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-enter">
           <ExecutiveKPICard icon={Wallet} label="Total Available" value={`$${totalAvailable.toFixed(2)}`} variant="success" />
@@ -321,7 +342,7 @@ const AdminBalances = () => {
                       <div>
                         <p className="font-medium text-sm">{tx.profile?.full_name || "User"}</p>
                         <p className="text-xs text-muted-foreground">{tx.profile?.email} · {new Date(tx.created_at).toLocaleDateString()}</p>
-                        {tx.notes && <p className="text-xs text-muted-foreground/70 mt-0.5">{tx.notes}</p>}
+                        {tx.notes && <p className="text-xs text-ink-secondary mt-0.5">{tx.notes}</p>}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -346,12 +367,12 @@ const AdminBalances = () => {
         {/* Actions bar */}
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted" />
             <Input
               placeholder="Search by name or email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-11 h-12 bg-matte border-border/40 rounded-xl"
+              className="pl-11 h-12 bg-elevated border-line rounded-xl"
             />
           </div>
           <Button onClick={() => openCreditDialog("credit")} className="bg-emerald-600 hover:bg-emerald-700 h-12 rounded-xl gap-2">
@@ -379,10 +400,20 @@ const AdminBalances = () => {
                   {Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
                 </div>
               ) : filteredBalances.length === 0 ? (
-                <div className="text-center py-10 text-muted-foreground/50">
-                  <Wallet className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                  <p className="text-sm">{searchQuery ? "No matching clients" : "No client balances yet"}</p>
-                </div>
+                <EmptyState
+                  icon={Wallet}
+                  title={searchQuery ? "No matching clients" : "No client balances yet"}
+                  description={
+                    searchQuery
+                      ? "Try a different name or email."
+                      : "Balances appear here once a client account is funded."
+                  }
+                  action={
+                    searchQuery
+                      ? { label: "Clear search", onClick: () => setSearchQuery("") }
+                      : { label: "Credit a balance", onClick: () => openCreditDialog("credit") }
+                  }
+                />
               ) : (
                 <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
                   {filteredBalances.map((b: BalanceRow) => {
@@ -399,13 +430,13 @@ const AdminBalances = () => {
                         className={`p-4 rounded-xl border cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                           selectedUserId === b.user_id
                             ? "border-primary/40 bg-white/5"
-                            : "border-border/30 bg-secondary/20 hover:bg-secondary/40"
+                            : "border-line bg-raised hover:bg-raised"
                         }`}
                       >
                         <div className="flex items-center justify-between mb-3">
                           <div>
                             <p className="font-semibold text-sm">{b.profile?.full_name || "Unknown"}</p>
-                            <p className="text-xs text-muted-foreground/60">{b.profile?.email}</p>
+                            <p className="text-xs text-ink-secondary">{b.profile?.email}</p>
                           </div>
                           <div className="flex items-center gap-2">
                             {isLow && (
@@ -418,7 +449,7 @@ const AdminBalances = () => {
                             </span>
                           </div>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground mb-2">
+                        <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-2 text-xs text-muted-foreground mb-2">
                           <div>Funded: <span className="text-foreground font-medium">${funded.toFixed(2)}</span></div>
                           <div>Spent: <span className="text-foreground font-medium">${spent.toFixed(2)}</span></div>
                           <div>Pending: <span className="text-foreground font-medium">${Number(b.pending_spend).toFixed(2)}</span></div>
@@ -457,20 +488,26 @@ const AdminBalances = () => {
                   {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}
                 </div>
               ) : !transactions || transactions.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground/50">
-                  <CreditCard className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                  <p className="text-sm">No transactions</p>
-                </div>
+                <EmptyState
+                  icon={CreditCard}
+                  title="No transactions"
+                  description={
+                    selectedUserId
+                      ? "This client has no balance movements yet."
+                      : "Balance movements will appear here once funding or spending happens."
+                  }
+                  variant="minimal"
+                />
               ) : (
                 <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
                   {transactions.map((tx: BalanceTxRow) => (
-                    <div key={tx.id} className="flex items-center gap-3 p-3 rounded-xl bg-secondary/20 hover:bg-secondary/40 transition-all duration-200">
+                    <div key={tx.id} className="flex items-center gap-3 p-3 rounded-xl bg-raised transition-all duration-200">
                       <div className="p-2 rounded-lg bg-secondary/40">
                         {getTransactionIcon(tx.type)}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{tx.description || tx.type}</p>
-                        <p className="text-xs text-muted-foreground/50">
+                        <p className="text-xs text-ink-muted">
                           {tx.notes && <span>{tx.notes} · </span>}
                           {new Date(tx.created_at).toLocaleDateString()}
                         </p>
@@ -504,7 +541,7 @@ const AdminBalances = () => {
               <div className="space-y-2">
                 <Label>Select User</Label>
                 <Select value={creditUserId} onValueChange={setCreditUserId}>
-                  <SelectTrigger className="h-12 bg-secondary border-border">
+                  <SelectTrigger className="h-12 bg-raised border-line">
                     <SelectValue placeholder="Choose a user..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -523,7 +560,7 @@ const AdminBalances = () => {
                   placeholder="500"
                   value={creditAmount}
                   onChange={(e) => setCreditAmount(e.target.value)}
-                  className="h-12 bg-secondary border-border"
+                  className="h-12 bg-raised border-line"
                 />
               </div>
               <div className="space-y-2">
@@ -532,7 +569,7 @@ const AdminBalances = () => {
                   placeholder={actionType === "credit" ? "e.g., UPI payment received, bank transfer..." : "e.g., Refund deduction, correction..."}
                   value={creditNotes}
                   onChange={(e) => setCreditNotes(e.target.value)}
-                  className="bg-secondary border-border resize-none"
+                  className="bg-raised border-line resize-none"
                 />
               </div>
               <Button

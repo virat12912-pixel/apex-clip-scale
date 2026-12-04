@@ -4,21 +4,21 @@ import logo from "@/assets/logo.png";
 
 const Privacy = () => {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="container max-w-3xl px-4 py-12 sm:py-20">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8">
+    <div className="min-h-screen bg-canvas bg-glow-faq text-foreground">
+      <div className="content-narrow gutter-x section-pad mx-auto">
+        <Link to="/" className="inline-flex items-center gap-2 text-sm text-ink-secondary hover:text-foreground transition-colors mb-8">
           <ArrowLeft className="w-4 h-4" />
           Back to Home
         </Link>
 
         <div className="flex items-center gap-3 mb-8">
           <img src={logo} alt="Amplify" className="w-8 h-8 rounded-md" />
-          <h1 className="text-2xl sm:text-3xl font-display font-bold">Privacy Policy</h1>
+          <h1 className="type-page-title font-display">Privacy Policy</h1>
         </div>
 
-        <p className="text-xs text-muted-foreground/50 mb-10">Last updated: February 2026</p>
+        <p className="text-xs text-ink-muted mb-10">Last updated: February 2026</p>
 
-        <div className="prose prose-invert prose-sm max-w-none space-y-8 text-muted-foreground/80 leading-relaxed">
+        <div className="prose prose-invert prose-sm max-w-none space-y-8 text-ink-secondary leading-relaxed">
           <section className="space-y-3">
             <h2 className="text-lg font-display font-semibold text-foreground">1. Data We Collect</h2>
             <p>We collect the following types of information when you use Amplify:</p>
@@ -69,6 +69,12 @@ const Privacy = () => {
             <p>We may update this Privacy Policy from time to time. We will notify you of any material changes by posting the new policy on our website and updating the "Last updated" date above.</p>
           </section>
         </div>
+
+        <nav className="mt-12 pt-6 border-t border-line-subtle flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Legal pages">
+          <Link to="/terms" className="text-ink-secondary hover:text-foreground transition-colors">Terms of Service</Link>
+          <Link to="/contact" className="text-ink-secondary hover:text-foreground transition-colors">Contact Us</Link>
+          <Link to="/auth" className="text-ink-secondary hover:text-foreground transition-colors">Sign in</Link>
+        </nav>
       </div>
     </div>
   );

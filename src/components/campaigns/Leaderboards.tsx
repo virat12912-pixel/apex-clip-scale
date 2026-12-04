@@ -4,6 +4,8 @@
  * spend), highest paying by rate per 100K views. Both are computed
  * from the same campaign data as the cards, so they can never
  * disagree with the grid below them.
+ *
+ * Ranks run the metal ramp: 1 Platinum, 2 Silver, 3 Titanium.
  */
 import { TrendingUp, DollarSign } from "lucide-react";
 import { formatViews, ratePer100k } from "@/lib/payMath";
@@ -18,7 +20,7 @@ function rankStyle(rank: number): string {
   if (rank === 1) return "text-platinum";
   if (rank === 2) return "text-silver";
   if (rank === 3) return "text-titanium";
-  return "text-muted-foreground";
+  return "text-ink-muted";
 }
 
 export function Leaderboards({ campaigns, onOpen }: LeaderboardsProps) {
@@ -44,29 +46,32 @@ export function Leaderboards({ campaigns, onOpen }: LeaderboardsProps) {
     rows: Campaign[];
     value: (c: Campaign) => string;
   }) => (
-    <div className="rounded-2xl border border-steel bg-matte p-5 effect-metal-frame">
-      <div className="mb-4 flex items-center gap-2">
-        <Icon className="h-4 w-4 text-primary" />
-        <h3 className="font-display text-base font-bold">{title}</h3>
+    <div className="data-panel">
+      <div className="data-panel-header">
+        <span className="flex items-center gap-2">
+          <Icon className="h-4 w-4 text-metal-silver" />
+          <span className="data-panel-title font-display text-base font-bold uppercase tracking-wide">{title}</span>
+        </span>
+        <span className="type-micro">Top 5</span>
       </div>
-      <div className="space-y-1">
+      <div className="data-panel-body !py-2">
         {rows.map((campaign, i) => (
           <button
             key={campaign.id}
             onClick={() => onOpen(campaign)}
-            className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-secondary/40"
+            className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-platinum"
           >
             <span className={`w-6 shrink-0 text-center font-display text-lg font-bold ${rankStyle(i + 1)}`}>
               {i + 1}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{campaign.name}</span>
-              <span className="text-xs text-muted-foreground">{formatViews(Number(campaign.spent_budget))} spent so far</span>
+              <span className="text-xs text-ink-muted">{formatViews(Number(campaign.spent_budget))} spent so far</span>
             </span>
-            <span className="shrink-0 text-sm font-bold text-primary">{value(campaign)}</span>
+            <span className="shrink-0 text-sm font-bold tabular-nums text-metal-white">{value(campaign)}</span>
           </button>
         ))}
-        {rows.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Nothing here yet.</p>}
+        {rows.length === 0 && <p className="py-4 text-center text-sm text-ink-muted">Nothing here yet.</p>}
       </div>
     </div>
   );

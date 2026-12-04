@@ -22,16 +22,16 @@ const FAQSection = () => {
   const listRef = useScrollReveal();
 
   return (
-    <section id="faq" className="py-24 sm:py-32 px-4 relative">
-      <div className="container max-w-5xl relative">
-        <div ref={headerRef} className="scroll-reveal text-center mb-14">
-          <span className="type-eyebrow mb-4 block">
+    <section id="faq" className="bg-glow-faq section-pad relative">
+      <div className="container content-narrow relative">
+        <div ref={headerRef} className="scroll-reveal section-intro section-intro--center">
+          <span className="section-intro-eyebrow block">
             FAQ
           </span>
-          <h2 className="type-h2 mb-5">
+          <h2 className="section-intro-title">
             Got Questions?
           </h2>
-          <p className="text-muted-foreground max-w-xl mx-auto text-base">
+          <p className="section-intro-copy">
             Everything you need to know about Amplify — for creators and brands.
           </p>
         </div>

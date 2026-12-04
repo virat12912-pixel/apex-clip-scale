@@ -41,16 +41,16 @@ const TestimonialsSection = () => {
   const gridRef = useScrollReveal();
 
   return (
-    <section id="testimonials" className="py-24 sm:py-32 px-4 relative overflow-hidden">
+    <section id="testimonials" className="bg-glow-transition section-pad relative overflow-hidden">
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-platinum/20 to-transparent" />
       </div>
 
-      <div className="container relative max-w-6xl">
-        <div ref={headerRef} className="scroll-reveal text-center mb-14">
-          <span className="type-eyebrow mb-4 block">Proof, not promises</span>
-          <h2 className="type-h2 mb-4">The numbers speak</h2>
-          <p className="text-muted-foreground max-w-xl mx-auto text-sm sm:text-base">
+      <div className="container relative content-wide">
+        <div ref={headerRef} className="scroll-reveal section-intro section-intro--center">
+          <span className="section-intro-eyebrow block">Proof, not promises</span>
+          <h2 className="section-intro-title">The numbers speak</h2>
+          <p className="section-intro-copy">
             No anonymous quotes. What Amplify has actually paid, verified and matched.
           </p>
         </div>
@@ -59,13 +59,13 @@ const TestimonialsSection = () => {
           {proofPoints.map((point) => (
             <div
               key={point.label}
-              className="rounded-2xl border border-border/30 bg-card/50 p-6 text-center"
+              className="metric rounded-2xl border border-border/30 bg-card/50 p-6 text-center"
             >
               <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-platinum/10">
                 <point.icon className="h-5 w-5 text-platinum" />
               </div>
-              <p className="font-display text-3xl font-bold text-off-white sm:text-4xl">{point.value}</p>
-              <p className="mt-1 text-sm font-semibold">{point.label}</p>
+              <p className="metric-value metric-value--lg font-display">{point.value}</p>
+              <p className="metric-label mt-1">{point.label}</p>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{point.text}</p>
             </div>
           ))}
@@ -73,6 +73,10 @@ const TestimonialsSection = () => {
 
         <p className="mt-10 text-center text-sm text-muted-foreground">
           Every view verified before it counts. Every payout tracked.
+        </p>
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          These are the platform figures shown across the site. The interactive
+          dashboard preview above it is demonstration data, labelled as such.
         </p>
       </div>
     </section>

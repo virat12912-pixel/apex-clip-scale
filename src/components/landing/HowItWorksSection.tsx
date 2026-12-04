@@ -75,11 +75,13 @@ const brandBenefits = [
 ];
 
 const TimelineStep = ({ step, index }: { step: typeof creatorSteps[0]; index: number }) => {
-  const ref = useScrollReveal();
   const isEven = index % 2 === 0;
 
+  // No scroll-reveal here on purpose: the steps re-mount on every tab
+  // switch, and replaying an observer-driven reveal read as a flash.
+  // The wrapper below carries one short fade-up per tab instead.
   return (
-    <div ref={ref} className="scroll-reveal relative flex items-center gap-6 md:gap-10">
+    <div className="relative flex items-center gap-6 md:gap-10">
       {/* Desktop: alternating layout */}
       <div className={`hidden md:flex items-center w-full ${isEven ? "" : "flex-row-reverse"}`}>
         {/* Content card */}
@@ -134,16 +136,16 @@ const HowItWorksSection = () => {
   const benefits = activeTab === "creators" ? creatorBenefits : brandBenefits;
 
   return (
-    <section id="how-it-works" className="py-24 sm:py-32 px-4 relative">
+    <section id="how-it-works" className="section-pad relative">
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-platinum/20 to-transparent" />
       </div>
 
-      <div className="container relative max-w-5xl">
-        <div ref={headerRef} className="scroll-reveal text-center mb-12">
-          <span className="type-eyebrow mb-4 block">How It Works</span>
-          <h2 className="type-h2 mb-4">Get started in 4 steps</h2>
-          <p className="text-muted-foreground max-w-lg mx-auto text-sm sm:text-base">
+      <div className="container relative content-standard">
+        <div ref={headerRef} className="scroll-reveal section-intro section-intro--center">
+          <span className="section-intro-eyebrow block">How It Works</span>
+          <h2 className="section-intro-title">Get started in 4 steps</h2>
+          <p className="section-intro-copy">
             Whether you're creating or launching — it's simple, fast, and free.
           </p>
         </div>
@@ -175,18 +177,21 @@ const HowItWorksSection = () => {
           </button>
         </div>
 
-        {/* Timeline */}
-        <div className="relative">
+        {/* Timeline — one short fade per tab switch, steps themselves
+            stay visible (no observer replay). */}
+        <div className="relative" key={activeTab}>
           {/* Vertical line - desktop */}
           <div className="hidden md:block absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-px timeline-line" />
           {/* Vertical line - mobile */}
           <div className="md:hidden absolute left-5 top-0 bottom-0 w-px timeline-line" />
 
-          <div className="space-y-8 md:space-y-12">
+          <ol className="animate-fade-up space-y-8 md:space-y-12">
             {steps.map((step, i) => (
-              <TimelineStep key={`${activeTab}-${step.title}`} step={step} index={i} />
+              <li key={step.title}>
+                <TimelineStep step={step} index={i} />
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
 
         {/* Benefit panel — what each side gets, under the same toggle. */}

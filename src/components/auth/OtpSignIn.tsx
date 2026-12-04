@@ -75,7 +75,7 @@ export function OtpSignIn() {
             value={email}
             onChange={(ev) => { setEmail(ev.target.value); setError(""); }}
             required
-            className="h-12 rounded-xl border-border/30 bg-matte focus:border-primary/40"
+            className="h-12 rounded-xl border-line bg-elevated focus:border-primary/40"
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
@@ -88,9 +88,9 @@ export function OtpSignIn() {
 
   return (
     <form onSubmit={checkCode} className="space-y-4">
-      <div className="flex items-start gap-3 rounded-xl border border-border/30 bg-secondary/20 p-4">
+      <div className="flex items-start gap-3 rounded-xl border border-line bg-raised p-4">
         <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-ink-secondary">
           Code sent to <span className="font-semibold text-foreground">{email}</span>. It works for
           the next hour.
         </p>

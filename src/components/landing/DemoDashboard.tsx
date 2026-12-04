@@ -62,7 +62,7 @@ export function DemoDashboard() {
             Demo data — made up, to show how the dashboard works
           </span>
         </div>
-        <div className="flex gap-1 rounded-full border border-border/30 bg-secondary/40 p-1">
+        <div className="flex gap-1 rounded-full border border-border/30 bg-secondary/40 p-1" role="group" aria-label="Time range">
           {(Object.keys(DEMO_DASHBOARD.ranges) as RangeKey[]).map((key) => (
             <button
               key={key}
@@ -106,12 +106,15 @@ export function DemoDashboard() {
           </div>
           <div className="flex h-24 items-end gap-1.5 sm:h-28">
             {data.series.map((value, i) => (
+              // The wrapper MUST have a definite height (h-full of the
+              // fixed-height row) — a percentage-height bar inside a
+              // content-height wrapper collapses to 0px (issue #3).
               <div
                 key={i}
                 tabIndex={0}
                 role="img"
                 aria-label={`${formatViews(value * 1000)} verified views`}
-                className="group relative flex-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-platinum/60"
+                className="group relative h-full flex-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-platinum/60"
               >
                 <span className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded bg-gunmetal px-1.5 py-0.5 text-[10px] font-semibold text-platinum opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100">
                   {formatViews(value * 1000)}
@@ -129,7 +132,6 @@ export function DemoDashboard() {
           <p className="mb-2 text-xs text-muted-foreground sm:hidden">
             Scroll sideways to see all columns
           </p>
-          <div className="overflow-x-auto">
           <div className="mb-2 flex items-center justify-between">
             <h4 className="font-display font-bold">Top clips</h4>
             <button
@@ -140,15 +142,16 @@ export function DemoDashboard() {
               Sort by {sort === "views" ? "earnings" : "views"}
             </button>
           </div>
-          <table className="w-full min-w-[520px] text-left text-sm">
+          <div className="table-shell">
+          <table className="tbl min-w-[520px]">
             <thead>
-              <tr className="border-b border-border/20 text-xs text-muted-foreground">
-                <th className="py-2 pr-3 font-medium">Clip</th>
-                <th className="py-2 pr-3 font-medium">Creator</th>
-                <th className="py-2 pr-3 font-medium">Platform</th>
-                <th className="py-2 pr-3 text-right font-medium">Views</th>
-                <th className="py-2 pr-3 text-right font-medium">Earned</th>
-                <th className="py-2 text-right font-medium">Status</th>
+              <tr>
+                <th>Clip</th>
+                <th>Creator</th>
+                <th>Platform</th>
+                <th className="tbl-num">Views</th>
+                <th className="tbl-num">Earned</th>
+                <th className="tbl-num">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -156,13 +159,15 @@ export function DemoDashboard() {
                 const status = displayStatus(clip.status);
                 const StatusIcon = statusIcon[status];
                 return (
-                  <tr key={clip.title} className="border-b border-border/10 last:border-0 hover:bg-secondary/20">
-                    <td className="py-3 pr-3 font-medium">{clip.title}</td>
-                    <td className="py-3 pr-3 text-muted-foreground">{clip.creator}</td>
-                    <td className="py-3 pr-3 text-muted-foreground">{clip.platform}</td>
-                    <td className="py-3 pr-3 text-right">{formatViews(clip.views)}</td>
-                    <td className="py-3 pr-3 text-right font-semibold text-primary">${clip.earnings.toFixed(2)}</td>
-                    <td className="py-3 text-right">
+                  <tr key={clip.title}>
+                    <td className="font-medium whitespace-nowrap">{clip.title}</td>
+                    <td>{clip.creator}</td>
+                    <td>{clip.platform}</td>
+                    <td className="tbl-num">{formatViews(clip.views)}</td>
+                    <td className="tbl-num">
+                      <span className="font-semibold text-primary">${clip.earnings.toFixed(2)}</span>
+                    </td>
+                    <td className="tbl-num">
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusStyle[status]}`}>
                         <StatusIcon className="h-3 w-3" />
                         {status}

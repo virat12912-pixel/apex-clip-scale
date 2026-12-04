@@ -8,7 +8,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
     return (
       <footer ref={ref} className="border-t border-border/20" {...props}>
         {/* Main Footer */}
-        <div className="container py-12 sm:py-16 px-4">
+        <div className="container content-wide py-12 sm:py-16">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-8">
             {/* Brand Section */}
             <div className="lg:col-span-1 space-y-4">
@@ -25,7 +25,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
               {/* Social */}
               <div className="pt-2 space-y-2">
-                <p className="text-xs text-muted-foreground/70 uppercase tracking-wider font-medium">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                   Follow Amplify
                 </p>
                 <div className="flex items-center gap-3">
@@ -52,7 +52,7 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
                     </svg>
                   </a>
                 </div>
-                <p className="text-xs text-muted-foreground/70">
+                <p className="text-xs text-muted-foreground">
                   Content distributed across major short-form platforms
                 </p>
               </div>
@@ -60,10 +60,10 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
             {/* Navigation */}
             <div className="space-y-4">
-              <h4 className="text-xs text-muted-foreground/70 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                 Platform
               </h4>
-              <nav className="flex flex-col gap-2.5">
+              <nav className="flex flex-col gap-2.5" aria-label="Platform">
                 <a href="#campaigns" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Campaigns
                 </a>
@@ -81,10 +81,10 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
             {/* Resources & Trust */}
             <div className="space-y-4">
-              <h4 className="text-xs text-muted-foreground/70 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                 Resources
               </h4>
-              <nav className="flex flex-col gap-2.5">
+              <nav className="flex flex-col gap-2.5" aria-label="Resources">
                 <Link to="/terms" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Terms of Service
                 </Link>
@@ -94,15 +94,12 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
                 <Link to="/contact" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Contact Us
                 </Link>
-                <a href="#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-                  FAQ
-                </a>
               </nav>
             </div>
 
             {/* CTA */}
             <div className="space-y-4">
-              <h4 className="text-xs text-muted-foreground/70 uppercase tracking-wider font-medium">
+              <h4 className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                 Get Started
               </h4>
               <p className="text-sm text-muted-foreground leading-relaxed">
@@ -119,11 +116,11 @@ const Footer = forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
 
         {/* Bottom Strip */}
         <div className="border-t border-border/10">
-          <div className="container px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground/70">
+          <div className="container content-wide py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">
               © {new Date().getFullYear()} Amplify. All rights reserved.
             </p>
-            <div className="flex items-center gap-4 text-xs text-muted-foreground/70">
+            <div className="flex items-center gap-4 text-xs text-muted-foreground">
               <Link to="/terms" className="hover:text-foreground transition-colors">Terms</Link>
               <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
             </div>

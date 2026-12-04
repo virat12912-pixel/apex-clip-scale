@@ -1,8 +1,5 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Building2, CheckCircle, Clock } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -64,7 +61,7 @@ const BrandApplication = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen bg-background bg-glow-dashboard flex items-center justify-center">
         <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
       </div>
     );
@@ -72,8 +69,7 @@ const BrandApplication = () => {
 
   if (existingApplication) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.08),transparent_50%)]" />
+      <div className="min-h-screen bg-background bg-glow-dashboard flex items-center justify-center p-4 relative overflow-hidden">
         <div className="max-w-md w-full text-center relative z-10 page-enter">
           <div className={`w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-6 ${
             existingApplication.status === "approved"
@@ -122,8 +118,7 @@ const BrandApplication = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.08),transparent_50%)]" />
+    <div className="min-h-screen bg-background bg-glow-dashboard flex items-center justify-center p-4 relative overflow-hidden">
       <div className="max-w-lg w-full relative z-10 page-enter">
         <Link
           to="/dashboard"
@@ -143,68 +138,68 @@ const BrandApplication = () => {
           </div>
         </div>
 
-        <div className="p-6 rounded-2xl bg-matte border border-border/30">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="company_name">Your Name</Label>
-              <Input
-                id="company_name"
-                placeholder="Your full name"
-                value={formData.company_name}
-                onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
-                className={`h-12 bg-matte border-border/30 rounded-xl ${errors.company_name ? "border-destructive" : ""}`}
-              />
-              {errors.company_name && (
-                <p className="text-xs text-destructive">{errors.company_name}</p>
-              )}
-            </div>
+        <div className="data-panel">
+          <div className="data-panel-body">
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="form-field">
+                <label htmlFor="company_name" className="form-label">Your Name</label>
+                <input
+                  id="company_name"
+                  placeholder="Your full name"
+                  value={formData.company_name}
+                  onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
+                  className={`form-input ${errors.company_name ? "border-destructive" : ""}`}
+                />
+                {errors.company_name && (
+                  <p className="form-error">{errors.company_name}</p>
+                )}
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Contact Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="your@email.com"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className={`h-12 bg-matte border-border/30 rounded-xl ${errors.email ? "border-destructive" : ""}`}
-              />
-              {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
-            </div>
+              <div className="form-field">
+                <label htmlFor="email" className="form-label">Contact Email</label>
+                <input
+                  id="email"
+                  type="email"
+                  placeholder="your@email.com"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className={`form-input ${errors.email ? "border-destructive" : ""}`}
+                />
+                {errors.email && <p className="form-error">{errors.email}</p>}
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="campaign_goals">Campaign Goals</Label>
-              <Textarea
-                id="campaign_goals"
-                placeholder="Tell us about your brand and what you're looking to achieve with clip campaigns..."
-                value={formData.campaign_goals}
-                onChange={(e) => setFormData({ ...formData, campaign_goals: e.target.value })}
-                className={`min-h-[120px] bg-matte border-border/30 rounded-xl resize-none ${
-                  errors.campaign_goals ? "border-destructive" : ""
-                }`}
-              />
-              {errors.campaign_goals && (
-                <p className="text-xs text-destructive">{errors.campaign_goals}</p>
-              )}
-            </div>
+              <div className="form-field">
+                <label htmlFor="campaign_goals" className="form-label">Campaign Goals</label>
+                <textarea
+                  id="campaign_goals"
+                  placeholder="Tell us about your brand and what you're looking to achieve with clip campaigns..."
+                  value={formData.campaign_goals}
+                  onChange={(e) => setFormData({ ...formData, campaign_goals: e.target.value })}
+                  className={`form-input ${errors.campaign_goals ? "border-destructive" : ""}`}
+                />
+                {errors.campaign_goals && (
+                  <p className="form-error">{errors.campaign_goals}</p>
+                )}
+              </div>
 
-            <div className="p-4 rounded-xl bg-white/5 border border-primary/10">
-              <p className="text-sm text-muted-foreground">
-                <strong className="text-foreground">What happens next?</strong>
-                <br />
-                Our team will review your application and reach out within 24-48 hours. Once
-                approved, you'll be able to launch campaigns immediately.
-              </p>
-            </div>
+              <div className="p-4 rounded-xl surface-secondary border border-line-subtle">
+                <p className="text-sm text-muted-foreground">
+                  <strong className="text-foreground">What happens next?</strong>
+                  <br />
+                  Our team will review your application and reach out within 24-48 hours. Once
+                  approved, you'll be able to launch campaigns immediately.
+                </p>
+              </div>
 
-            <Button
-              type="submit"
-              className="w-full h-12 bg-gradient-primary hover:opacity-90 rounded-xl font-display font-bold btn-shimmer glow-primary-sm"
-              disabled={createApplication.isPending}
-            >
-              {createApplication.isPending ? "Submitting..." : "Submit Application"}
-            </Button>
-          </form>
+              <Button
+                type="submit"
+                className="w-full h-12 bg-gradient-primary hover:opacity-90 rounded-xl font-display font-bold btn-shimmer glow-primary-sm"
+                disabled={createApplication.isPending}
+              >
+                {createApplication.isPending ? "Submitting..." : "Submit Application"}
+              </Button>
+            </form>
+          </div>
         </div>
       </div>
     </div>

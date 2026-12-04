@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { OtpSignIn } from "@/components/auth/OtpSignIn";
 import { RolePicker } from "@/components/auth/RolePicker";
+import { LoadingState } from "@/components/ui/loading";
 import { z } from "zod";
 
 const emailSchema = z.string().email("Invalid email address");
@@ -77,8 +78,8 @@ const Auth = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
+        <LoadingState label="Checking your session…" withLine />
       </div>
     );
   }
@@ -179,7 +180,7 @@ const Auth = () => {
         <div className="mx-auto w-full max-w-sm animate-fade-up">
           <Link
             to="/"
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground/60 hover:text-foreground transition-colors duration-200 mb-8 group"
+            className="inline-flex items-center gap-2 text-sm text-ink-secondary hover:text-foreground transition-colors duration-200 mb-8 group"
           >
             <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
             Back to home
@@ -194,7 +195,7 @@ const Auth = () => {
             <h1 className="text-3xl font-display font-bold mb-2 tracking-tight">
               {isLogin ? "Welcome back" : "Create your account"}
             </h1>
-            <p className="text-muted-foreground/60">
+            <p className="text-ink-secondary">
               {isLogin
                 ? "Sign in to pick up where you left off"
                 : "Start earning or scaling your content today"}
@@ -202,7 +203,7 @@ const Auth = () => {
           </div>
 
           {/* Password / email-code toggle */}
-          <div className="mb-6 flex gap-1 rounded-full border border-border/30 bg-secondary/40 p-1">
+          <div className="mb-6 flex gap-1 rounded-full border border-line bg-raised p-1">
             <button
               type="button"
               onClick={() => setMode("password")}
@@ -232,7 +233,7 @@ const Auth = () => {
                 <>
                   <div className="space-y-2">
                     <Label htmlFor="name" className="text-sm text-muted-foreground">Full Name</Label>
-                    <Input id="name" type="text" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} required={!isLogin} className="h-12 bg-card/50 border-border/30 rounded-xl focus:border-primary/40 focus:bg-card transition-all duration-200" />
+                    <Input id="name" type="text" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} required={!isLogin} className="h-12 bg-elevated border-line rounded-xl focus:border-primary/40 focus:bg-elevated transition-all duration-200" />
                   </div>
 
                   <div className="space-y-2">
@@ -244,11 +245,11 @@ const Auth = () => {
                         className={`p-4 rounded-xl border-2 text-left transition-all duration-300 ${
                           role === "creator"
                             ? "border-platinum bg-platinum/10 shadow-[0_0_20px_hsl(0_0%_100%/0.08)]"
-                            : "border-border/30 hover:border-platinum/40 hover:bg-white/5"
+                            : "border-line hover:border-line-highlight hover:bg-white/5"
                         }`}
                       >
                         <div className="font-display font-bold mb-1">Create Clips</div>
-                        <div className="text-xs text-muted-foreground/60">Earn money by clipping content</div>
+                        <div className="text-xs text-ink-muted">Earn money by clipping content</div>
                       </button>
                       <button
                         type="button"
@@ -256,11 +257,11 @@ const Auth = () => {
                         className={`p-4 rounded-xl border-2 text-left transition-all duration-300 ${
                           role === "brand"
                             ? "border-platinum bg-platinum/10 shadow-[0_0_20px_hsl(0_0%_100%/0.08)]"
-                            : "border-border/30 hover:border-platinum/40 hover:bg-white/5"
+                            : "border-line hover:border-line-highlight hover:bg-white/5"
                         }`}
                       >
                         <div className="font-display font-bold mb-1">Launch Campaigns</div>
-                        <div className="text-xs text-muted-foreground/60">Scale your content reach</div>
+                        <div className="text-xs text-ink-muted">Scale your content reach</div>
                       </button>
                     </div>
                   </div>
@@ -273,7 +274,7 @@ const Auth = () => {
                   id="email" type="email" placeholder="you@example.com" value={email}
                   onChange={(e) => { setEmail(e.target.value); setErrors(prev => ({ ...prev, email: undefined })); }}
                   required
-                  className={`h-12 bg-card/50 border-border/30 rounded-xl focus:border-primary/40 focus:bg-card transition-all duration-200 ${errors.email ? "border-destructive" : ""}`}
+                  className={`h-12 bg-elevated border-line rounded-xl focus:border-primary/40 focus:bg-elevated transition-all duration-200 ${errors.email ? "border-destructive" : ""}`}
                 />
                 {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
               </div>
@@ -285,9 +286,9 @@ const Auth = () => {
                     id="password" type={showPassword ? "text" : "password"} placeholder="••••••••" value={password}
                     onChange={(e) => { setPassword(e.target.value); setErrors(prev => ({ ...prev, password: undefined })); }}
                     required
-                    className={`h-12 bg-card/50 border-border/30 rounded-xl pr-12 focus:border-primary/40 focus:bg-card transition-all duration-200 ${errors.password ? "border-destructive" : ""}`}
+                    className={`h-12 bg-elevated border-line rounded-xl pr-12 focus:border-primary/40 focus:bg-elevated transition-all duration-200 ${errors.password ? "border-destructive" : ""}`}
                   />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 hover:text-foreground transition-colors duration-200">
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-muted hover:text-foreground transition-colors duration-200">
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </div>
@@ -325,10 +326,10 @@ const Auth = () => {
           {/* Divider */}
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border/30" />
+              <div className="w-full border-t border-line" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-background px-3 text-muted-foreground/50">or continue with</span>
+              <span className="bg-background px-3 text-ink-muted">or continue with</span>
             </div>
           </div>
 
@@ -337,7 +338,7 @@ const Auth = () => {
             <Button
               type="button"
               variant="outline"
-              className="w-full h-12 rounded-xl border-border/30 bg-card/50 hover:bg-card transition-all duration-200 font-medium"
+              className="w-full h-12 rounded-xl border-line bg-elevated hover:bg-raised transition-all duration-200 font-medium"
               onClick={() => void handleOAuth("google")}
               disabled={isLoading}
             >
@@ -347,7 +348,7 @@ const Auth = () => {
             <Button
               type="button"
               variant="outline"
-              className="w-full h-12 rounded-xl border-border/30 bg-card/50 hover:bg-card transition-all duration-200 font-medium"
+              className="w-full h-12 rounded-xl border-line bg-elevated hover:bg-raised transition-all duration-200 font-medium"
               onClick={() => void handleOAuth("apple")}
               disabled={isLoading}
             >
@@ -357,7 +358,7 @@ const Auth = () => {
             <Button
               type="button"
               variant="outline"
-              className="w-full h-12 rounded-xl border-border/30 bg-card/50 hover:bg-card transition-all duration-200 font-medium"
+              className="w-full h-12 rounded-xl border-line bg-elevated hover:bg-raised transition-all duration-200 font-medium"
               onClick={() => void handleOAuth("discord")}
               disabled={isLoading}
             >
@@ -366,7 +367,7 @@ const Auth = () => {
             </Button>
           </div>
 
-          <p className="mt-8 text-center text-muted-foreground/60">
+          <p className="mt-8 text-center text-ink-secondary">
             {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
             <button
               type="button"
@@ -392,7 +393,7 @@ const Auth = () => {
             <br />
             <span className="text-gradient">Get paid.</span>
           </h2>
-          <p className="text-lg text-muted-foreground/60 mb-10 max-w-md">
+          <p className="text-lg text-ink-secondary mb-10 max-w-md">
             Pick a campaign, post a clip, and watch verified views turn into money.
             Brands see every view as it lands.
           </p>
@@ -404,7 +405,7 @@ const Auth = () => {
               </div>
               <div>
                 <div className="font-display font-bold">Views are checked, not claimed</div>
-                <div className="text-sm text-muted-foreground/50">We read views from the platform, not from screenshots</div>
+                <div className="text-sm text-ink-muted">We read views from the platform, not from screenshots</div>
               </div>
             </div>
             <div className="flex items-center gap-4 group">
@@ -413,19 +414,19 @@ const Auth = () => {
               </div>
               <div>
                 <div className="font-display font-bold">Pay you can work out by hand</div>
-                <div className="text-sm text-muted-foreground/50">The rate, the minimums and the caps are on every campaign card</div>
+                <div className="text-sm text-ink-muted">The rate, the minimums and the caps are on every campaign card</div>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-obsidian/60 border border-steel backdrop-blur-sm effect-metal-frame transition-all duration-300 hover:border-platinum/30">
+            <div className="p-5 rounded-2xl bg-obsidian/60 border border-line-highlight backdrop-blur-sm effect-metal-frame transition-all duration-300 hover:border-platinum/30">
               <div className="text-3xl font-display font-bold text-primary mb-1">2.4M+</div>
-              <div className="text-sm text-muted-foreground/50">Views Delivered</div>
+              <div className="text-sm text-ink-muted">Views Delivered</div>
             </div>
-            <div className="p-5 rounded-2xl bg-obsidian/60 border border-steel backdrop-blur-sm effect-metal-frame transition-all duration-300 hover:border-platinum/30">
+            <div className="p-5 rounded-2xl bg-obsidian/60 border border-line-highlight backdrop-blur-sm effect-metal-frame transition-all duration-300 hover:border-platinum/30">
               <div className="text-3xl font-display font-bold text-primary mb-1">500+</div>
-              <div className="text-sm text-muted-foreground/50">Active Creators</div>
+              <div className="text-sm text-ink-muted">Active Creators</div>
             </div>
           </div>
         </div>

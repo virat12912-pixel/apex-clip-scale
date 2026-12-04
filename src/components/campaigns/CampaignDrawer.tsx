@@ -22,6 +22,7 @@ import { formatViews, ratePer100k, ratePer1M, daysLeft } from "@/lib/payMath";
 import { deriveBounties, isCapReached } from "@/lib/bounties";
 import type { Campaign } from "@/hooks/useCampaigns";
 import type { DemoExampleClip } from "@/lib/demo";
+import { CampaignArtwork } from "./CampaignArtwork";
 
 export type DrawerCampaign = Campaign & {
   audioUrl?: string | null;
@@ -111,6 +112,13 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
       <SheetContent side="right" className="flex w-full flex-col overflow-y-auto p-0 sm:max-w-lg">
         {campaign && (
           <>
+            {/* Artwork on the campaign light field — the visual focus.
+                Only rendered when the campaign actually has artwork. */}
+            {campaign.image_url && (
+              <div className="border-b border-line-subtle">
+                <CampaignArtwork campaign={campaign} aspect="aspect-[16/9]" />
+              </div>
+            )}
             <div className="relative bg-gunmetal texture-brushed border-b border-steel px-6 pb-6 pt-8">
               <SheetHeader className="text-left">
                 <div className="mb-3 flex items-center gap-2">
@@ -120,11 +128,10 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                     </span>
                   )}
                   {capReached ? (
-                    <span className="rounded-full bg-red-500/15 border border-red-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-red-400">
-                      Cap reached
-                    </span>
+                    <span className="status status-error">Cap reached</span>
                   ) : (
-                    <span className="rounded-full bg-emerald-500/15 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
+                    <span className="status status-success">
+                      <span className="status-dot animate-pulse" />
                       Live
                     </span>
                   )}
@@ -143,7 +150,7 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                   <Music className="h-4 w-4 text-primary" /> Audio
                 </h3>
                 {campaign.audioUrl ? (
-                  <div className="rounded-xl border border-border/30 bg-secondary/30 p-4">
+                  <div className="rounded-xl border border-line-subtle bg-raised/60 p-4">
                     <audio
                       ref={audioRef}
                       src={campaign.audioUrl}
@@ -182,7 +189,7 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                         if (e.key === "ArrowRight") audio.currentTime = Math.min(audioTime.duration, audio.currentTime + 5);
                         if (e.key === "ArrowLeft") audio.currentTime = Math.max(0, audio.currentTime - 5);
                       }}
-                      className="mt-3 h-1.5 cursor-pointer overflow-hidden rounded-full bg-secondary/60"
+                      className="mt-3 h-1.5 cursor-pointer overflow-hidden rounded-full bg-raised"
                     >
                       <div
                         className="h-full rounded-full bg-platinum transition-[width] duration-150"
@@ -215,7 +222,7 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-border/30 bg-secondary/20 p-4">
+                  <div className="rounded-xl border border-line-subtle bg-raised/40 p-4">
                     <p className="text-sm text-muted-foreground">
                       No audio attached to this campaign yet. The brief below is what to clip.
                     </p>
@@ -266,7 +273,7 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                 {campaign.exampleClips?.length ? (
                   <div className="space-y-2">
                     {campaign.exampleClips.map((clip) => (
-                      <div key={clip.title} className="flex items-center gap-3 rounded-xl border border-border/20 bg-secondary/20 p-3">
+                      <div key={clip.title} className="flex items-center gap-3 rounded-xl border border-line-subtle bg-raised/40 p-3">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-platinum/10" title="Example clip — no link attached">
                           <Clapperboard className="h-4 w-4 text-platinum" />
                         </span>
@@ -280,7 +287,7 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                     ))}
                   </div>
                 ) : (
-                  <p className="rounded-xl border border-border/20 bg-secondary/20 p-4 text-sm text-muted-foreground">
+                  <p className="rounded-xl border border-line-subtle bg-raised/40 p-4 text-sm text-muted-foreground">
                     No example clips yet. Be the first to set the standard for this campaign.
                   </p>
                 )}
@@ -292,35 +299,35 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                   <DollarSign className="h-4 w-4 text-primary" /> Pay and limits
                 </h3>
                 <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div className="rounded-xl border border-border/20 bg-secondary/20 p-3">
+                  <div className="rounded-xl border border-line-subtle bg-raised/40 p-3">
                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Pays per 100K</p>
                     <p className="font-display text-lg font-bold text-primary">
                       ${ratePer100k(campaign.rate_value, campaign.rate_unit).toFixed(2)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border/20 bg-secondary/20 p-3">
+                  <div className="rounded-xl border border-line-subtle bg-raised/40 p-3">
                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Pays per 1M</p>
                     <p className="font-display text-lg font-bold text-primary">
                       ${ratePer1M(campaign.rate_value, campaign.rate_unit).toFixed(2)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border/20 bg-secondary/20 p-3">
+                  <div className="rounded-xl border border-line-subtle bg-raised/40 p-3">
                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Min views</p>
                     <p className="font-display text-lg font-bold">{formatViews(Number(campaign.min_views))}</p>
                   </div>
-                  <div className="rounded-xl border border-border/20 bg-secondary/20 p-3">
+                  <div className="rounded-xl border border-line-subtle bg-raised/40 p-3">
                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Max per post</p>
                     <p className="font-display text-lg font-bold">
                       {campaign.max_earnings_per_post ? `$${campaign.max_earnings_per_post}` : "No cap"}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border/20 bg-secondary/20 p-3">
+                  <div className="rounded-xl border border-line-subtle bg-raised/40 p-3">
                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Pool left</p>
                     <p className="font-display text-lg font-bold">
                       ${Math.max(0, Number(campaign.total_budget) - Number(campaign.spent_budget)).toLocaleString()}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border/20 bg-secondary/20 p-3">
+                  <div className="rounded-xl border border-line-subtle bg-raised/40 p-3">
                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Runs until</p>
                     <p className="font-display text-lg font-bold">
                       {left === null ? "Open" : left === 0 ? "Today" : `${left} days`}
@@ -347,7 +354,7 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
             </div>
 
             {/* Sticky submit */}
-            <div className="sticky bottom-0 border-t border-border/30 bg-background/95 px-6 py-4 backdrop-blur-sm">
+            <div className="sticky bottom-0 border-t border-line-subtle bg-background/95 px-6 py-4 backdrop-blur-sm">
               <Button
                 className="h-12 w-full rounded-xl bg-gradient-primary font-display text-base font-bold"
                 disabled={capReached}

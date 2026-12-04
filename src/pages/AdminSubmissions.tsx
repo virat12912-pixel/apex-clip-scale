@@ -1,13 +1,16 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaigns } from "@/hooks/useCampaigns";
 import { useAllSubmissions } from "@/hooks/useSubmissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRight, Film, Clock, CheckCircle } from "lucide-react";
 import { useMemo } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const AdminSubmissions = () => {
-  const { data: campaigns, isLoading: campaignsLoading } = useCampaigns();
+  const navigate = useNavigate();
+  const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useCampaigns();
   const { data: submissions } = useAllSubmissions();
 
   const campaignStats = useMemo(() => {
@@ -29,17 +32,28 @@ const AdminSubmissions = () => {
   return (
     <AppLayout title="Manage Submissions">
       <div className="page-enter">
-        <p className="text-muted-foreground mb-6">Select a campaign to review submissions</p>
-        
-        {campaignsLoading ? (
+        <div className="page-header">
+          <h1 className="page-header-title font-display">Manage Submissions</h1>
+          <p className="page-header-sub">Select a campaign to review its creators' clips.</p>
+        </div>
+
+        {campaignsError ? (
+          <ErrorState
+            title="Couldn't load campaigns"
+            message="The campaign list couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetchCampaigns()}
+          />
+        ) : campaignsLoading ? (
           <div className="space-y-4">
             {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
           </div>
         ) : campaigns?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
-            <Film className="h-10 w-10 mx-auto mb-2 opacity-50" />
-            <p className="font-display">No campaigns found</p>
-          </div>
+          <EmptyState
+            icon={Film}
+            title="No campaigns found"
+            description="There are no campaigns with submissions to review yet."
+            action={{ label: "Launch a campaign", onClick: () => navigate("/launch") }}
+          />
         ) : (
           <div className="space-y-3 stagger-enter">
             {campaigns?.map((campaign) => {
@@ -49,7 +63,7 @@ const AdminSubmissions = () => {
                 <Link
                   key={campaign.id}
                   to={`/admin/submissions/${campaign.id}`}
-                  className="flex items-center justify-between p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                  className="flex items-center justify-between p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
                   <div className="flex items-center gap-4">
                     {campaign.image_url ? (
@@ -68,22 +82,25 @@ const AdminSubmissions = () => {
                   </div>
                   <div className="flex items-center gap-4">
                     {stats.pending > 0 && (
-                      <span className="px-3 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400 backdrop-blur-sm flex items-center gap-1">
+                      <span className="status status-warning">
+                        <span className="status-dot" />
                         <Clock className="h-3 w-3" />
                         {stats.pending} pending
                       </span>
                     )}
                     {stats.approved > 0 && (
-                      <span className="px-3 py-1 rounded-lg text-xs bg-emerald-500/10 text-emerald-400 backdrop-blur-sm flex items-center gap-1">
+                      <span className="status status-success">
+                        <span className="status-dot" />
                         <CheckCircle className="h-3 w-3" />
                         {stats.approved} approved
                       </span>
                     )}
-                    <span className={`px-3 py-1 rounded-lg text-xs capitalize backdrop-blur-sm ${
-                      campaign.status === "active" ? "bg-emerald-500/10 text-emerald-400" :
-                      campaign.status === "paused" ? "bg-yellow-500/10 text-yellow-400" :
-                      "bg-secondary text-muted-foreground"
+                    <span className={`status capitalize ${
+                      campaign.status === "active" ? "status-success" :
+                      campaign.status === "paused" ? "status-warning" :
+                      "status-neutral"
                     }`}>
+                      <span className="status-dot" />
                       {campaign.status}
                     </span>
                     <ChevronRight className="h-5 w-5 text-muted-foreground" />

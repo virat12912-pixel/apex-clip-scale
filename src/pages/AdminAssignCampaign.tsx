@@ -18,6 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Link2, Search, Users, Unlink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 interface AssignmentRow {
   id: string;
@@ -101,7 +103,7 @@ function useClientUsers() {
 const AdminAssignCampaign = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data: assignments, isLoading } = useAllAssignments();
+  const { data: assignments, isLoading, isError, refetch } = useAllAssignments();
   const { data: campaigns } = useCampaigns();
   const { data: clientUsers } = useClientUsers();
   const assignCampaign = useAssignCampaign();
@@ -147,19 +149,20 @@ const AdminAssignCampaign = () => {
   return (
     <AppLayout title="Assign Campaigns">
       <div className="space-y-6 page-enter">
-        <div>
-          <h1 className="text-2xl font-display font-bold flex items-center gap-2">
+        <div className="page-header">
+          <h1 className="page-header-title font-display flex items-center gap-2">
             <Link2 className="h-6 w-6 text-primary" />
             Campaign Assignments
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">
+          <p className="page-header-sub">
             Assign campaigns to client users so they can see them on their dashboard.
           </p>
         </div>
 
         {/* Assign form */}
-        <div className="p-5 rounded-2xl bg-matte border border-border/30 space-y-4">
-          <h3 className="font-semibold text-sm">New Assignment</h3>
+        <div id="assign-form" className="data-panel">
+          <div className="data-panel-body space-y-4">
+            <h3 className="type-section-title font-display">New Assignment</h3>
           <div className="flex flex-col sm:flex-row gap-3">
             <Select value={selectedCampaign} onValueChange={setSelectedCampaign}>
               <SelectTrigger className="flex-1">
@@ -191,6 +194,7 @@ const AdminAssignCampaign = () => {
           {!clientUsers?.length && (
             <p className="text-xs text-muted-foreground">No client users found. Change a user's role to client_admin, client_manager, or client_viewer first.</p>
           )}
+          </div>
         </div>
 
         {/* Search */}
@@ -200,18 +204,38 @@ const AdminAssignCampaign = () => {
         </div>
 
         {/* List */}
-        {isLoading ? (
+        {isError ? (
+          <ErrorState
+            title="Couldn't load assignments"
+            message="Campaign assignments couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetch()}
+          />
+        ) : isLoading ? (
           <div className="space-y-3">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
           </div>
         ) : !filteredAssignments?.length ? (
-          <div className="p-12 rounded-xl bg-card border border-border text-center text-muted-foreground">
-            No campaign assignments yet
-          </div>
+          <EmptyState
+            icon={Link2}
+            title={search ? "No assignments match your search" : "No campaign assignments yet"}
+            description={
+              search
+                ? "Try a different campaign or client name."
+                : "Assign a campaign to a client user above to give them access to it."
+            }
+            action={
+              search
+                ? { label: "Clear search", onClick: () => setSearch("") }
+                : {
+                    label: "Create your first assignment",
+                    onClick: () => document.getElementById("assign-form")?.scrollIntoView({ behavior: "smooth" }),
+                  }
+            }
+          />
         ) : (
           <div className="space-y-2">
             {filteredAssignments.map((a) => (
-              <div key={a.id} className="flex items-center justify-between p-4 rounded-xl bg-matte border border-border/30 hover:bg-card/80 transition-colors">
+              <div key={a.id} className="flex items-center justify-between p-4 rounded-xl bg-elevated border border-line hover:bg-raised transition-colors">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="min-w-0">
                     <span className="font-medium text-sm">{a.campaign_name}</span>

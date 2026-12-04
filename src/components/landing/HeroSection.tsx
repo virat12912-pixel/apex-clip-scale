@@ -22,34 +22,57 @@ const HeroSection = () => {
     liveCampaigns && liveCampaigns.length > 0 ? (liveCampaigns as DemoCampaign[]) : DEMO_CAMPAIGNS;
   const showingDemoRow = !(liveCampaigns && liveCampaigns.length > 0);
 
+  // Entrance: content is visible by default (no CSS opacity: 0 anywhere)
+  // and the GSAP tween only ever ADDS motion on top of it.
+  // - `fromTo` with `immediateRender: false` so a stalled rAF ticker can
+  //   never strand an element at opacity 0 before the first tick.
+  // - A 2.5s safety timeout reverts the context (restoring the visible
+  //   DOM) if the ticker stalls mid-tween. Reduced-motion users get no
+  //   tween at all, as before.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = gsap.context(() => {
-      gsap.from(".hero-anim", {
-        y: 28,
-        opacity: 0,
-        duration: 0.9,
-        ease: "power3.out",
-        stagger: 0.12,
-        clearProps: "all",
-      });
-      gsap.from(".hero-row", {
-        y: 60,
-        opacity: 0,
-        duration: 1.1,
-        delay: 0.45,
-        ease: "power3.out",
-        clearProps: "all",
-      });
+      gsap.fromTo(
+        ".hero-anim",
+        { y: 28, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.9,
+          ease: "power3.out",
+          stagger: 0.12,
+          clearProps: "all",
+          immediateRender: false,
+        },
+      );
+      gsap.fromTo(
+        ".hero-row",
+        { y: 60, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 1.1,
+          delay: 0.45,
+          ease: "power3.out",
+          clearProps: "all",
+          immediateRender: false,
+        },
+      );
     }, heroRef);
-    return () => ctx.revert();
+    const safety = window.setTimeout(() => ctx.revert(), 2500);
+    return () => {
+      window.clearTimeout(safety);
+      ctx.revert();
+    };
   }, []);
 
   return (
-    <section ref={heroRef} className="relative overflow-hidden px-4 pb-10 pt-24 sm:pt-28">
+    <section ref={heroRef} className="bg-glow-hero section-pad relative overflow-hidden">
+      {/* Animated light layer (hero only, per the foundation engine). */}
+      <div aria-hidden="true" className="bg-glow-layer animate-glow-drift bg-glow-hero" />
       <div className="absolute inset-0 dot-grid opacity-20 pointer-events-none" aria-hidden="true" />
 
-      <div className="container relative z-10 max-w-6xl">
+      <div className="container relative z-10 content-wide">
         <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
           <div>
             <p className="hero-anim type-eyebrow mb-5">Content Distribution Network</p>
@@ -61,12 +84,14 @@ const HeroSection = () => {
               <span className="block text-gradient">Income</span>
             </h1>
 
-            <p className="hero-anim mb-8 max-w-xl text-base text-muted-foreground sm:text-lg">
+            <p className="hero-anim mb-8 max-w-xl text-base text-platinum sm:text-lg">
               Clip. Post. Distribute. Earn. The infrastructure for modern creators.
             </p>
 
             <div className="hero-anim flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-              <button onClick={() => navigate("/auth")} className="btn-primary btn-shimmer w-full sm:w-auto">
+              {/* Featured action: the only chrome-flow surface in the hero.
+                  (btn-shimmer is the same sweep idea — one sweep only.) */}
+              <button onClick={() => navigate("/auth")} className="btn-primary chrome-flow w-full sm:w-auto">
                 Start Clipping
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -94,7 +119,7 @@ const HeroSection = () => {
         </div>
       </div>
 
-      <div className="hero-row container relative z-10 max-w-6xl">
+      <div className="hero-row container relative z-10 content-wide">
         <VideoCardRow campaigns={rowCampaigns} onOpen={setDrawerCampaign} />
         <p className="mt-1 text-center text-xs text-muted-foreground">
           {showingDemoRow

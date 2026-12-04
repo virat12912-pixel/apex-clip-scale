@@ -6,16 +6,16 @@ const DashboardPreviewSection = () => {
   const frameRef = useScrollReveal();
 
   return (
-    <section className="py-24 sm:py-32 px-4 relative overflow-hidden">
-      <div className="container relative max-w-5xl">
-        <div ref={headerRef} className="scroll-reveal text-center mb-14">
-          <span className="type-eyebrow mb-4 block">
+    <section className="bg-glow-dashboard section-pad relative overflow-hidden">
+      <div className="container relative content-standard">
+        <div ref={headerRef} className="scroll-reveal section-intro section-intro--center">
+          <span className="section-intro-eyebrow block">
             The Platform
           </span>
-          <h2 className="type-h2 mb-4">
+          <h2 className="section-intro-title">
             Your command center
           </h2>
-          <p className="text-muted-foreground max-w-xl mx-auto text-sm sm:text-base">
+          <p className="section-intro-copy">
             Brands watch verified views and spend as it happens. Clippers watch the same numbers
             turn into money. Try it below. The figures are made up, the dashboard is real.
           </p>

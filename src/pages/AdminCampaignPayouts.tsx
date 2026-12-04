@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaigns } from "@/hooks/useCampaigns";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   useCampaignParticipants,
   useUpdateUserStatus,
@@ -26,8 +28,9 @@ import {
 
 const AdminCampaignPayouts = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
-  const { data: campaigns, isLoading: campaignsLoading } = useCampaigns();
-  const { data: participants, isLoading: participantsLoading } =
+  const navigate = useNavigate();
+  const { data: campaigns, isLoading: campaignsLoading, isError: campaignsError, refetch: refetchCampaigns } = useCampaigns();
+  const { data: participants, isLoading: participantsLoading, isError: participantsError, refetch: refetchParticipants } =
     useCampaignParticipants(campaignId || "");
   const { toast } = useToast();
   const updateUserStatus = useUpdateUserStatus(campaignId);
@@ -55,25 +58,25 @@ const AdminCampaignPayouts = () => {
     switch (status) {
       case "eligible":
         return (
-          <span className="px-2 py-1 rounded-lg text-xs bg-emerald-500/10 text-emerald-400 backdrop-blur-sm flex items-center gap-1">
-            <CheckCircle className="h-3 w-3" /> Eligible
+          <span className="status status-success">
+            <span className="status-dot" /><CheckCircle className="h-3 w-3" /> Eligible
           </span>
         );
       case "pending":
         return (
-          <span className="px-2 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400 backdrop-blur-sm flex items-center gap-1">
-            <Clock className="h-3 w-3" /> Pending
+          <span className="status status-warning">
+            <span className="status-dot" /><Clock className="h-3 w-3" /> Pending
           </span>
         );
       case "paid":
         return (
-          <span className="px-2 py-1 rounded-lg text-xs bg-primary/10 text-primary backdrop-blur-sm flex items-center gap-1">
-            <DollarSign className="h-3 w-3" /> Paid
+          <span className="status status-info">
+            <span className="status-dot" /><DollarSign className="h-3 w-3" /> Paid
           </span>
         );
       default:
         return (
-          <span className="px-2 py-1 rounded-lg text-xs bg-secondary text-muted-foreground backdrop-blur-sm">
+          <span className="status status-neutral">
             Not Eligible
           </span>
         );
@@ -85,23 +88,35 @@ const AdminCampaignPayouts = () => {
     return (
       <AppLayout title="Payout Management">
         <div className="page-enter">
-          <p className="text-muted-foreground mb-6">Select a campaign to view payout details</p>
+          <div className="page-header">
+            <h1 className="page-header-title font-display">Payout Management</h1>
+            <p className="page-header-sub">Select a campaign to view payout details for its creators.</p>
+          </div>
 
-          {campaignsLoading ? (
+          {campaignsError ? (
+            <ErrorState
+              title="Couldn't load campaigns"
+              message="The campaign list couldn't be loaded. Check your connection and try again."
+              onRetry={() => void refetchCampaigns()}
+            />
+          ) : campaignsLoading ? (
             <div className="space-y-4">
               {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
             </div>
           ) : campaigns?.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
-              No campaigns found
-            </div>
+            <EmptyState
+              icon={Wallet}
+              title="No campaigns found"
+              description="There are no campaigns to manage payouts for yet."
+              action={{ label: "Launch a campaign", onClick: () => navigate("/launch") }}
+            />
           ) : (
             <div className="space-y-3 stagger-enter">
               {campaigns?.map((campaign) => (
                 <Link
                   key={campaign.id}
                   to={`/admin/payouts/campaign/${campaign.id}`}
-                  className="flex items-center justify-between p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                  className="flex items-center justify-between p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                 >
                   <div className="flex items-center gap-4">
                     {campaign.image_url ? (
@@ -119,11 +134,12 @@ const AdminCampaignPayouts = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className={`px-3 py-1 rounded-lg text-xs capitalize backdrop-blur-sm ${
-                      campaign.status === "active" ? "bg-emerald-500/10 text-emerald-400" :
-                      campaign.status === "paused" ? "bg-yellow-500/10 text-yellow-400" :
-                      "bg-secondary text-muted-foreground"
+                    <span className={`status capitalize ${
+                      campaign.status === "active" ? "status-success" :
+                      campaign.status === "paused" ? "status-warning" :
+                      "status-neutral"
                     }`}>
+                      <span className="status-dot" />
                       {campaign.status}
                     </span>
                     <ChevronRight className="h-5 w-5 text-muted-foreground" />
@@ -149,22 +165,30 @@ const AdminCampaignPayouts = () => {
           <span className="text-foreground font-display">{selectedCampaign?.name}</span>
         </div>
 
-        {participantsLoading ? (
+        {participantsError ? (
+          <ErrorState
+            title="Couldn't load participants"
+            message="This campaign's participants couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetchParticipants()}
+          />
+        ) : participantsLoading ? (
           <div className="space-y-4">
             {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
           </div>
         ) : participants?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
-            <Users className="h-10 w-10 mx-auto mb-2 opacity-50" />
-            <p>No participants in this campaign</p>
-          </div>
+          <EmptyState
+            icon={Users}
+            title="No participants in this campaign"
+            description="No creators have submitted clips to this campaign yet."
+            action={{ label: "Back to campaigns", onClick: () => navigate("/admin/payouts") }}
+          />
         ) : (
           <div className="space-y-3 stagger-enter">
             {participants?.map((participant) => (
               <Link
                 key={participant.creator_id}
                 to={`/admin/payouts/campaign/${campaignId}/user/${participant.creator_id}`}
-                className="block p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="block p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -202,8 +226,8 @@ const AdminCampaignPayouts = () => {
                 </div>
 
                 {/* Clip Stats Row */}
-                <div className="mt-4 pt-4 border-t border-border/30 flex flex-wrap gap-4 text-sm">
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-secondary/30">
+                <div className="mt-4 pt-4 border-t border-line-subtle flex flex-wrap gap-4 text-sm">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-raised">
                     <Video className="h-4 w-4 text-muted-foreground" />
                     <span className="text-muted-foreground">Clips:</span>
                     <span className="font-medium text-emerald-400">{participant.approved_count || 0}</span>
@@ -214,7 +238,7 @@ const AdminCampaignPayouts = () => {
                     <span className="text-xs text-muted-foreground">(A/R/P)</span>
                   </div>
 
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-secondary/30">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-raised">
                     <Eye className="h-4 w-4 text-muted-foreground" />
                     <span className="text-muted-foreground">Views:</span>
                     <span className="font-medium">{formatNumber(participant.total_views)}</span>
@@ -227,7 +251,7 @@ const AdminCampaignPayouts = () => {
                   </div>
 
                   {participant.payout_method && (
-                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-secondary/30">
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-raised">
                       <Wallet className="h-4 w-4 text-muted-foreground" />
                       <span className="text-muted-foreground">Payment:</span>
                       <span className="font-medium capitalize">{participant.payout_method}</span>
@@ -239,7 +263,7 @@ const AdminCampaignPayouts = () => {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="rounded-xl border-border/30"
+                        className="rounded-xl border-line"
                         onClick={(e) => {
                           e.preventDefault();
                           handleVerifyPayment(participant.creator_id);

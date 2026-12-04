@@ -15,7 +15,6 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ElevatedCard, ElevatedCardContent, ElevatedCardHeader, ElevatedCardTitle } from "@/components/ui/elevated-card";
 import { ErrorState } from "@/components/ui/ErrorState";
 
 type PrefKey = "email" | "submissions" | "payouts";
@@ -141,10 +140,10 @@ const Settings = () => {
   ];
 
   return (
-    <AppLayout title="Settings">
+    <AppLayout title="Settings" atmosphere="bg-glow-settings">
       <div className="flex flex-col lg:flex-row gap-6 page-enter">
         <nav aria-label="Settings sections" className="lg:w-56 shrink-0">
-          <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible lg:sticky lg:top-24 pb-1 rounded-2xl border border-steel bg-matte p-2 effect-metal-frame">
+          <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible lg:sticky lg:top-24 pb-1 rounded-2xl border border-line bg-elevated p-2">
             {navItems.map((item) => (
               item.to ? (
                 <Link
@@ -170,22 +169,22 @@ const Settings = () => {
         </nav>
         <div className="flex-1 min-w-0 max-w-2xl space-y-6">
         {/* Change Password */}
-        <ElevatedCard variant="elevated" className="rounded-2xl scroll-mt-24" id="security">
-          <ElevatedCardHeader>
+        <div className="data-panel scroll-mt-24" id="security">
+          <div className="data-panel-header">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-primary/10 transition-transform duration-300 hover:scale-110">
+              <div className="p-2.5 rounded-xl bg-primary/10">
                 <Key className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <ElevatedCardTitle className="font-display">Change Password</ElevatedCardTitle>
-                <p className="text-sm text-muted-foreground/50">Update your account password</p>
+                <span className="data-panel-title text-base">Change Password</span>
+                <p className="text-sm text-ink-muted">Update your account password</p>
               </div>
             </div>
-          </ElevatedCardHeader>
-          <ElevatedCardContent>
+          </div>
+          <div className="data-panel-body">
             <form onSubmit={handleChangePassword} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="currentPassword" className="text-muted-foreground/60">Current Password</Label>
+                <Label htmlFor="currentPassword" className="text-muted-foreground">Current Password</Label>
                 <div className="relative">
                   <Input id="currentPassword" type={showPassword ? "text" : "password"} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="h-12 bg-matte border-border/30 rounded-xl pr-12" placeholder="••••••••" autoComplete="current-password" />
                   <button type="button" aria-label={showPassword ? "Hide passwords" : "Show passwords"} onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/40 hover:text-foreground transition-colors duration-200">
@@ -194,36 +193,36 @@ const Settings = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="newPassword" className="text-muted-foreground/60">New Password</Label>
+                <Label htmlFor="newPassword" className="text-muted-foreground">New Password</Label>
                 <Input id="newPassword" type={showPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="h-12 bg-matte border-border/30 rounded-xl" placeholder="••••••••" autoComplete="new-password" />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="confirmPassword" className="text-muted-foreground/60">Confirm New Password</Label>
+                <Label htmlFor="confirmPassword" className="text-muted-foreground">Confirm New Password</Label>
                 <Input id="confirmPassword" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="h-12 bg-matte border-border/30 rounded-xl" placeholder="••••••••" autoComplete="new-password" />
               </div>
               <Button type="submit" disabled={isChangingPassword || !currentPassword || !newPassword || !confirmPassword} className="bg-gradient-primary hover:opacity-90 glow-primary-sm btn-shimmer rounded-xl font-display font-bold">
                 {isChangingPassword ? "Updating..." : "Update Password"}
               </Button>
             </form>
-          </ElevatedCardContent>
-        </ElevatedCard>
+          </div>
+        </div>
 
         {/* Notifications */}
-        <ElevatedCard variant="glass" className="rounded-2xl scroll-mt-24" id="notifications">
-          <ElevatedCardHeader>
+        <div className="data-panel scroll-mt-24" id="notifications">
+          <div className="data-panel-header">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-primary/10 transition-transform duration-300 hover:scale-110">
+              <div className="p-2.5 rounded-xl bg-primary/10">
                 <Bell className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <ElevatedCardTitle className="font-display">Notifications</ElevatedCardTitle>
-                <p className="text-sm text-muted-foreground/50">
+                <span className="data-panel-title text-base">Notifications</span>
+                <p className="text-sm text-ink-muted">
                   Manage your notification preferences{isSavingPrefs ? " — Saving..." : ""}
                 </p>
               </div>
             </div>
-          </ElevatedCardHeader>
-          <ElevatedCardContent className="space-y-2">
+          </div>
+          <div className="data-panel-body space-y-2">
             {prefsError ? (
               <ErrorState
                 title="Couldn't load notification preferences"
@@ -239,7 +238,7 @@ const Settings = () => {
                 <div key={item.key} className="flex items-center justify-between p-4 rounded-xl hover:bg-white/5 transition-all duration-200">
                   <div>
                     <div className="font-semibold text-sm">{item.title}</div>
-                    <div className="text-xs text-muted-foreground/50">{item.desc}</div>
+                    <div className="text-xs text-ink-muted">{item.desc}</div>
                   </div>
                   <Switch
                     checked={notifications[item.key]}
@@ -249,23 +248,23 @@ const Settings = () => {
                 </div>
               ))
             )}
-          </ElevatedCardContent>
-        </ElevatedCard>
+          </div>
+        </div>
 
         {/* Danger Zone */}
-        <ElevatedCard variant="elevated" className="border-destructive/15 rounded-2xl">
-          <ElevatedCardHeader>
+        <div className="data-panel border-destructive/15">
+          <div className="data-panel-header">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-destructive/10">
                 <Trash2 className="h-5 w-5 text-destructive" />
               </div>
               <div>
-                <ElevatedCardTitle className="text-destructive font-display">Danger Zone</ElevatedCardTitle>
-                <p className="text-sm text-muted-foreground/50">Irreversible actions</p>
+                <span className="data-panel-title text-base text-destructive">Danger Zone</span>
+                <p className="text-sm text-ink-muted">Irreversible actions</p>
               </div>
             </div>
-          </ElevatedCardHeader>
-          <ElevatedCardContent>
+          </div>
+          <div className="data-panel-body">
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="border-destructive/20 text-destructive hover:bg-destructive/10 rounded-xl">
@@ -285,8 +284,8 @@ const Settings = () => {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-          </ElevatedCardContent>
-        </ElevatedCard>
+          </div>
+        </div>
         </div>
       </div>
     </AppLayout>

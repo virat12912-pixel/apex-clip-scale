@@ -65,11 +65,26 @@ const ClientUserSubmissions = () => {
     switch (status) {
       case "approved":
       case "paid":
-        return <span className="px-2 py-1 rounded-lg text-xs bg-emerald-500/10 text-emerald-400 backdrop-blur-sm">{status}</span>;
+        return (
+          <span className="status status-success">
+            <span className="status-dot" />
+            <span className="capitalize">{status}</span>
+          </span>
+        );
       case "rejected":
-        return <span className="px-2 py-1 rounded-lg text-xs bg-red-500/10 text-red-400 backdrop-blur-sm">{status}</span>;
+        return (
+          <span className="status status-error">
+            <span className="status-dot" />
+            <span className="capitalize">{status}</span>
+          </span>
+        );
       default:
-        return <span className="px-2 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400 backdrop-blur-sm">{status}</span>;
+        return (
+          <span className="status status-warning">
+            <span className="status-dot" />
+            <span className="capitalize">{status}</span>
+          </span>
+        );
     }
   };
 
@@ -140,7 +155,7 @@ const ClientUserSubmissions = () => {
   const totalEarnings = submissions?.reduce((sum, s) => sum + Number(s.earnings || 0), 0) || 0;
 
   return (
-    <AppLayout title="Creator Submissions">
+    <AppLayout title="Creator Submissions" atmosphere="bg-glow-dashboard">
       <div className="page-enter">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6 overflow-x-auto">
@@ -154,39 +169,50 @@ const ClientUserSubmissions = () => {
         </div>
 
         {/* Summary Stats */}
-        <div className="p-4 sm:p-6 rounded-2xl bg-matte border border-border/30 mb-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
-            <div className="text-center min-w-0">
-              <div className="text-xl sm:text-2xl font-display font-bold truncate">{submissions?.length || 0}</div>
-              <div className="text-xs sm:text-sm text-muted-foreground">Clips</div>
-            </div>
-            <div className="text-center min-w-0">
-              <div className="text-xl sm:text-2xl font-display font-bold truncate flex items-center justify-center gap-1">
-                <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
-                {formatNumber(totalViews)}
+        <div className="data-panel mb-6">
+          <div className="data-panel-body">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+              <div className="metric items-center text-center">
+                <span className="metric-value metric-value--sm">{submissions?.length || 0}</span>
+                <span className="metric-label">Clips</span>
               </div>
-              <div className="text-xs sm:text-sm text-muted-foreground">Views</div>
-            </div>
-            <div className="text-center min-w-0">
-              <div className="text-xl sm:text-2xl font-display font-bold text-primary truncate flex items-center justify-center gap-1">
-                <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
-                {totalEarnings.toFixed(2)}
+              <div className="metric items-center text-center">
+                <span className="metric-value metric-value--sm flex items-center justify-center gap-1.5">
+                  <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-ink-muted" />
+                  {formatNumber(totalViews)}
+                </span>
+                <span className="metric-label">Views</span>
               </div>
-              <div className="text-xs sm:text-sm text-muted-foreground">Earnings</div>
+              <div className="metric items-center text-center">
+                <span className="metric-value metric-value--sm flex items-center justify-center gap-1">
+                  <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 text-ink-muted" />
+                  {totalEarnings.toFixed(2)}
+                </span>
+                <span className="metric-label">Earnings</span>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Submissions List */}
-        <h3 className="text-lg font-display font-bold mb-4">Clips</h3>
+        <div className="mb-4">
+          <p className="type-eyebrow">Submitted clips</p>
+          <h3 className="type-section-title mt-1">Clips</h3>
+        </div>
 
         {submissionsLoading ? (
           <div className="space-y-4">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
           </div>
         ) : submissions?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
-            No submissions for this campaign
+          <div className="empty-state">
+            <p className="empty-state-title">No submissions for this campaign</p>
+            <p className="empty-state-copy">
+              This creator has not submitted any clips to this campaign yet. Check back once they start posting.
+            </p>
+            <Button asChild variant="outline" size="sm" className="mt-2 rounded-xl border-line">
+              <Link to={`/client/submissions/${campaignId}`}>Back to participants</Link>
+            </Button>
           </div>
         ) : (
           <div className="space-y-4 stagger-enter">
@@ -194,7 +220,8 @@ const ClientUserSubmissions = () => {
               const currentViews = Number(sub.views) || Number(sub.submitted_views) || 0;
 
               return (
-                <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 transition-all duration-300">
+                <div key={sub.id} className="data-panel hover:border-line-highlight transition-colors">
+                  <div className="data-panel-body">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className={`p-2 rounded-xl flex-shrink-0 ${
@@ -225,7 +252,7 @@ const ClientUserSubmissions = () => {
                   </div>
 
                   {/* Stats Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 sm:p-4 rounded-xl bg-secondary/20 border border-border/15 mb-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 sm:p-4 rounded-xl bg-secondary/40 border border-line-subtle mb-3">
                     <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-base sm:text-lg font-display font-bold">
                         <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
@@ -307,6 +334,7 @@ const ClientUserSubmissions = () => {
                   <div className="text-xs text-muted-foreground">
                     Submitted {new Date(sub.created_at).toLocaleDateString()} at {new Date(sub.created_at).toLocaleTimeString()}
                   </div>
+                  </div>
                 </div>
               );
             })}
@@ -316,7 +344,7 @@ const ClientUserSubmissions = () => {
 
       {/* Reject Reason Dialog */}
       <Dialog open={rejectDialog.open} onOpenChange={(open) => setRejectDialog((prev) => ({ ...prev, open }))}>
-        <DialogContent className="bg-card border-border/50">
+        <DialogContent className="modal-panel">
           <DialogHeader>
             <DialogTitle className="font-display">Reject Submission</DialogTitle>
             <DialogDescription>

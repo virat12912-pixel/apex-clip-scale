@@ -8,11 +8,12 @@ import {
 } from "@/components/ui/popover";
 import { useNotifications, useUnreadCount, useMarkAsRead, useMarkAllAsRead } from "@/hooks/useNotifications";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { LoadingMark } from "@/components/ui/loading";
 import { formatDistanceToNow } from "date-fns";
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
-  const { data: notifications } = useNotifications();
+  const { data: notifications, isLoading: notificationsLoading } = useNotifications();
   const { data: unreadCount } = useUnreadCount();
   const markAsRead = useMarkAsRead();
   const markAllAsRead = useMarkAllAsRead();
@@ -63,7 +64,12 @@ export function NotificationBell() {
         </div>
 
         <ScrollArea className="h-[300px]">
-          {!notifications || notifications.length === 0 ? (
+          {notificationsLoading ? (
+            <div className="loading-state py-8" role="status">
+              <LoadingMark />
+              <span>Loading notifications…</span>
+            </div>
+          ) : !notifications || notifications.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground">
               <Bell className="h-8 w-8 mx-auto mb-2 opacity-50" />
               <p className="text-sm">No notifications yet</p>

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Smartphone, Camera, Play } from "lucide-react";
 
 interface CampaignFiltersModalProps {
   open: boolean;
@@ -25,9 +26,9 @@ export interface FilterValues {
 }
 
 const platformOptions = [
-  { id: "tiktok", label: "TikTok", icon: "📱" },
-  { id: "instagram", label: "Instagram", icon: "📸" },
-  { id: "youtube", label: "YouTube", icon: "▶️" },
+  { id: "tiktok", label: "TikTok", icon: Smartphone },
+  { id: "instagram", label: "Instagram", icon: Camera },
+  { id: "youtube", label: "YouTube", icon: Play },
 ];
 
 export function CampaignFiltersModal({
@@ -73,7 +74,7 @@ export function CampaignFiltersModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="border-line bg-elevated sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Filter Campaigns</DialogTitle>
         </DialogHeader>
@@ -87,13 +88,14 @@ export function CampaignFiltersModal({
                 <button
                   key={platform.id}
                   onClick={() => handlePlatformToggle(platform.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  aria-pressed={filters.platforms.includes(platform.id)}
+                  className={`flex h-12 items-center gap-2 px-4 rounded-xl text-sm font-medium transition-colors ${
                     filters.platforms.includes(platform.id)
                       ? "bg-primary text-primary-foreground"
-                      : "bg-secondary text-muted-foreground hover:text-foreground"
+                      : "bg-raised border border-line-subtle text-ink-secondary hover:text-ink hover:border-line-highlight"
                   }`}
                 >
-                  <span>{platform.icon}</span>
+                  <platform.icon className="h-4 w-4" />
                   {platform.label}
                 </button>
               ))}
@@ -142,10 +144,10 @@ export function CampaignFiltersModal({
         </div>
 
         <div className="flex gap-3">
-          <Button variant="outline" onClick={handleReset} className="flex-1">
+          <Button variant="outline" onClick={handleReset} className="h-12 flex-1 border-line">
             Reset
           </Button>
-          <Button onClick={handleApply} className="flex-1 bg-gradient-primary">
+          <Button onClick={handleApply} className="h-12 flex-1 bg-gradient-primary">
             Apply Filters
           </Button>
         </div>

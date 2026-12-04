@@ -105,12 +105,12 @@ const CampaignsPreviewSection = () => {
   const [drawerCampaign, setDrawerCampaign] = useState<DrawerCampaign | null>(null);
 
   return (
-    <section id="campaigns" className="relative overflow-hidden px-4 py-24 sm:py-32">
-      <div className="container relative z-10">
-        <div className="mb-12 text-center">
-          <span className="type-eyebrow mb-4 block">Campaigns</span>
-          <h2 className="type-h2 mb-4">Pick a campaign. Post a clip. Get paid.</h2>
-          <p className="mx-auto max-w-xl text-muted-foreground">
+    <section id="campaigns" className="bg-glow-campaign section-pad relative overflow-hidden">
+      <div className="container relative z-10 content-wide">
+        <div className="section-intro section-intro--center">
+          <span className="section-intro-eyebrow block">Campaigns</span>
+          <h2 className="section-intro-title">Pick a campaign. Post a clip. Get paid.</h2>
+          <p className="section-intro-copy">
             Every card shows the pay, the minimum views, the open bounties and the time left.
             No application, no follower count needed.
           </p>
@@ -119,7 +119,7 @@ const CampaignsPreviewSection = () => {
           </p>
         </div>
 
-        <div className="mx-auto mb-10 grid max-w-6xl gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mb-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {PREVIEW_CAMPAIGNS.map((campaign) => (
             <div key={campaign.id}>
               <button
@@ -135,6 +135,10 @@ const CampaignsPreviewSection = () => {
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     loading="lazy"
                   />
+                  <span className="status status-success absolute left-3 top-3">
+                    <span className="status-dot" aria-hidden="true" />
+                    Active
+                  </span>
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-10 text-left">
                     <span className="font-bebas text-3xl tracking-wide text-off-white">
                       {campaign.name.split(" — ")[0]}

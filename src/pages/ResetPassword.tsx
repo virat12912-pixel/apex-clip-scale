@@ -75,8 +75,7 @@ const ResetPassword = () => {
 
   if (isSuccess) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.08),transparent_50%)]" />
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-4 relative overflow-hidden bg-glow-cta">
         <div className="max-w-md w-full text-center relative z-10 page-enter">
           <div className="w-20 h-20 mx-auto rounded-full bg-emerald-500/10 flex items-center justify-center mb-6 glow-primary-sm">
             <CheckCircle className="h-10 w-10 text-emerald-400" />
@@ -94,10 +93,10 @@ const ResetPassword = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex relative overflow-hidden">
+    <div className="min-h-screen bg-canvas flex relative overflow-hidden">
       {/* Left side - form */}
       <div className="flex-1 flex items-center justify-center p-4">
-        <div className="max-w-md w-full page-enter">
+        <div className="max-w-md w-full page-enter animate-fade-up">
           <Link
             to="/auth"
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8"
@@ -127,12 +126,13 @@ const ResetPassword = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="h-12 bg-matte border-border/30 rounded-xl pr-12"
+                  className="h-12 bg-elevated border-line rounded-xl pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-muted hover:text-foreground"
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
@@ -148,7 +148,7 @@ const ResetPassword = () => {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                className="h-12 bg-matte border-border/30 rounded-xl"
+                className="h-12 bg-elevated border-line rounded-xl"
               />
             </div>
 
@@ -165,9 +165,10 @@ const ResetPassword = () => {
         </div>
       </div>
 
-      {/* Right side - gradient mesh */}
-      <div className="hidden lg:block flex-1 relative">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.15),transparent_60%),radial-gradient(ellipse_at_bottom_left,hsl(var(--primary)/0.1),transparent_50%)]" />
+      {/* Right side - hero statue, same as the sign-in panel */}
+      <div className="hidden lg:block flex-1 relative overflow-hidden bg-obsidian">
+        <img src="/images/hero-statue.jpg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+        <div className="absolute inset-0 bg-gradient-to-b from-obsidian/70 via-obsidian/20 to-obsidian/90" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,hsl(var(--background)),transparent_20%)]" />
       </div>
     </div>

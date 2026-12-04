@@ -1,5 +1,4 @@
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TrendingUp } from "lucide-react";
 
 interface ViewsChartProps {
@@ -20,14 +19,14 @@ export function ViewsChart({ data, title = "Views Over Time", showEarnings = fal
   };
 
   return (
-    <Card className="border-steel bg-matte effect-metal-frame">
-      <CardHeader className="pb-2">
+    <div className="data-panel">
+      <div className="data-panel-header">
         <div className="flex items-center gap-2">
           <TrendingUp className="h-5 w-5 text-primary" />
-          <CardTitle className="text-lg">{title}</CardTitle>
+          <span className="data-panel-title text-base">{title}</span>
         </div>
-      </CardHeader>
-      <CardContent>
+      </div>
+      <div className="data-panel-body">
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -42,15 +41,15 @@ export function ViewsChart({ data, title = "Views Over Time", showEarnings = fal
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
-              <XAxis 
-                dataKey="date" 
+              <XAxis
+                dataKey="date"
                 tickFormatter={formatDate}
                 stroke="hsl(var(--muted-foreground))"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
               />
-              <YAxis 
+              <YAxis
                 tickFormatter={formatNumber}
                 stroke="hsl(var(--muted-foreground))"
                 fontSize={12}
@@ -58,8 +57,8 @@ export function ViewsChart({ data, title = "Views Over Time", showEarnings = fal
                 axisLine={false}
                 width={50}
               />
-              <Tooltip 
-                contentStyle={{ 
+              <Tooltip
+                contentStyle={{
                   backgroundColor: 'hsl(var(--card))',
                   border: '1px solid hsl(var(--border))',
                   borderRadius: '8px',
@@ -90,8 +89,8 @@ export function ViewsChart({ data, title = "Views Over Time", showEarnings = fal
             </AreaChart>
           </ResponsiveContainer>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 

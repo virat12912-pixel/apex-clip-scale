@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useUserProfile, useUserSubmissions } from "@/hooks/useAdminUsers";
 import { useCampaign } from "@/hooks/useCampaigns";
@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { 
   ChevronRight, ExternalLink, Eye, Heart, MessageCircle, DollarSign,
   CheckCircle, XCircle, RefreshCw, Smartphone, Camera, Play, AlertCircle
@@ -22,9 +24,10 @@ const platformIcons: Record<string, React.ReactNode> = {
 const AdminUserSubmissions = () => {
   const { campaignId, userId } = useParams<{ campaignId: string; userId: string }>();
   const { toast } = useToast();
-  
-  const { data: user, isLoading: userLoading } = useUserProfile(userId || "");
-  const { data: submissions, isLoading: submissionsLoading, refetch } = useUserSubmissions(userId || "", campaignId);
+  const navigate = useNavigate();
+
+  const { data: user, isLoading: userLoading, isError: userError, refetch: refetchUser } = useUserProfile(userId || "");
+  const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch } = useUserSubmissions(userId || "", campaignId);
   const { data: campaign } = useCampaign(campaignId || "");
   
   const [processing, setProcessing] = useState<string | null>(null);
@@ -112,11 +115,11 @@ const AdminUserSubmissions = () => {
     switch (status) {
       case "approved":
       case "paid":
-        return <span className="px-2 py-1 rounded-lg text-xs bg-emerald-500/10 text-emerald-400 backdrop-blur-sm">{status}</span>;
+        return <span className="status status-success"><span className="status-dot" />{status}</span>;
       case "rejected":
-        return <span className="px-2 py-1 rounded-lg text-xs bg-red-500/10 text-red-400 backdrop-blur-sm">{status}</span>;
+        return <span className="status status-error"><span className="status-dot" />{status}</span>;
       default:
-        return <span className="px-2 py-1 rounded-lg text-xs bg-yellow-500/10 text-yellow-400 backdrop-blur-sm">{status}</span>;
+        return <span className="status status-warning"><span className="status-dot" />{status}</span>;
     }
   };
 
@@ -124,12 +127,28 @@ const AdminUserSubmissions = () => {
     return <AppLayout title="User Submissions"><Skeleton className="h-96 rounded-2xl" /></AppLayout>;
   }
 
+  if (userError) {
+    return (
+      <AppLayout title="User Submissions">
+        <ErrorState
+          title="Couldn't load this user"
+          message="The user's profile couldn't be loaded. Check your connection and try again."
+          onRetry={() => void refetchUser()}
+        />
+      </AppLayout>
+    );
+  }
+
   if (!user) {
     return (
       <AppLayout title="User Not Found">
-        <div className="text-center py-16 page-enter">
-          <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-          <h3 className="text-lg font-display font-bold mb-2">User not found</h3>
+        <div className="empty-state page-enter">
+          <AlertCircle className="h-12 w-12 text-ink-muted" />
+          <h3 className="empty-state-title">User not found</h3>
+          <p className="empty-state-copy">This user may have been deleted, or the link is out of date.</p>
+          <Button asChild>
+            <Link to="/admin/submissions">Back to submissions</Link>
+          </Button>
         </div>
       </AppLayout>
     );
@@ -153,7 +172,7 @@ const AdminUserSubmissions = () => {
         </div>
 
         {/* User Header */}
-        <div className="p-4 sm:p-6 rounded-2xl bg-matte border border-border/30 mb-6">
+        <div className="p-4 sm:p-6 rounded-2xl bg-elevated border border-line mb-6">
           <div className="flex items-center gap-3 sm:gap-4 mb-4">
             <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl bg-gradient-primary glow-primary-sm flex items-center justify-center text-lg sm:text-xl font-bold text-primary-foreground overflow-hidden flex-shrink-0">
               {user.avatar_url ? (
@@ -168,7 +187,7 @@ const AdminUserSubmissions = () => {
             </div>
           </div>
           
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 pt-4 border-t border-border/30">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 pt-4 border-t border-line-subtle">
             <div className="text-center min-w-0">
               <div className="text-lg sm:text-2xl font-display font-bold truncate">{submissions?.length || 0}</div>
               <div className="text-xs sm:text-sm text-muted-foreground">Clips</div>
@@ -193,14 +212,23 @@ const AdminUserSubmissions = () => {
         {/* Submissions List */}
         <h3 className="text-lg font-display font-bold mb-4">Clips</h3>
 
-        {submissionsLoading ? (
+        {submissionsError ? (
+          <ErrorState
+            title="Couldn't load submissions"
+            message="This user's clips couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetch()}
+          />
+        ) : submissionsLoading ? (
           <div className="space-y-4">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
           </div>
         ) : submissions?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
-            No submissions for this campaign
-          </div>
+          <EmptyState
+            icon={Eye}
+            title="No submissions for this campaign"
+            description="This creator hasn't submitted any clips to this campaign yet."
+            action={{ label: "Back to participants", onClick: () => navigate(`/admin/submissions/${campaignId}`) }}
+          />
         ) : (
           <div className="space-y-4 stagger-enter">
             {submissions?.map((sub: {
@@ -218,7 +246,7 @@ const AdminUserSubmissions = () => {
               const currentViews = Number(sub.views) || Number(sub.submitted_views) || 0;
               
               return (
-                <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 transition-all duration-300">
+                <div key={sub.id} className="p-4 sm:p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight transition-all duration-300">
                   <div className="flex items-start justify-between gap-2 mb-4">
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                       <span className={`p-1.5 sm:p-2 rounded-xl flex-shrink-0 ${
@@ -249,7 +277,7 @@ const AdminUserSubmissions = () => {
                   </div>
 
                   {/* Stats Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 p-3 sm:p-4 rounded-xl bg-secondary/20 border border-border/15 mb-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 p-3 sm:p-4 rounded-xl bg-raised border border-line-subtle mb-4">
                     <div className="text-center min-w-0">
                       <div className="flex items-center justify-center gap-1 text-sm sm:text-lg font-display font-bold">
                         <Eye className="h-4 w-4 text-muted-foreground" />
@@ -323,7 +351,7 @@ const AdminUserSubmissions = () => {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="rounded-xl border-border/30 text-xs sm:text-sm"
+                        className="rounded-xl border-line text-xs sm:text-sm"
                         onClick={() => handleRefreshViews(sub.id)}
                         disabled={refreshing === sub.id}
                       >

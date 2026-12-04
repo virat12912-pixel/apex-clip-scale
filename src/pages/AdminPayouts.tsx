@@ -7,6 +7,9 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { useNavigate } from "react-router-dom";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 // Row returned by useAllPayouts, whose embedded profile also carries the
 // optional Solana wallet address the payout cards read below.
@@ -26,9 +29,10 @@ type AdminPayout = Omit<AdminPayoutRow, "user_profile"> & {
 };
 
 const AdminPayouts = () => {
-  const { data: payouts, isLoading } = useAllPayouts();
+  const { data: payouts, isLoading, isError, refetch } = useAllPayouts();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const handleAction = async (id: string, action: "approve" | "paid" | "reject") => {
     try {
@@ -61,17 +65,30 @@ const AdminPayouts = () => {
   return (
     <AppLayout title="Manage Payouts">
       <div className="max-w-4xl mx-auto page-enter">
-        {isLoading ? (
+        <div className="page-header">
+          <h1 className="page-header-title font-display">Manage Payouts</h1>
+          <p className="page-header-sub">Approve payout requests and mark them paid once the money has gone out.</p>
+        </div>
+
+        {isError ? (
+          <ErrorState
+            title="Couldn't load payouts"
+            message="Payout requests couldn't be loaded. Check your connection and try again."
+            onRetry={() => void refetch()}
+          />
+        ) : isLoading ? (
           <div className="space-y-4">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div>
         ) : payouts?.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-matte border border-border/30 text-center text-muted-foreground">
-            <Wallet className="h-10 w-10 mx-auto mb-2 opacity-50" />
-            <p className="font-display">No payout requests yet</p>
-          </div>
+          <EmptyState
+            icon={Wallet}
+            title="No payout requests yet"
+            description="Creators' payout requests will queue here for approval."
+            action={{ label: "Review payout campaigns", onClick: () => navigate("/admin/payouts") }}
+          />
         ) : (
           <div className="space-y-4 stagger-enter">
             {payouts?.map((payout: AdminPayout) => (
-              <div key={payout.id} className="p-4 sm:p-5 rounded-2xl bg-matte border border-border/30 hover:border-platinum/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+              <div key={payout.id} className="p-4 sm:p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
                 {/* Top: Name + Amount */}
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="min-w-0">
@@ -82,7 +99,7 @@ const AdminPayouts = () => {
                 </div>
 
                 {/* Payment details */}
-                <div className="p-3 rounded-xl bg-secondary/20 border border-border/15 space-y-2 mb-3">
+                <div className="p-3 rounded-xl bg-raised border border-line-subtle space-y-2 mb-3">
                   <div className="flex items-center gap-2 text-sm">
                     <Wallet className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                     <span className="font-medium capitalize">
@@ -93,7 +110,7 @@ const AdminPayouts = () => {
                   {payout.payout_method === "paypal" && payout.payout_email && (
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs text-muted-foreground flex-shrink-0">PayPal:</span>
-                      <code className="text-xs bg-matte px-2 py-1 rounded-lg truncate">{payout.payout_email}</code>
+                      <code className="text-xs bg-raised px-2 py-1 rounded-lg truncate">{payout.payout_email}</code>
                       <Button size="icon" variant="ghost" className="h-6 w-6 flex-shrink-0" onClick={() => copyToClipboard(payout.payout_email, "PayPal email")}>
                         <Copy className="h-3 w-3" />
                       </Button>
@@ -103,7 +120,7 @@ const AdminPayouts = () => {
                   {payout.payout_method === "usdc_solana" && payout.user_profile?.solana_wallet_address && (
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs text-muted-foreground flex-shrink-0">Wallet:</span>
-                      <code className="text-xs bg-matte px-2 py-1 rounded-lg font-mono truncate">
+                      <code className="text-xs bg-raised px-2 py-1 rounded-lg font-mono truncate">
                         {payout.user_profile.solana_wallet_address}
                       </code>
                       <Button size="icon" variant="ghost" className="h-6 w-6 flex-shrink-0" onClick={() => copyToClipboard(payout.user_profile.solana_wallet_address, "Wallet address")}>
@@ -126,11 +143,11 @@ const AdminPayouts = () => {
                 {/* Status + Actions */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className={`inline-block text-xs px-3 py-1 rounded-lg backdrop-blur-sm ${
-                      payout.status === "paid" ? "bg-emerald-500/10 text-emerald-400" :
-                      payout.status === "rejected" ? "bg-red-500/10 text-red-400" :
-                      "bg-yellow-500/10 text-yellow-400"
-                    }`}>{payout.status}</span>
+                    <span className={`status ${
+                      payout.status === "paid" ? "status-success" :
+                      payout.status === "rejected" ? "status-error" :
+                      "status-warning"
+                    }`}><span className="status-dot" />{payout.status}</span>
                     {payout.processed_at && (
                       <span className="text-xs text-muted-foreground">
                         {new Date(payout.processed_at).toLocaleDateString()}
