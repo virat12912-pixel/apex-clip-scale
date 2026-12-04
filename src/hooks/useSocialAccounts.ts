@@ -81,18 +81,34 @@ export function useCreateSocialAccount() {
     }) => {
       if (!user) throw new Error("Not authenticated");
 
+      // F11: normalize the username before insert — trim whitespace and
+      // strip a leading @, so "@name", "name" and " name " cannot become
+      // three separate rows for the same account (the UNIQUE constraint
+      // compares raw strings).
+      const username = data.username.trim().replace(/^@/, "");
+      if (!username) throw new Error("Username required");
+      const profile_url = data.profile_url?.trim() || undefined;
+
       const { data: account, error } = await supabase
         .from("social_accounts")
         .insert({
           user_id: user.id,
           platform: data.platform,
-          username: data.username,
-          profile_url: data.profile_url,
+          username,
+          profile_url,
         })
         .select()
         .single();
 
-      if (error) throw error;
+      // F10: a duplicate (same user + platform + username) violates the
+      // UNIQUE constraint (Postgres 23505). Show a plain message instead
+      // of the raw "duplicate key value violates unique constraint" text.
+      if (error) {
+        if ((error as { code?: string }).code === "23505") {
+          throw new Error("That account is already linked — tap Verify on the existing entry.");
+        }
+        throw error;
+      }
       return account;
     },
     onSuccess: () => {

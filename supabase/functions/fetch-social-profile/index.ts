@@ -1,6 +1,7 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { authenticateRequest } from "../_shared/security.ts";
+import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { z } from "npm:zod@3.25.76";
+import { fetchProfileBioViaViewsScraper, unescapeUnicodeSequences } from "../_shared/scraper-api.ts";
 
 const ProfileRequest = z.object({
   platform: z.enum(["tiktok", "instagram"]),
@@ -66,7 +67,9 @@ function parseProfileData(raw: unknown, platform: "tiktok" | "instagram") {
     }
   }
 
-  const validLinks = [...new Set(bioLinks)].filter((value) => {
+  // B1: unescape any \uXXXX sequences (e.g. TikTok's \u002F for "/") so
+  // a bio link is a real URL before validation and matching.
+  const validLinks = [...new Set(bioLinks.map((link) => unescapeUnicodeSequences(link)))].filter((value) => {
     try {
       const url = new URL(value);
       return url.protocol === "http:" || url.protocol === "https:";
@@ -78,93 +81,126 @@ function parseProfileData(raw: unknown, platform: "tiktok" | "instagram") {
   return { followers_count: followersCount, bio_links: validLinks };
 }
 
+// LADDER IS SCRAPER-FIRST: our own views-scraper API is free, so it
+// runs before any provider API. No request goes to any other scraper
+// provider. The scraper result is normalized into the shape
+// parseProfileData reads (bio link via `externalUrl`, followers via
+// `followers_count` — the scraper has no Instagram follower count, so
+// that stays null and Apify supplies it when it runs).
 async function fetchInstagramProfile(username: string): Promise<unknown | null> {
+  const viaScraper = await fetchProfileBioViaViewsScraper("instagram", username);
+  if (viaScraper && (viaScraper.bioLink !== null || viaScraper.bio !== null)) {
+    console.log("Instagram profile lookup via views-scraper");
+    return { externalUrl: viaScraper.bioLink, followers_count: null };
+  }
+
   const token = Deno.env.get("APIFY_API_TOKEN");
-  if (token) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
-    try {
-      const response = await fetch(
-        "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?timeout=55",
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ usernames: [username] }),
-          signal: controller.signal,
-        },
-      );
-      if (response.ok) {
-        const items: unknown = await response.json();
-        if (Array.isArray(items) && items[0]) return items[0];
-      } else {
-        console.error("Instagram profile lookup via Apify failed with status", response.status);
-      }
-    } catch (error) {
-      console.error("Instagram profile lookup via Apify failed:", error);
-    } finally {
-      clearTimeout(timeout);
+  if (!token) return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
+  try {
+    const response = await fetch(
+      "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?timeout=55",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ usernames: [username] }),
+        signal: controller.signal,
+      },
+    );
+    if (response.ok) {
+      const items: unknown = await response.json();
+      if (Array.isArray(items) && items[0]) return items[0];
+    } else {
+      console.error("Instagram profile lookup via Apify failed with status", response.status);
     }
-  }
-
-  const apiKey = Deno.env.get("SCRAPE_CREATORS_API_KEY");
-  if (!apiKey) return null;
-  try {
-    const response = await fetch(
-      `https://api.scrapecreators.com/v1/instagram/profile?username=${encodeURIComponent(username)}`,
-      { headers: { "x-api-key": apiKey, Accept: "application/json" } },
-    );
-    if (!response.ok) return null;
-    return await response.json();
   } catch (error) {
-    console.error("Instagram profile lookup fallback failed:", error);
-    return null;
+    console.error("Instagram profile lookup via Apify failed:", error);
+  } finally {
+    clearTimeout(timeout);
   }
+  return null;
 }
 
+// TikTok profile: scraper first (bio + bio link + follower count via
+// Scrapling), then ReefAPI user_profile (exact follower count). The
+// scraper result is normalized into the shape parseProfileData reads
+// (`user.stats.followerCount`, `user.bioLink.link`).
 async function fetchTikTokProfile(username: string): Promise<unknown | null> {
-  const apiKey = Deno.env.get("SCRAPE_CREATORS_API_KEY");
-  if (!apiKey) return null;
-  try {
-    const response = await fetch(
-      `https://api.scrapecreators.com/v1/tiktok/profile?uniqueId=${encodeURIComponent(username)}`,
-      { headers: { "x-api-key": apiKey, Accept: "application/json" } },
-    );
-    if (!response.ok) return null;
-    return await response.json();
-  } catch (error) {
-    console.error("TikTok profile lookup failed:", error);
+  const viaScraper = await fetchProfileBioViaViewsScraper("tiktok", username);
+  if (viaScraper && (viaScraper.bio !== null || viaScraper.bioLink !== null || viaScraper.followers !== null)) {
+    console.log("TikTok profile lookup via views-scraper");
+    return {
+      user: {
+        stats: { followerCount: viaScraper.followers },
+        bioLink: viaScraper.bioLink ? { link: viaScraper.bioLink } : null,
+      },
+    };
+  }
+
+  const apiKey = Deno.env.get("REEF_API_KEY");
+  if (!apiKey) {
+    console.log("REEF_API_KEY not configured, skipping ReefAPI");
     return null;
   }
-}
-
-function respond(body: JsonObject, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  try {
+    const response = await fetch("https://api.reefapi.com/tiktok/v1/user_profile", {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ username }),
+    });
+    if (!response.ok) {
+      console.error("TikTok profile lookup via ReefAPI failed with status", response.status);
+      return null;
+    }
+    const data = await response.json();
+    const stats = data?.data?.stats ?? {};
+    const statsV2 = data?.data?.statsV2 ?? {};
+    const num = (value: unknown): number | null => {
+      const n = typeof value === "string" ? Number.parseInt(value, 10) : Number(value);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const followers = num(stats.follower_count ?? statsV2.followerCount);
+    const bioLinkRaw = data?.data?.bioLink ?? data?.data?.bio_link ?? data?.data?.website ?? null;
+    const bioLink = typeof bioLinkRaw === "string" ? bioLinkRaw : null;
+    if (followers === null && bioLink === null) return null;
+    return {
+      user: {
+        stats: { followerCount: followers },
+        bioLink: bioLink ? { link: bioLink } : null,
+      },
+    };
+  } catch (error) {
+    console.error("TikTok profile lookup via ReefAPI failed:", error);
+    return null;
+  }
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = corsHeadersForRequest(req);
+  // Defined per request so the response carries this request's CORS headers.
+  const respond = (body: JsonObject, status = 200): Response =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ success: false, error: "Method not allowed" }, 405);
 
-  const authorization = req.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return respond({ success: false, error: "Unauthorized" }, 401);
-
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceKey) return respond({ success: false, error: "Profile lookup is unavailable" }, 503);
+  // E4 / V-SEC-2: authenticate via the session-checked helper, not
+  // getClaims. getClaims verifies the JWT locally, so a signed-out token
+  // stayed valid here until its 1-hour expiry; authenticateRequest calls
+  // auth.getUser(), which checks the session store and 401s a revoked
+  // token like every other edge function.
+  const auth = await authenticateRequest(req);
+  if (!auth) return respond({ success: false, error: "Unauthorized" }, 401);
+  const userId = auth.user.id;
 
   try {
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authorization } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(authorization.slice(7));
-    const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
-    if (claimsError || !userId) return respond({ success: false, error: "Unauthorized" }, 401);
-
     let body: unknown;
     try {
       body = await req.json();
@@ -176,9 +212,7 @@ Deno.serve(async (req) => {
 
     const { platform } = parsed.data;
     const username = parsed.data.username.replace(/^@/, "").toLowerCase();
-    const adminClient = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    const adminClient = auth.serviceClient;
     const { data: accounts, error: accountError } = await adminClient
       .from("social_accounts")
       .select("username, verified")

@@ -7,7 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { isClipperRole, isClientRole, isAdminRole, isBrandRole, canLaunchCampaigns } from "@/lib/roles";
+import { isClipperRole, isClientRole, isAdminRole } from "@/lib/roles";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useCreatorStats, useBrandStats } from "@/hooks/useStats";
 import { useCampaigns } from "@/hooks/useCampaigns";
@@ -21,7 +21,6 @@ import { ClipperTierBadge } from "@/components/dashboard/ClipperTierBadge";
 import { CampaignHealthBadge } from "@/components/dashboard/CampaignHealthBadge";
 import { CampaignExportButton } from "@/components/campaigns/CampaignExportButton";
 import { SectionDivider } from "@/components/ui/section-divider";
-import { ClientBalanceSection } from "@/components/dashboard/ClientBalanceSection";
 
 const platformIcons: Record<string, React.ReactNode> = {
   tiktok: <Smartphone className="h-5 w-5" />,
@@ -161,7 +160,6 @@ const Dashboard = () => {
     { icon: Link2, label: "Social accounts", copy: "Link and verify your profiles", to: "/social-accounts" },
   ] : [
     { icon: Search, label: "Browse campaigns", copy: "See live campaigns", to: "/campaigns" },
-    { icon: TrendingUp, label: "Launch a campaign", copy: "Create a new campaign", to: "/launch" },
   ];
 
   return (
@@ -189,11 +187,6 @@ const Dashboard = () => {
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
-          {canLaunchCampaigns(role) && (
-            <Button variant="outline" asChild className="h-10 sm:h-11 px-4 sm:px-6 rounded-xl border-line-highlight hover:border-primary/40 hover:bg-white/5 text-sm">
-              <Link to="/launch">Launch Campaign</Link>
-            </Button>
-          )}
         </div>
       </header>
 
@@ -277,18 +270,6 @@ const Dashboard = () => {
         <div className="mb-6">
           <ViewsChart data={analyticsData} title="Your Performance (Last 30 Days)" showEarnings={true} />
         </div>
-      )}
-
-      {/* Client Balance Section - for brands/admins */}
-      {isBrandRole(role) && (
-        <>
-          <SectionDivider variant="gradient" size="md" />
-          <div className="mb-2">
-            <h2 className="type-section-title mb-1">Client Balance</h2>
-            <p className="text-sm text-muted-foreground">Manage your campaign funding balance</p>
-          </div>
-          <ClientBalanceSection />
-        </>
       )}
 
       <SectionDivider variant="gradient" size="md" />

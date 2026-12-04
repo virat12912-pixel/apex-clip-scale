@@ -6,6 +6,7 @@ import { useAssignCampaign, useUnassignCampaign } from "@/hooks/useCampaignAssig
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -18,8 +19,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Link2, Search, Users, Unlink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/ErrorState";
 
 interface AssignmentRow {
   id: string;
@@ -149,23 +148,22 @@ const AdminAssignCampaign = () => {
   return (
     <AppLayout title="Assign Campaigns">
       <div className="space-y-6 page-enter">
-        <div className="page-header">
-          <h1 className="page-header-title font-display flex items-center gap-2">
+        <div>
+          <h1 className="text-2xl font-display font-bold flex items-center gap-2">
             <Link2 className="h-6 w-6 text-primary" />
             Campaign Assignments
           </h1>
-          <p className="page-header-sub">
+          <p className="text-muted-foreground text-sm mt-1">
             Assign campaigns to client users so they can see them on their dashboard.
           </p>
         </div>
 
         {/* Assign form */}
-        <div id="assign-form" className="data-panel">
-          <div className="data-panel-body space-y-4">
-            <h3 className="type-section-title font-display">New Assignment</h3>
+        <div className="p-5 rounded-2xl bg-card/50 border border-border/30 space-y-4">
+          <h3 className="font-semibold text-sm">New Assignment</h3>
           <div className="flex flex-col sm:flex-row gap-3">
             <Select value={selectedCampaign} onValueChange={setSelectedCampaign}>
-              <SelectTrigger className="flex-1">
+              <SelectTrigger className="flex-1" aria-label="Select campaign">
                 <SelectValue placeholder="Select campaign..." />
               </SelectTrigger>
               <SelectContent>
@@ -175,7 +173,7 @@ const AdminAssignCampaign = () => {
               </SelectContent>
             </Select>
             <Select value={selectedUser} onValueChange={setSelectedUser}>
-              <SelectTrigger className="flex-1">
+              <SelectTrigger className="flex-1" aria-label="Select client user">
                 <SelectValue placeholder="Select client user..." />
               </SelectTrigger>
               <SelectContent>
@@ -194,48 +192,33 @@ const AdminAssignCampaign = () => {
           {!clientUsers?.length && (
             <p className="text-xs text-muted-foreground">No client users found. Change a user's role to client_admin, client_manager, or client_viewer first.</p>
           )}
-          </div>
         </div>
 
         {/* Search */}
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search assignments..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          <Input placeholder="Search assignments..." aria-label="Search assignments" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
 
         {/* List */}
         {isError ? (
           <ErrorState
-            title="Couldn't load assignments"
-            message="Campaign assignments couldn't be loaded. Check your connection and try again."
-            onRetry={() => void refetch()}
-          />
+              title="Couldn't load assignments"
+              message="The campaign assignments couldn't be loaded. Check your connection and try again."
+              onRetry={() => void refetch()}
+            />
         ) : isLoading ? (
           <div className="space-y-3">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
           </div>
         ) : !filteredAssignments?.length ? (
-          <EmptyState
-            icon={Link2}
-            title={search ? "No assignments match your search" : "No campaign assignments yet"}
-            description={
-              search
-                ? "Try a different campaign or client name."
-                : "Assign a campaign to a client user above to give them access to it."
-            }
-            action={
-              search
-                ? { label: "Clear search", onClick: () => setSearch("") }
-                : {
-                    label: "Create your first assignment",
-                    onClick: () => document.getElementById("assign-form")?.scrollIntoView({ behavior: "smooth" }),
-                  }
-            }
-          />
+          <div className="p-12 rounded-xl bg-card border border-border text-center text-muted-foreground">
+            No campaign assignments yet
+          </div>
         ) : (
           <div className="space-y-2">
             {filteredAssignments.map((a) => (
-              <div key={a.id} className="flex items-center justify-between p-4 rounded-xl bg-elevated border border-line hover:bg-raised transition-colors">
+              <div key={a.id} className="flex items-center justify-between p-4 rounded-xl bg-card/50 border border-border/30 hover:bg-card/80 transition-colors">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="min-w-0">
                     <span className="font-medium text-sm">{a.campaign_name}</span>

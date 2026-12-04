@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { mapErrorToUserMessage } from "@/lib/errorMapping";
+import { dedupeById } from "@/lib/formatNumber";
 import { useAuth } from "./useAuth";
 import { Database } from "@/integrations/supabase/types";
 
@@ -19,6 +21,7 @@ export interface Campaign {
   min_views: number;
   min_payout_views: number | null;
   max_earnings_per_post: number | null;
+  earning_cap: number | null;
   total_budget: number;
   spent_budget: number;
   status: CampaignStatus;
@@ -46,22 +49,18 @@ export function sumApprovedSpend(
     .reduce((sum, s) => sum + Number(s.earnings || 0), 0);
 }
 
-async function withApprovedSpend<T extends { id: string; spent_budget: number }>(campaigns: T[]): Promise<T[]> {
-  if (!campaigns.length) return campaigns;
-  const { data } = await supabase
-    .from("submissions")
-    .select("campaign_id, earnings")
-    .in("campaign_id", campaigns.map((c) => c.id))
-    .in("status", ["approved", "paid"]);
-  const totals = new Map<string, number>();
-  (data || []).forEach((s: { campaign_id: string; earnings: number | null }) => totals.set(s.campaign_id, (totals.get(s.campaign_id) || 0) + Number(s.earnings || 0)));
-  return campaigns.map((c) => ({ ...c, spent_budget: totals.get(c.id) || 0 }));
-}
+// I-DB-04 / I-DB-02: spent_budget is read straight from the DB column
+// now. The old withApprovedSpend recomputed it client-side with two
+// extra queries per campaign list (and could disagree with the
+// server's budget gates after a final review). The DB column is
+// maintained by the atomic-accounting RPCs through
+// campaign_accepted_spend() — the UNION of submission creators and
+// final users, fixed in migration 20261204040000 — and resynced live,
+// so the UI and the server gates now read the same figure.
 
-export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?: string; search?: string; createdBy?: string; enabled?: boolean }) {
+export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?: string; search?: string; createdBy?: string }) {
   return useQuery({
     queryKey: ["campaigns", filters],
-    enabled: filters?.enabled ?? true,
     queryFn: async () => {
       let query = supabase
         .from("campaigns")
@@ -90,7 +89,10 @@ export function useCampaigns(filters?: { status?: CampaignStatus | "all"; niche?
       const { data, error } = await query;
 
       if (error) throw error;
-      return withApprovedSpend(data as Campaign[]);
+      // B-ADMIN-06: guard against a genuinely duplicated row (same id
+      // twice). Two campaigns sharing a name are still two campaigns.
+      // spent_budget comes from the DB column (see above).
+      return dedupeById(data as Campaign[]);
     },
   });
 }
@@ -109,8 +111,7 @@ export function useCampaign(id: string) {
         .single();
 
       if (error) throw error;
-      const [c] = await withApprovedSpend([data as Campaign]);
-      return c;
+      return data as Campaign;
     },
     enabled: !!id,
   });
@@ -132,6 +133,7 @@ export function useCreateCampaign() {
       min_views?: number;
       min_payout_views?: number;
       max_earnings_per_post?: number;
+      earning_cap?: number;
       total_budget: number;
       duration_days?: number;
       required_hashtags?: string[];
@@ -140,11 +142,12 @@ export function useCreateCampaign() {
     }) => {
       if (!user) throw new Error("Not authenticated");
 
-      // C-05: campaign creation goes through the create-campaign Edge
-      // Function, which validates the fields server-side and enforces the
-      // funding gate (budget <= available_balance, including a $0 balance)
-      // and reserves the budget. No direct `campaigns` insert from the
-      // browser — a direct insert could launch an unfunded campaign.
+      // Campaign creation goes through the create-campaign Edge Function,
+      // which validates the fields server-side. Admin-only: the function
+      // rejects non-admin callers, and the setup page lives behind the
+      // admin route guard. There is no funding gate — money is handled
+      // off-site, and the function never touches any balance. No direct
+      // `campaigns` insert from the browser.
       const { data, error } = await supabase.functions.invoke("create-campaign", {
         body: {
           name: campaign.name,
@@ -157,6 +160,7 @@ export function useCreateCampaign() {
           min_views: campaign.min_views,
           min_payout_views: campaign.min_payout_views,
           max_earnings_per_post: campaign.max_earnings_per_post,
+          earning_cap: campaign.earning_cap,
           total_budget: campaign.total_budget,
           duration_days: campaign.duration_days,
           required_hashtags: campaign.required_hashtags,
@@ -170,16 +174,20 @@ export function useCreateCampaign() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["campaigns"] });
-      queryClient.invalidateQueries({ queryKey: ["client-balance"] });
     },
   });
 }
 
-// H-09: money fields (rate_value, rate_unit, max_earnings_per_post,
-// total_budget, spent_budget) are NOT client-writable — they are
-// server-managed (create-campaign reserves the budget; the accounting
-// RPCs move spent_budget). `status` stays: CampaignDetail's pause /
-// resume / complete flow uses this hook for status only.
+// H-09 (amended B-ADMIN-01): money fields (rate_value, rate_unit,
+// max_earnings_per_post, earning_cap, total_budget) are admin-only — they are
+// server-managed for creators (create-campaign inserts them; the
+// accounting RPCs move spent_budget), and the campaign-edit form lives
+// behind the admin route guard. They are accepted here because the
+// PostgREST update as admin is the API the edit form wires to (QA §5:
+// campaign edit as admin works, creator blocked by RLS) — RLS, not this
+// hook, is the enforcement. `status` stays: CampaignDetail's pause /
+// resume / complete flow uses this hook for status only. `spent_budget`
+// is NEVER client-writable.
 export function useUpdateCampaign() {
   const queryClient = useQueryClient();
 
@@ -191,6 +199,11 @@ export function useUpdateCampaign() {
       requirements?: string;
       platforms?: PlatformType[];
       niche?: string;
+      rate_value?: number;
+      rate_unit?: number;
+      max_earnings_per_post?: number;
+      earning_cap?: number | null;
+      total_budget?: number;
       min_views?: number;
       min_payout_views?: number;
       status?: CampaignStatus;
@@ -213,6 +226,37 @@ export function useUpdateCampaign() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       queryClient.invalidateQueries({ queryKey: ["campaign", data.id] });
+    },
+  });
+}
+
+// Earning caps (Ramon, 2026-12-04): when caps are set or changed on a
+// live campaign, existing accepted clips are recomputed with the caps
+// from the campaign's start (oldest clip first, per creator). Admin-only
+// RPC; the server adjusts wallets (except creators with an approved
+// final or an in-flight payout) and recomputes the campaign spend.
+export function useRecalculateCampaignEarnings() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (campaignId: string) => {
+      const { data, error } = await supabase.rpc("recalculate_campaign_earnings", {
+        p_campaign: campaignId,
+      });
+      if (error) throw error;
+      return data as unknown as {
+        success: boolean;
+        clips_updated: number;
+        creators_updated: number;
+        creators_skipped_final: number;
+        creators_skipped_payout: number;
+        total_wallet_delta: number;
+      };
+    },
+    onSuccess: (_data, campaignId) => {
+      queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["submissions"] });
     },
   });
 }

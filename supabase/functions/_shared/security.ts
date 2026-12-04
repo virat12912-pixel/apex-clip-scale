@@ -1,13 +1,21 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createLogger } from "./logger.ts";
 
+// A client built by createClient() without database types resolves to
+// exactly this shape. Naming it directly keeps .from()/.rpc() results
+// usable: `Client` instead collapses the schema generics to
+// `never`, which makes every query result untypeable. Deriving it from
+// createClient's own return type keeps that exact shape without
+// spelling out `any` generics by hand.
+export type Client = ReturnType<typeof createClient>;
+
 const log = createLogger("security");
 
 export interface AuthContext {
   user: { id: string };
   authorization: string;
-  serviceClient: ReturnType<typeof createClient>;
-  userClient: ReturnType<typeof createClient>;
+  serviceClient: Client;
+  userClient: Client;
   /** True when the caller's profiles.is_banned is set (audit M-27). */
   banned: boolean;
 }
@@ -69,7 +77,7 @@ export function timingSafeEqualString(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function hasRole(serviceClient: ReturnType<typeof createClient>, userId: string, role: string) {
+export async function hasRole(serviceClient: Client, userId: string, role: string) {
   const { data, error } = await serviceClient.rpc("has_role", {
     _user_id: userId,
     _role: role,
@@ -78,7 +86,7 @@ export async function hasRole(serviceClient: ReturnType<typeof createClient>, us
 }
 
 export async function getOwnedSocialAccount(
-  serviceClient: ReturnType<typeof createClient>,
+  serviceClient: Client,
   userId: string,
   accountId: unknown,
   platform: string,
@@ -126,6 +134,14 @@ export interface MetricsAssertionClaims {
   comments: number;
   /** Optional: the submission this assertion was minted for. */
   submissionId?: string;
+  /** Optional: the clip caption/description (truncated by the minter).
+      process-submission enforces required_hashtags against this signed
+      caption, so a direct API call cannot bypass the hashtag rule. */
+  caption?: string | null;
+  /** Optional: the clip author's handle (lowercased, no leading @).
+      process-submission enforces required_links against this author's
+      profile bio, so a direct API call cannot bypass the link rule. */
+  authorUsername?: string | null;
 }
 
 function getMetricsSigningKey(): string {
@@ -193,6 +209,8 @@ export async function verifyMetricsAssertion(
       likes: claims.likes as number,
       comments: claims.comments as number,
       submissionId: (typeof claims.submissionId === "string" ? claims.submissionId : undefined) as string | undefined,
+      caption: (typeof claims.caption === "string" ? claims.caption : null) as string | null,
+      authorUsername: (typeof claims.authorUsername === "string" ? claims.authorUsername : null) as string | null,
     };
   } catch {
     return null;

@@ -2,6 +2,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
+import { validateImageUpload, validateVideoUpload } from "@/lib/uploadValidation";
+import {
+  pageRange,
+  resolvePage,
+  toPageResult,
+  type PageParams,
+  type PageResult,
+} from "@/lib/pagination";
 
 export interface FinalSubmission {
   id: string;
@@ -126,24 +134,33 @@ export function useMyFinalSubmissions() {
   });
 }
 
-// Get all final submissions (admin)
-export function useAllFinalSubmissions() {
+// Get all final submissions (admin) — paginated (I-DB-04). The old
+// version fetched the whole table, which PostgREST silently caps at
+// 1,000 rows. `status` filters server-side; the page shows
+// "Showing X–Y of N" via PaginationControls.
+export function useAllFinalSubmissions(params?: PageParams & { status?: string }) {
   const { role } = useAuth();
+  const { page, pageSize } = resolvePage(params);
+  const status = params?.status && params.status !== "all" ? params.status : undefined;
 
-  return useQuery({
-    queryKey: ["final-submissions", "all"],
+  return useQuery<PageResult<FinalSubmission>>({
+    queryKey: ["final-submissions", "all", page, pageSize, status ?? "all"],
     queryFn: async () => {
       if (role !== "admin") throw new Error("Unauthorized");
-      const { data, error } = await supabase
+      const { from, to } = pageRange(page, pageSize);
+      let query = supabase
         .from("final_submissions")
         .select(`
           *,
           campaign:campaigns(name, rate_value, rate_unit, status),
           creator_profile:profiles!final_submissions_user_id_fkey(full_name, email, avatar_url)
-        `)
-        .order("submitted_at", { ascending: false });
+        `, { count: "exact" })
+        .order("submitted_at", { ascending: false })
+        .range(from, to);
+      if (status) query = query.eq("status", status as FinalSubmission["status"]);
+      const { data, error, count } = await query;
       if (error) throw error;
-      return data as FinalSubmission[];
+      return toPageResult(data as FinalSubmission[], count ?? 0, page, pageSize);
     },
     enabled: role === "admin",
   });
@@ -181,12 +198,16 @@ export function useCreateFinalSubmission() {
       video_screenshot_1?: string;
       video_screenshot_2?: string;
       video_screenshot_3?: string;
-      followers_count: number;
+      // Attestations are no longer collected in the final submission form
+      // (removed 2026-12-04) — the DB columns keep their defaults
+      // (followers_count 0, booleans false/false/true), so these stay
+      // optional for any caller that still passes them.
+      followers_count?: number;
       account_analytics_screenshot?: string;
       demographics_screenshot?: string;
-      ran_paid_ads: boolean;
-      videos_deleted: boolean;
-      content_is_original: boolean;
+      ran_paid_ads?: boolean;
+      videos_deleted?: boolean;
+      content_is_original?: boolean;
       tracked_views: number;
     }) => {
       if (!user) throw new Error("Not authenticated");
@@ -264,44 +285,31 @@ export function useUpdateFinalSubmission() {
   });
 }
 
-// Admin: add review record
-export function useCreateFinalSubmissionReview() {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
+// I-DB-06: the direct-insert review hook is gone. Review-history
+// rows are written only by the accounting_review_final RPC, reached
+// through the review-final-submission edge function (see
+// AdminFinalReviews). A direct PostgREST insert 403s under the
+// revoked policy, so the old hook could only ever fail.
 
-  return useMutation({
-    mutationFn: async (params: {
-      final_submission_id: string;
-      action: string;
-      previous_verified_views?: number | null;
-      new_verified_views?: number | null;
-      previous_earnings?: number | null;
-      new_earnings?: number | null;
-      notes?: string;
-    }) => {
-      if (!user) throw new Error("Not authenticated");
-      const { data, error } = await supabase
-        .from("final_submission_reviews")
-        .insert({ ...params, reviewer_id: user.id })
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (_, vars) => {
-      queryClient.invalidateQueries({ queryKey: ["final-submission-reviews", vars.final_submission_id] });
-    },
-  });
-}
 
-// Upload screenshot to final-submissions bucket
+// Upload a final-submission file to the final-submissions bucket.
+// B-17: validate MIME type + extension + size BEFORE uploading — the
+// bucket has no server-side validation, and upsert:true lets an owner
+// overwrite their own files, so the check must happen here.
+// Recordings are videos and screenshots are images — the old code ran
+// EVERY file through the image validator, so a real screen recording
+// was rejected with "Only image files can be uploaded."
 export async function uploadFinalSubmissionScreenshot(
   userId: string,
   campaignId: string,
   file: File,
-  label: string
+  label: string,
+  kind: "recording" | "screenshot" = "screenshot",
 ): Promise<string> {
-  const ext = file.name.split(".").pop() || "png";
+  const validationError =
+    kind === "recording" ? validateVideoUpload(file) : validateImageUpload(file);
+  if (validationError) throw new Error(validationError);
+  const ext = file.name.split(".").pop() || (kind === "recording" ? "mp4" : "png");
   const path = `${userId}/${campaignId}/${label}-${Date.now()}.${ext}`;
 
   const { error } = await supabase.storage

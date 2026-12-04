@@ -23,6 +23,7 @@ import { deriveBounties, isCapReached } from "@/lib/bounties";
 import type { Campaign } from "@/hooks/useCampaigns";
 import type { DemoExampleClip } from "@/lib/demo";
 import { CampaignArtwork } from "./CampaignArtwork";
+import { CampaignStatusBadge } from "./RateCard";
 
 export type DrawerCampaign = Campaign & {
   audioUrl?: string | null;
@@ -127,14 +128,7 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                       {campaign.niche}
                     </span>
                   )}
-                  {capReached ? (
-                    <span className="status status-error">Cap reached</span>
-                  ) : (
-                    <span className="status status-success">
-                      <span className="status-dot animate-pulse" />
-                      Live
-                    </span>
-                  )}
+                  <CampaignStatusBadge status={campaign.status} capReached={capReached} />
                 </div>
                 <SheetTitle className="font-display text-2xl font-bold leading-tight">{campaign.name}</SheetTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -319,6 +313,15 @@ export function CampaignDrawer({ campaign, onClose }: CampaignDrawerProps) {
                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Max per post</p>
                     <p className="font-display text-lg font-bold">
                       {campaign.max_earnings_per_post ? `$${campaign.max_earnings_per_post}` : "No cap"}
+                    </p>
+                  </div>
+                  {/* Earning caps (2026-12-04): both caps are shown
+                      wherever pay is shown — the per-video max above
+                      and the per-creator cap here. */}
+                  <div className="rounded-xl border border-line-subtle bg-raised/40 p-3">
+                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Earning cap / creator</p>
+                    <p className="font-display text-lg font-bold">
+                      {campaign.earning_cap ? `$${campaign.earning_cap}` : "No cap"}
                     </p>
                   </div>
                   <div className="rounded-xl border border-line-subtle bg-raised/40 p-3">

@@ -12,15 +12,56 @@
 import { DollarSign, Eye, Trophy, Clock, Flame, Lock } from "lucide-react";
 import { formatMoneyShort, formatViews, ratePer100k, daysLeft } from "@/lib/payMath";
 import { deriveBounties, isCapReached } from "@/lib/bounties";
-import type { Campaign } from "@/hooks/useCampaigns";
+import type { Campaign, CampaignStatus } from "@/hooks/useCampaigns";
+
+/**
+ * CampaignStatusBadge — the browse status badge, ported from the old
+ * site's `getStatusColor` mapping with the one purple leak retinted:
+ * the old site used `bg-purple-500/15 text-purple-400
+ * border-purple-500/20` for "private"; titanium has no decorative
+ * purple, so private (like completed) uses the neutral metal chip.
+ * Active stays semantic green, paused semantic amber.
+ */
+export function CampaignStatusBadge({
+  status,
+  capReached,
+}: {
+  status: CampaignStatus;
+  capReached: boolean;
+}) {
+  if (status === "paused") {
+    return <span className="status status-warning shrink-0">Paused</span>;
+  }
+  if (status === "completed") {
+    return <span className="status status-neutral shrink-0">Completed</span>;
+  }
+  if (status === "private") {
+    return <span className="status status-neutral shrink-0">Private</span>;
+  }
+  if (capReached) {
+    return (
+      <span className="status status-error shrink-0">
+        <Lock className="h-3 w-3" />
+        Cap reached
+      </span>
+    );
+  }
+  return (
+    <span className="status status-success shrink-0">
+      <span className="status-dot animate-pulse" />
+      Live
+    </span>
+  );
+}
 
 interface RateCardProps {
   campaign: Campaign;
   onOpen: (campaign: Campaign) => void;
   artwork?: React.ReactNode;
+  footer?: React.ReactNode;
 }
 
-export function RateCard({ campaign, onOpen, artwork }: RateCardProps) {
+export function RateCard({ campaign, onOpen, artwork, footer }: RateCardProps) {
   const capReached = isCapReached(campaign);
   const bounties = deriveBounties(campaign);
   const liveSlots = bounties.reduce((sum, b) => sum + (b.status === "live" ? b.slotsOpen : 0), 0);
@@ -47,17 +88,7 @@ export function RateCard({ campaign, onOpen, artwork }: RateCardProps) {
               </span>
             )}
           </div>
-          {capReached ? (
-            <span className="status status-error shrink-0">
-              <Lock className="h-3 w-3" />
-              Cap reached
-            </span>
-          ) : (
-            <span className="status status-success shrink-0">
-              <span className="status-dot animate-pulse" />
-              Live
-            </span>
-          )}
+          <CampaignStatusBadge status={campaign.status} capReached={capReached} />
         </div>
 
         <div className="mb-4 grid grid-cols-2 gap-2">
@@ -102,10 +133,18 @@ export function RateCard({ campaign, onOpen, artwork }: RateCardProps) {
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-raised">
             <div
-              className={`h-full rounded-full transition-all duration-700 ${capReached ? "bg-red-500/70" : "bg-gradient-primary"}`}
+              className="h-full rounded-full bg-gradient-primary transition-all duration-700"
               style={{ width: `${spentPct}%` }}
             />
           </div>
+          {/* A3 / I-DB-03: visible warning when a campaign has spent
+              more than its budget. Legacy overspend is flagged, never
+              silently absorbed. */}
+          {Number(campaign.spent_budget) > Number(campaign.total_budget) && (
+            <p className="mt-1.5 text-xs font-semibold text-destructive">
+              Over budget (legacy): ${Number(campaign.spent_budget).toLocaleString()} spent against a ${Number(campaign.total_budget).toLocaleString()} budget
+            </p>
+          )}
           <div className="mt-2 flex items-center justify-between text-xs text-ink-muted">
             <span>
               {campaign.max_earnings_per_post
@@ -119,6 +158,8 @@ export function RateCard({ campaign, onOpen, artwork }: RateCardProps) {
             )}
           </div>
         </div>
+
+        {footer}
       </div>
     </button>
   );

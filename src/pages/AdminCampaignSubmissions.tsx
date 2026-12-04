@@ -1,9 +1,8 @@
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { useCampaignParticipants } from "@/hooks/useAdminUsers";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { 
   ChevronRight, 
@@ -17,7 +16,6 @@ import {
 
 const AdminCampaignSubmissions = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
-  const navigate = useNavigate();
   const { data: campaign, isLoading: campaignLoading, isError: campaignError, refetch: refetchCampaign } = useCampaign(campaignId || "");
   const { data: participants, isLoading: participantsLoading, isError: participantsError, refetch: refetchParticipants } = useCampaignParticipants(campaignId || "");
 
@@ -35,13 +33,14 @@ const AdminCampaignSubmissions = () => {
     );
   }
 
-  if (campaignError) {
+  // F-05: a failed fetch renders an error, never a silent empty state.
+  if (campaignError || participantsError) {
     return (
       <AppLayout title="Campaign Submissions">
         <ErrorState
           title="Couldn't load this campaign"
-          message="The campaign details couldn't be loaded. Check your connection and try again."
-          onRetry={() => void refetchCampaign()}
+          message="The campaign or its participants couldn't be loaded. Check your connection and try again."
+          onRetry={() => { void refetchCampaign(); void refetchParticipants(); }}
         />
       </AppLayout>
     );
@@ -60,19 +59,19 @@ const AdminCampaignSubmissions = () => {
         {/* Campaign Stats */}
         {campaign && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6 stagger-enter">
-            <div className="p-4 rounded-2xl bg-elevated border border-line hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+            <div className="p-4 rounded-2xl bg-card/50 border border-border/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
               <div className="text-sm text-muted-foreground">Total Budget</div>
               <div className="text-xl font-display font-bold">${Number(campaign.total_budget).toFixed(0)}</div>
             </div>
-            <div className="p-4 rounded-2xl bg-elevated border border-line hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+            <div className="p-4 rounded-2xl bg-card/50 border border-border/30 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
               <div className="text-sm text-muted-foreground">Spent</div>
               <div className="text-xl font-display font-bold text-primary">${Number(campaign.spent_budget).toFixed(2)}</div>
             </div>
-            <div className="p-4 rounded-2xl bg-elevated border border-line col-span-2 sm:col-span-1">
+            <div className="p-4 rounded-2xl bg-card/50 border border-border/30 col-span-2 sm:col-span-1">
               <div className="text-sm text-muted-foreground">Status</div>
               <div className={`text-xl font-display font-bold capitalize ${
                 campaign.status === "active" ? "text-emerald-400" :
-                campaign.status === "paused" ? "text-yellow-400" :
+                campaign.status === "paused" ? "text-amber-400" :
                 "text-muted-foreground"
               }`}>
                 {campaign.status}
@@ -87,30 +86,22 @@ const AdminCampaignSubmissions = () => {
           Participants ({participants?.length || 0})
         </h3>
 
-        {participantsError ? (
-          <ErrorState
-            title="Couldn't load participants"
-            message="This campaign's participants couldn't be loaded. Check your connection and try again."
-            onRetry={() => void refetchParticipants()}
-          />
-        ) : participantsLoading ? (
+        {participantsLoading ? (
           <div className="space-y-4">
             {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
           </div>
         ) : participants?.length === 0 ? (
-          <EmptyState
-            icon={Users}
-            title="No participants in this campaign"
-            description="No creators have submitted clips to this campaign yet."
-            action={{ label: "Back to campaigns", onClick: () => navigate("/admin/submissions") }}
-          />
+          <div className="p-8 rounded-2xl bg-card/50 border border-border/30 text-center text-muted-foreground">
+            <Users className="h-10 w-10 mx-auto mb-2 opacity-50" />
+            <p>No participants in this campaign</p>
+          </div>
         ) : (
           <div className="space-y-3 stagger-enter">
             {participants?.map((participant) => (
               <Link
                 key={participant.creator_id}
                 to={`/admin/submissions/${campaignId}/user/${participant.creator_id}`}
-                className="block p-4 sm:p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="block p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="flex items-center gap-3 sm:gap-4">
                   <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-primary glow-primary-sm flex items-center justify-center text-base sm:text-lg font-bold text-primary-foreground overflow-hidden flex-shrink-0">
@@ -127,7 +118,7 @@ const AdminCampaignSubmissions = () => {
                   <ChevronRight className="h-5 w-5 text-muted-foreground flex-shrink-0 hidden sm:block" />
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-line-subtle flex flex-wrap items-center gap-3 text-sm">
+                <div className="mt-3 pt-3 border-t border-border/30 flex flex-wrap items-center gap-3 text-sm">
                   <span className="flex items-center gap-1 text-emerald-400" title="Approved">
                     <CheckCircle className="h-4 w-4" />
                     {participant.approved_count || 0}
@@ -136,7 +127,7 @@ const AdminCampaignSubmissions = () => {
                     <XCircle className="h-4 w-4" />
                     {participant.rejected_count || 0}
                   </span>
-                  <span className="flex items-center gap-1 text-yellow-400" title="Pending">
+                  <span className="flex items-center gap-1 text-amber-400" title="Pending">
                     <Clock className="h-4 w-4" />
                     {participant.pending_count || 0}
                   </span>

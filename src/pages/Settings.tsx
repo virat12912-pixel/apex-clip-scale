@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -30,6 +31,24 @@ const readPreference = (profile: unknown, column: PrefColumn): boolean | undefin
   if (typeof profile !== "object" || profile === null) return undefined;
   const value = Reflect.get(profile, column);
   return typeof value === "boolean" ? value : undefined;
+};
+
+type AccountDeletionRequest = {
+  user_id: string;
+  email: string;
+  status: "pending";
+};
+
+const insertAccountDeletionRequest = async (request: AccountDeletionRequest) => {
+  const from = supabase.from.bind(supabase) as unknown as (
+    table: "account_deletion_requests",
+  ) => {
+    insert: (values: AccountDeletionRequest) => PromiseLike<{
+      error: { message: string } | null;
+    }>;
+  };
+
+  return from("account_deletion_requests").insert(request);
 };
 
 const Settings = () => {
@@ -119,9 +138,27 @@ const Settings = () => {
   // H-18: there is no self-serve deletion endpoint — the honest flow is a
   // deletion *request* handled by support. The dialog says so, and the
   // user is signed out as part of requesting it. Nothing here claims the
-  // account was already deleted.
+  // account was already deleted. The request must actually be recorded
+  // first: on failure the user stays signed in and is told to retry.
   const handleDeleteAccount = async () => {
-    toast({ title: "Account deletion requested", description: "You've been signed out. Support will delete your account and data and confirm once it's done." });
+    if (!user) {
+      toast({ title: "Not signed in", variant: "destructive" });
+      return;
+    }
+    const { error } = await insertAccountDeletionRequest({
+      user_id: user.id,
+      email: user.email || "",
+      status: "pending",
+    });
+    if (error) {
+      toast({
+        title: "Deletion request failed",
+        description: "Your request could not be recorded. Please try again or contact support — you are still signed in.",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "Account deletion requested", description: "Your request has been recorded. You've been signed out — support will delete your account and data and confirm once it's done." });
     await signOut();
   };
 
@@ -187,7 +224,7 @@ const Settings = () => {
                 <Label htmlFor="currentPassword" className="text-muted-foreground">Current Password</Label>
                 <div className="relative">
                   <Input id="currentPassword" type={showPassword ? "text" : "password"} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="h-12 bg-matte border-border/30 rounded-xl pr-12" placeholder="••••••••" autoComplete="current-password" />
-                  <button type="button" aria-label={showPassword ? "Hide passwords" : "Show passwords"} onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/40 hover:text-foreground transition-colors duration-200">
+                  <button type="button" aria-label={showPassword ? "Hide passwords" : "Show passwords"} onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground/80 hover:text-foreground transition-colors duration-200">
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </div>
@@ -223,7 +260,13 @@ const Settings = () => {
             </div>
           </div>
           <div className="data-panel-body space-y-2">
-            {prefsError ? (
+            {/* U-LOW-09: skeletons while the saved preferences load —
+                the toggles used to render immediately with defaults. */}
+            {prefsLoading ? (
+              <div className="space-y-2">
+                {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-[68px] rounded-xl" />)}
+              </div>
+            ) : prefsError ? (
               <ErrorState
                 title="Couldn't load notification preferences"
                 message="Your saved preferences couldn't be loaded. Check your connection and try again."

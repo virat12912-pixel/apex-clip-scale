@@ -1,13 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowRight, Eye, EyeOff, ArrowLeft, Shield, TrendingUp, Mail } from "lucide-react";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import logo from "@/assets/logo.png";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigured } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { OtpSignIn } from "@/components/auth/OtpSignIn";
 import { RolePicker } from "@/components/auth/RolePicker";
@@ -16,6 +17,11 @@ import { z } from "zod";
 
 const emailSchema = z.string().email("Invalid email address");
 const passwordSchema = z.string().min(6, "Password must be at least 6 characters");
+
+// V4 (hCaptcha): the PUBLIC site key. Hardcoded like the Supabase URL/key
+// in client.ts — the Lovable production build does not reliably supply env
+// vars. The secret key never lives in code; it goes in Supabase only.
+const HCAPTCHA_SITEKEY = "1d80a9c8-199c-465e-9338-008041e255ce";
 
 type RoleType = "creator" | "brand";
 type AuthMode = "password" | "code";
@@ -50,11 +56,23 @@ const Auth = () => {
   const [name, setName] = useState("");
   const [role, setRole] = useState<RoleType>("creator");
   const [isLoading, setIsLoading] = useState(false);
+  // F-19: shown instead of navigating when sign-up succeeded but no
+  // session exists yet (email confirmation enabled).
+  const [emailConfirmationSent, setEmailConfirmationSent] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  // V4 (hCaptcha): the widget token for this attempt. One widget serves
+  // sign-in, sign-up and forgot-password; the token is single-use, so
+  // the widget is reset after every attempt.
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<HCaptcha>(null);
+  const resetCaptcha = () => {
+    try { captchaRef.current?.resetCaptcha(); } catch { /* widget not mounted — nothing to reset */ }
+    setCaptchaToken(null);
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
-  const { signIn, signUp, user, isLoading: authLoading, roleLoaded } = useAuth();
+  const { signIn, signUp, user, role: authRole, isLoading: authLoading, roleLoaded } = useAuth();
 
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || "/dashboard";
 
@@ -67,8 +85,11 @@ const Auth = () => {
       return false;
     }
   });
+  // Skipped when the role was already claimed — e.g. Google/Discord
+  // sign-in claimed the role picked here via the H-4 pending-role key
+  // in useAuth.
   const needsRoleChoice =
-    !!user && roleLoaded && !roleChoiceDone && user.app_metadata?.provider !== "email";
+    !!user && roleLoaded && !authRole && !roleChoiceDone && user.app_metadata?.provider !== "email";
 
   useEffect(() => {
     if (user && !authLoading && !needsRoleChoice) {
@@ -110,24 +131,38 @@ const Auth = () => {
       toast({ title: "Enter your email", description: "Please enter your email address first", variant: "destructive" });
       return;
     }
+    // V4: the reset email needs the same CAPTCHA token as sign-in.
+    if (!captchaToken) {
+      toast({ title: "Complete the CAPTCHA", description: "Please complete the CAPTCHA first", variant: "destructive" });
+      return;
+    }
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
+        captchaToken,
       });
       if (error) throw error;
       toast({ title: "Check your email", description: "We've sent you a password reset link." });
     } catch (error: unknown) {
       toast({ title: "Error", description: error instanceof Error ? error.message : "Something went wrong", variant: "destructive" });
+    } finally {
+      // Token is single-use — reset so the next attempt gets a fresh one.
+      resetCaptcha();
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
+    // V4: block submit until the CAPTCHA is completed.
+    if (!captchaToken) {
+      toast({ title: "Complete the CAPTCHA", description: "Please complete the CAPTCHA first", variant: "destructive" });
+      return;
+    }
     setIsLoading(true);
     try {
       if (isLogin) {
-        const { error } = await signIn(email, password);
+        const { error } = await signIn(email, password, captchaToken);
         if (error) {
           toast({ title: "Error signing in", description: error.message === "Invalid login credentials" ? "Invalid email or password. Please try again." : error.message, variant: "destructive" });
           return;
@@ -135,9 +170,16 @@ const Auth = () => {
         toast({ title: "Welcome back!", description: "Redirecting to dashboard..." });
         navigate(from, { replace: true });
       } else {
-        const { error } = await signUp(email, password, name, role);
+        const { error, needsEmailConfirmation } = await signUp(email, password, name, role, captchaToken);
         if (error) {
           toast({ title: "Error creating account", description: error.message.includes("already registered") ? "This email is already registered. Please sign in instead." : error.message, variant: "destructive" });
+          return;
+        }
+        // F-19: no session yet — email confirmation is on. Do NOT navigate
+        // (ProtectedRoute would just bounce back to /auth); show the
+        // "check your email" state instead.
+        if (needsEmailConfirmation) {
+          setEmailConfirmationSent(true);
           return;
         }
         toast({ title: "Account created!", description: role === "brand" ? "Redirecting to brand application..." : "Redirecting to dashboard..." });
@@ -145,25 +187,40 @@ const Auth = () => {
       }
     } finally {
       setIsLoading(false);
+      // Token is single-use — reset so the next attempt gets a fresh one.
+      resetCaptcha();
     }
   };
 
   const handleOAuth = async (provider: "google" | "apple" | "discord") => {
     setIsLoading(true);
     try {
-      if (provider === "discord") {
-        // Discord is not in the Lovable auth wrapper, so it goes through
-        // Supabase directly. The provider has to be enabled in the
-        // Supabase dashboard; if it is not, Supabase says so here.
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: "discord",
-          options: { redirectTo: `${window.location.origin}/dashboard` },
+      if (provider === "apple") {
+        // Apple is not in the fix repo's Auth flow; the new-ui keeps it
+        // on the Lovable auth wrapper, which supports it.
+        const { error } = await lovable.auth.signInWithOAuth(provider, {
+          redirect_uri: `${window.location.origin}/dashboard`,
         });
         if (error) throw error;
         return;
       }
-      const { error } = await lovable.auth.signInWithOAuth(provider, {
-        redirect_uri: `${window.location.origin}/dashboard`,
+      // Google and Discord go direct to Supabase (the Lovable auth
+      // broker only supports google/apple/microsoft, so Discord cannot
+      // go through it). The published build ships without the Supabase
+      // values, so the OAuth return has no real client to land on — say
+      // so plainly instead of sending the user on a round trip that can
+      // never sign them in.
+      if (!supabaseConfigured) {
+        toast({ title: "Sign-in unavailable", description: "The site's backend connection isn't set up yet, so this sign-in can't complete. It works once the Supabase values are set in Lovable and the site is republished.", variant: "destructive" });
+        return;
+      }
+      // H-4: OAuth carries no role metadata, so remember the role the
+      // user picked here; useAuth claims it on first profile load if no
+      // role row exists yet.
+      try { window.localStorage.setItem("amplify_pending_oauth_role", role); } catch { /* storage unavailable — role claim skipped */ }
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: `${window.location.origin}/dashboard` },
       });
       if (error) throw error;
     } catch (err: unknown) {
@@ -202,6 +259,32 @@ const Auth = () => {
             </p>
           </div>
 
+          {/* F-19: email-confirmation state — replaces the form until
+              the user confirms and signs in. */}
+          {emailConfirmationSent ? (
+            <div className="p-6 rounded-2xl bg-elevated border border-line text-center space-y-3">
+              <Shield className="h-10 w-10 mx-auto text-primary" />
+              <h2 className="text-xl font-display font-bold">Check your email</h2>
+              <p className="text-sm text-ink-secondary">
+                We sent a confirmation link to <span className="text-foreground font-medium">{email}</span>.
+                Click it, then sign in — your account is ready after that.
+              </p>
+              {role === "brand" && (
+                <p className="text-sm text-ink-secondary">
+                  Choosing “brand” starts an application: after you sign in,
+                  submit the brand application and an admin will approve it.
+                </p>
+              )}
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => { setEmailConfirmationSent(false); setIsLogin(true); }}
+              >
+                Back to sign in
+              </Button>
+            </div>
+          ) : (
+          <>
           {/* Password / email-code toggle */}
           <div className="mb-6 flex gap-1 rounded-full border border-line bg-raised p-1">
             <button
@@ -265,6 +348,14 @@ const Auth = () => {
                       </button>
                     </div>
                   </div>
+                  {/* F-19: the "brand" choice is an application, not an
+                      instant role — say so here, before signup. */}
+                  {role === "brand" && (
+                    <p className="text-xs text-ink-muted">
+                      Choosing “brand” starts an application. After you sign in you’ll
+                      submit a brand application and an admin approves it.
+                    </p>
+                  )}
                 </>
               )}
 
@@ -302,6 +393,21 @@ const Auth = () => {
                   </button>
                 </div>
               )}
+
+              {/* V4 (hCaptcha): one widget serves sign-in, sign-up and
+                  forgot-password. Dark theme to match the site. The token
+                  is passed through useAuth as options.captchaToken; GoTrue
+                  ignores it while CAPTCHA is disabled in Supabase. */}
+              <div className="flex justify-center">
+                <HCaptcha
+                  ref={captchaRef}
+                  sitekey={HCAPTCHA_SITEKEY}
+                  theme="dark"
+                  onVerify={(token) => setCaptchaToken(token)}
+                  onExpire={() => setCaptchaToken(null)}
+                  onError={() => setCaptchaToken(null)}
+                />
+              </div>
 
               <Button
                 type="submit" size="lg"
@@ -377,6 +483,8 @@ const Auth = () => {
               {isLogin ? "Sign up" : "Sign in"}
             </button>
           </p>
+          </>
+          )}
         </div>
       </div>
 

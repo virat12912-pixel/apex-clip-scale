@@ -1,12 +1,13 @@
-import { LayoutDashboard, Search, Rocket, User, DollarSign, LogOut, Shield, Settings, Building2, FileText, Wallet, Smartphone, Users, BarChart3, Crown, CreditCard, Link2, Monitor } from "lucide-react";
+import { LayoutDashboard, Search, User, DollarSign, LogOut, Shield, Settings, Building2, FileText, Wallet, Smartphone, Users, BarChart3, Crown, CreditCard, Link2, Monitor } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { NavLink } from "@/components/NavLink";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
+import { sidebarSubtitle, providerLabel } from "@/lib/authProvider";
 import { ClipperTierBadge } from "@/components/dashboard/ClipperTierBadge";
-import { isClipperRole, isClientRole, canLaunchCampaigns, hasAdminAccess } from "@/lib/roles";
+import { isClipperRole, isClientRole, hasAdminAccess } from "@/lib/roles";
 
 export function AppSidebar() {
   const { state } = useSidebar();
@@ -25,7 +26,6 @@ export function AppSidebar() {
   ] : [
     { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
     { title: "Browse Campaigns", url: "/campaigns", icon: Search },
-    ...(canLaunchCampaigns(role) ? [{ title: "Launch Campaign", url: "/launch", icon: Rocket }] : []),
   ];
 
   const accountNavItems = isClient ? [
@@ -156,12 +156,23 @@ export function AppSidebar() {
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold truncate">{profile?.full_name || "User"}</span>
+                {/* U-MED-04: truncated name exposes the full value on
+                    hover — the sidebar is the only place it shows. */}
+                <span className="text-sm font-semibold truncate" title={profile?.full_name || "User"}>{profile?.full_name || "User"}</span>
                 {isClipperRole(role) && (
                   <ClipperTierBadge tier={profile?.clipper_tier || "standard"} size="sm" showLabel={false} />
                 )}
               </div>
-              <div className="text-xs text-muted-foreground/60 truncate">{profile?.email}</div>
+              {/* Discord/Google users never typed their email in — the
+                  provider handed it over — so the subtitle shows the
+                  provider label, never the email (see src/lib/authProvider.ts).
+                  Email users keep seeing their email. */}
+              <div
+                className="text-xs text-muted-foreground/80 truncate"
+                title={providerLabel(profile?.auth_provider) ? `Signed in with ${providerLabel(profile?.auth_provider)}` : profile?.email || ""}
+              >
+                {sidebarSubtitle(profile?.auth_provider, profile?.email)}
+              </div>
             </div>
           )}
         </NavLink>

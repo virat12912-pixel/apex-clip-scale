@@ -2,8 +2,33 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { unverifiedAuthorMessage } from "@/lib/submitMessages";
 import { getMissingCaptionRequirements, isBioLinkRequirementSatisfied, ProfileLinkData } from "@/lib/campaignRequirements";
+import { dedupeById } from "@/lib/formatNumber";
 import { useEffect } from "react";
+import { SUBMIT_FETCH_ATTEMPT_TIMEOUT_MS, SUBMIT_FETCH_MAX_ATTEMPTS, SUBMIT_PROCESS_TIMEOUT_MS } from "@/lib/timeouts";
+import {
+  pageRange,
+  resolvePage,
+  toPageResult,
+  type PageParams,
+  type PageResult,
+} from "@/lib/pagination";
+
+export { SUBMIT_FETCH_ATTEMPT_TIMEOUT_MS, SUBMIT_FETCH_MAX_ATTEMPTS, SUBMIT_PROCESS_TIMEOUT_MS };
+
+/** Live stage of a submit/reprocess, for the progress UI (B-CRIT-01:
+    the browser submit used to hang forever — the fetch retried 3x with
+    no timeout, so one clip could hold the form 250s+ on "Checking clip
+    0 of 1...". Every call in the path is now bounded by the deadlines
+    in src/lib/timeouts.ts, and a timeout records a per-clip "saved but
+    not processed" outcome instead of locking the form). */
+export type SubmitStage =
+  | "saving"
+  | "fetching_views"
+  | "checking_requirements"
+  | "processing"
+  | "done";
 
 export interface Submission {
   id: string;
@@ -77,7 +102,7 @@ export function useMySubmissions() {
         .eq("creator_id", user.id)
         .order("created_at", { ascending: false });
 
-      if (error) throw error;
+      if (error) throw new Error(mapErrorToUserMessage(error));
       return data as Omit<Submission, 'admin_notes'>[];
     },
     enabled: !!user,
@@ -98,16 +123,23 @@ export function useCampaignSubmissions(campaignId: string) {
         .eq("campaign_id", campaignId)
         .order("created_at", { ascending: false });
 
-      if (error) throw error;
+      if (error) throw new Error(mapErrorToUserMessage(error));
       return data as Omit<Submission, 'admin_notes'>[];
     },
     enabled: !!campaignId,
   });
 }
 
-export function useAllSubmissions() {
+// Admin submissions list — paginated (I-DB-04). The old version
+// fetched the whole table, which PostgREST silently caps at 1,000
+// rows. `status` / `campaignId` filter server-side; the page shows
+// "Showing X–Y of N" via PaginationControls.
+export function useAllSubmissions(params?: PageParams & { status?: string; campaignId?: string }) {
   const { role } = useAuth();
   const queryClient = useQueryClient();
+  const { page, pageSize } = resolvePage(params);
+  const status = params?.status && params.status !== "all" ? params.status : undefined;
+  const campaignId = params?.campaignId || undefined;
 
   // Set up realtime subscription for admin view updates (all submissions)
   useEffect(() => {
@@ -133,28 +165,36 @@ export function useAllSubmissions() {
     };
   }, [role, queryClient]);
   
-  return useQuery({
-    queryKey: ["submissions", "all"],
+  return useQuery<PageResult<Submission>>({
+    queryKey: ["submissions", "all", page, pageSize, status ?? "all", campaignId ?? "all"],
     queryFn: async () => {
       // Client-side role check before API call
       if (role !== "admin") {
         throw new Error("Unauthorized");
       }
 
-      const { data, error } = await supabase
+      const { from, to } = pageRange(page, pageSize);
+      let query = supabase
         .from("submissions")
         .select(`
           *,
           campaign:campaigns(name, rate_value, rate_unit, status, min_payout_views),
           creator_profile:profiles!submissions_creator_id_fkey(full_name, email)
-        `)
-        .order("created_at", { ascending: false });
+        `, { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(from, to);
+      if (status) query = query.eq("status", status as Submission["status"]);
+      if (campaignId) query = query.eq("campaign_id", campaignId);
+      const { data, error, count } = await query;
 
       if (error) {
         logError("useAllSubmissions", error);
         throw new Error(mapErrorToUserMessage(error));
       }
-      return data as Submission[];
+      // B-ADMIN-06: guard against a genuinely duplicated row (same id
+      // twice) reaching the admin list. Two rows with different ids are
+      // two different submissions even when they share a campaign name.
+      return toPageResult(dedupeById(data as Submission[]), count ?? 0, page, pageSize);
     },
     enabled: role === "admin",
   });
@@ -167,6 +207,66 @@ interface ViewData {
   description?: string | null;
   author?: string | null;
   metricsAssertion?: string;
+  /** True when every fetch attempt died on the deadline (B-CRIT-01). */
+  fetchTimedOut?: boolean;
+  /**
+   * True when the fetch function answered 403 `not_owned`: the clip's
+   * author is not one of the caller's verified accounts. The fetch is
+   * never retried for this (the answer cannot change), and the caller
+   * must reject the clip WITHOUT saving it — see the no-save rule in
+   * useCreateSubmission.
+   */
+  ownershipFailed?: boolean;
+  /** The clip's real author handle when the ownership check failed. */
+  ownershipAuthor?: string | null;
+}
+
+/**
+ * Read the JSON error body out of a failed edge-function invoke.
+ * `supabase.functions.invoke` returns the raw `Response` for non-2xx
+ * results; the body is unconsumed there, so it can be parsed once.
+ * Returns null when there is no response or the body is not JSON
+ * (timeouts, network errors, already-consumed 2xx bodies).
+ */
+export async function readFunctionErrorBody(
+  response: unknown,
+): Promise<{ error?: string; error_code?: string; author?: string } | null> {
+  const res = response as { clone?: () => Response } | null | undefined;
+  if (!res || typeof res.clone !== "function") return null;
+  try {
+    const body = (await res.clone().json()) as {
+      error?: unknown;
+      error_code?: unknown;
+      author?: unknown;
+    };
+    if (!body || typeof body !== "object") return null;
+    return {
+      error: typeof body.error === "string" ? body.error : undefined,
+      error_code: typeof body.error_code === "string" ? body.error_code : undefined,
+      author: typeof body.author === "string" ? body.author : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The ownership rejection carried by a fetch-*-views 403 (or a 200
+ * `success:false` body): `error_code: "not_owned"` plus the clip's real
+ * author handle. `data` is the already-parsed invoke payload (used for
+ * the 200 path); `response` is the raw invoke response (used for the
+ * 403 path). Returns null when the failure is anything else.
+ */
+export async function readNotOwned(
+  data: unknown,
+  response: unknown,
+): Promise<{ author: string | null } | null> {
+  const fromBody = (body: unknown): { author: string | null } | null => {
+    const b = body as { error_code?: unknown; author?: unknown } | null;
+    if (!b || typeof b !== "object" || b.error_code !== "not_owned") return null;
+    return { author: typeof b.author === "string" ? b.author : null };
+  };
+  return fromBody(data) ?? (await readFunctionErrorBody(response).then(fromBody));
 }
 
 interface VerifiedAccount {
@@ -182,31 +282,70 @@ async function sleep(ms: number): Promise<void> {
 async function fetchViewsForPlatform(
   clipUrl: string,
   platform: string,
-  maxRetries = 3,
-  retryDelayMs = 1500
+  maxRetries = SUBMIT_FETCH_MAX_ATTEMPTS,
+  retryDelayMs = 1500,
+  // B-10: when the caller already inserted the pending row, pass its id
+  // so the minted metrics assertion is bound to that submission (H-04)
+  // and cannot be replayed across duplicate rows.
+  submissionId?: string,
+  opts?: {
+    /** Per-attempt deadline in ms (B-CRIT-01). */
+    timeoutMs?: number;
+    /** Called before each attempt so the UI can show real progress. */
+    onAttempt?: (attempt: number, maxAttempts: number) => void;
+  },
 ): Promise<ViewData> {
   if (platform !== "tiktok" && platform !== "instagram" && platform !== "youtube") {
     return { views: 0, likes: 0, comments: 0, description: null };
   }
 
-  const functionName = platform === "instagram" 
-    ? "fetch-instagram-views" 
-    : platform === "youtube" 
-      ? "fetch-youtube-views" 
+  const functionName = platform === "instagram"
+    ? "fetch-instagram-views"
+    : platform === "youtube"
+      ? "fetch-youtube-views"
       : "fetch-tiktok-views";
+  const timeoutMs = opts?.timeoutMs ?? SUBMIT_FETCH_ATTEMPT_TIMEOUT_MS;
 
   let lastError: unknown = null;
+  let lastAttemptTimedOut = false;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    opts?.onAttempt?.(attempt, maxRetries);
     try {
       console.log(`[${platform}] Fetching views, attempt ${attempt}/${maxRetries}...`);
-      
-      const { data, error } = await supabase.functions.invoke(functionName, {
-        body: { video_url: clipUrl },
+
+      const { data, error, response } = await supabase.functions.invoke(functionName, {
+        body: {
+          video_url: clipUrl,
+          ...(submissionId ? { submission_id: submissionId } : {}),
+        },
+        // B-CRIT-01: bound the wait — without this, one slow scraper
+        // fetch held the whole submit form indefinitely.
+        timeout: timeoutMs,
       });
+
+      // Ownership 403 (`not_owned`, author in the body): the clip is
+      // from an account the caller has not verified. Never retry — the
+      // answer cannot change — and carry the author handle so the caller
+      // can name the account instead of showing "could not fetch views".
+      const notOwned = error
+        ? await readNotOwned(null, response)
+        : await readNotOwned(data, null);
+      if (notOwned) {
+        return {
+          views: 0,
+          likes: 0,
+          comments: 0,
+          description: null,
+          author: notOwned.author,
+          ownershipFailed: true,
+          ownershipAuthor: notOwned.author,
+        };
+      }
 
       if (error) {
         lastError = error;
+        lastAttemptTimedOut = isTimeoutLikeError(error);
         console.warn(`[${platform}] Attempt ${attempt} failed:`, error.message);
         if (attempt < maxRetries) {
           await sleep(retryDelayMs * attempt); // Exponential backoff
@@ -248,13 +387,14 @@ async function fetchViewsForPlatform(
       }
     } catch (err) {
       lastError = err;
+      lastAttemptTimedOut = isTimeoutLikeError(err);
       console.error(`[${platform}] Attempt ${attempt} error:`, err);
-      
+
       // Re-throw user-friendly errors immediately
       if (err instanceof Error && err.message.includes("Video not accessible")) {
         throw err;
       }
-      
+
       if (attempt < maxRetries) {
         await sleep(retryDelayMs * attempt);
         continue;
@@ -264,9 +404,34 @@ async function fetchViewsForPlatform(
 
   // All retries exhausted
   console.error(`[${platform}] All ${maxRetries} attempts failed. Last error:`, lastError);
-  return { views: 0, likes: 0, comments: 0, description: null, author: null };
+  return { views: 0, likes: 0, comments: 0, description: null, author: null, fetchTimedOut: lastAttemptTimedOut };
 }
 
+/**
+ * True when an edge-function failure looks like a deadline abort
+ * (B-CRIT-01). The invoke `timeout` aborts the underlying fetch, which
+ * surfaces as a FunctionsFetchError wrapping an AbortError — the message
+ * varies by runtime, so match on the abort/timeout wording, not one
+ * exact string.
+ */
+export function isTimeoutLikeError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const name = error instanceof Error ? error.name : "";
+  return /abort|timeout|timed out|deadline/i.test(`${name} ${message}`);
+}
+
+
+export interface ClipSubmitResult {
+  clip_url: string;
+  status: "submitted" | "processing_failed" | "failed";
+  error?: string;
+}
+
+export interface BatchSubmitResult {
+  inserted: unknown[];
+  /** One entry per clip the user submitted — never aborts the batch. */
+  results: ClipSubmitResult[];
+}
 
 export function useCreateSubmission() {
   const queryClient = useQueryClient();
@@ -280,15 +445,38 @@ export function useCreateSubmission() {
         platform: "tiktok" | "instagram" | "youtube";
       }[];
       verifiedAccounts: VerifiedAccount[];
-    }) => {
-      const { submissions, verifiedAccounts } = params;
+      /** F-20: called after each clip is checked (done, total, clipUrl). */
+      onProgress?: (done: number, total: number, clipUrl: string) => void;
+      /** B-CRIT-01: called when the stage changes, so the UI can show
+          what is happening right now instead of a frozen counter. */
+      onStage?: (stage: SubmitStage, done: number, total: number, clipUrl: string) => void;
+    }): Promise<BatchSubmitResult> => {
+      const { submissions: rawSubmissions, verifiedAccounts, onProgress, onStage } = params;
       if (!user) throw new Error("Not authenticated");
+
+      // F-20: client-side dedup — the same URL twice in one batch (or the
+      // same URL pasted into two inputs) is rejected up front with a
+      // per-clip error instead of a late server duplicate error.
+      const seenUrls = new Set<string>();
+      const clipFailures: ClipSubmitResult[] = [];
+      const submissions = rawSubmissions.filter((s) => {
+        const key = s.clip_url.trim().toLowerCase();
+        if (seenUrls.has(key)) {
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: "Duplicate URL in this batch — submitted once." });
+          return false;
+        }
+        seenUrls.add(key);
+        return true;
+      });
+      if (submissions.length === 0) {
+        throw new Error(clipFailures.map((f) => `${f.clip_url}: ${f.error}`).join("\n"));
+      }
 
       // Fetch campaign requirements once (for validation)
       const campaignIds = [...new Set(submissions.map((s) => s.campaign_id))];
       const { data: campaigns, error: campaignError } = await supabase
         .from("campaigns")
-        .select("id, status, total_budget, spent_budget, min_views, required_hashtags, required_links")
+        .select("id, status, total_budget, spent_budget, min_views, required_hashtags, required_links, rate_value, rate_unit, earning_cap")
         .in("id", campaignIds);
 
       if (campaignError) throw campaignError;
@@ -302,6 +490,9 @@ export function useCreateSubmission() {
         min_views: number | null;
         required_hashtags: string[] | null;
         required_links: string[] | null;
+        rate_value: number | null;
+        rate_unit: number | null;
+        earning_cap: number | null;
       }
 
       const campaignMap = new Map(
@@ -316,6 +507,9 @@ export function useCreateSubmission() {
               min_views: Number(row.min_views ?? 0),
               required_hashtags: row.required_hashtags ?? null,
               required_links: row.required_links ?? null,
+              rate_value: Number(row.rate_value ?? 0),
+              rate_unit: Number(row.rate_unit ?? 0),
+              earning_cap: row.earning_cap == null ? null : Number(row.earning_cap),
             },
           ] as const;
         }),
@@ -336,6 +530,22 @@ export function useCreateSubmission() {
         }
       }
 
+      // EARNING CAP (client fast-fail): a creator who has reached the
+      // earning cap cannot submit more clips to that campaign. The DB
+      // trigger is the server-side enforcement (it cannot be bypassed);
+      // this check fails fast with a clear message before any fetch or
+      // insert, so the creator never sees a spinner for a refused submit.
+      const cappedCampaignIds = new Set<string>();
+      for (const campaignId of campaignIds) {
+        const cap = campaignMap.get(campaignId)?.earning_cap;
+        if (cap == null) continue;
+        const { data: creatorTotal } = await supabase.rpc("creator_campaign_earnings", {
+          p_creator: user.id,
+          p_campaign: campaignId,
+        });
+        if (Number(creatorTotal ?? 0) >= cap) cappedCampaignIds.add(campaignId);
+      }
+
       // Pre-validate platforms
       for (const s of submissions) {
         if (s.platform !== "tiktok" && s.platform !== "instagram" && s.platform !== "youtube") {
@@ -344,7 +554,29 @@ export function useCreateSubmission() {
         if (!campaignMap.get(s.campaign_id)) throw new Error("Campaign not found for submission.");
       }
 
-      // Fetch views SEQUENTIALLY to avoid API rate-limiting returning wrong data
+      // NO-SAVE (validate-before-insert, Ramon 2026-12-04): the fetch
+      // runs FIRST and every validation check below runs BEFORE the
+      // insert. A clip that fails validation (unverified author, missing
+      // caption / bio link, below min_views, wrong platform) is rejected
+      // with its specific message and NO submission row is created — it
+      // never appears in My Submissions and a re-submit re-runs the same
+      // validation and returns the same message, instead of tripping the
+      // duplicate check on a wrongly saved row. Only two outcomes insert
+      // a row: the clip passes all validation (insert, then process), or
+      // the views fetch itself failed / the author could not be resolved
+      // (insert a zeroed pending row so the clip can be retried in place
+      // via useReprocessSubmission — it is never re-inserted).
+      // H-04 note: the assertion is minted by the pre-insert fetch, so
+      // it is NOT bound to a submission id — it is bound to the canonical
+      // clip key (FRAUD-1) and stays single-use via process-submission's
+      // canonical-clip dedup + persisted assertion-hash check, which
+      // reject any replay of the same video or assertion. That was the
+      // old fetch-first flow's protection, and it is what the insert-first
+      // flow's binding hardened; the no-save rule needs fetch-first, so
+      // the dedup + hash backstop is the binding that carries it now.
+      // Clips are processed one at a time in order; a failure on clip N
+      // leaves clips 1..N-1 submitted and processed, which the error
+      // message says plainly.
       interface SubmissionInsertRow {
         campaign_id: string;
         clip_url: string;
@@ -357,32 +589,148 @@ export function useCreateSubmission() {
         comments: number;
         status: "pending";
       }
-      const toInsert: SubmissionInsertRow[] = [];
-      const fetchedMetrics: Array<{ views: number; likes: number; comments: number; assertion?: string }> = [];
+      const insertedSubmissions: { id: string }[] = [];
+      // F-20: per-clip outcomes in loop order (submitted / failed /
+      // processing_failed); merged with clipFailures at the end so the
+      // caller gets one entry per clip and the batch never aborts.
+      const clipResults: ClipSubmitResult[] = [];
       const profileCache = new Map<string, ProfileLinkData>();
-      for (const s of submissions) {
+      for (let clipIndex = 0; clipIndex < submissions.length; clipIndex++) {
+        const s = submissions[clipIndex];
         const campaignReq = campaignMap.get(s.campaign_id);
         if (!campaignReq) throw new Error("Campaign not found for submission.");
 
+        // EARNING CAP: this creator has already reached the cap in this
+        // campaign — no more submits. Fail fast with the cap message and
+        // create NO row (the DB trigger enforces this server-side too).
+        if (cappedCampaignIds.has(s.campaign_id)) {
+          clipFailures.push({
+            clip_url: s.clip_url,
+            status: "failed",
+            error: `You have reached the earning cap of $${Number(campaignReq.earning_cap).toFixed(2)} for this campaign. You cannot submit more clips to it.`,
+          });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
+        }
+
         // Add a small delay between API calls to avoid rate limits
-        if (toInsert.length > 0) {
+        if (clipIndex > 0) {
           await sleep(1000);
         }
 
         const clipUrl = s.clip_url.trim();
-        const viewData = await fetchViewsForPlatform(clipUrl, s.platform, 3, 2000);
+        // Batch-failure prefix — used ONLY on the insert-error path
+        // below ("Could not save..."), the one case where the batch
+        // genuinely could not save this clip after earlier ones were
+        // saved. Validation / fetch / process failures show only their
+        // own reason: prefixing them reads as if the whole batch failed.
+        const failPrefix =
+          insertedSubmissions.length > 0
+            ? `Clip ${clipIndex + 1} of ${submissions.length} failed after ${insertedSubmissions.length} clip(s) were already submitted. `
+            : "";
+
+        // NO-SAVE: the insert lives in this helper and is only called
+        // AFTER validation passes — or when the fetch itself failed, so
+        // the clip can be reprocessed later. A validation failure below
+        // returns before any insert happens, so no row is ever created
+        // for it.
+        const insertPendingRow = async (): Promise<string> => {
+          const insertRow: SubmissionInsertRow = {
+            ...s,
+            clip_url: clipUrl,
+            creator_id: user.id,
+            submitted_views: 0,
+            views: 0,
+            earnings: 0,
+            likes: 0,
+            comments: 0,
+            status: "pending" as const,
+          };
+          const { data: inserted, error: insertError } = await supabase
+            .from("submissions")
+            .insert(insertRow)
+            .select("id")
+            .single();
+          if (insertError || !inserted) {
+            // B-MED-01: map the raw Postgres duplicate error to a clean
+            // message — the raw text leaks the constraint name
+            // ("submissions_one_active_clip_per_creator") to the creator.
+            const friendly = mapErrorToUserMessage(insertError ?? new Error("insert failed"));
+            throw new Error(
+              `${failPrefix}Could not save ${s.clip_url}: ${friendly} Please try again — do not resubmit the clips that already went through.`
+            );
+          }
+          const submissionId = (inserted as { id: string }).id;
+          insertedSubmissions.push({ id: submissionId });
+          return submissionId;
+        };
+
+        // Fetch FIRST (no submission id — the assertion is bound to the
+        // canonical clip key, not to a row that does not exist yet).
+        onStage?.("fetching_views", clipIndex, submissions.length, s.clip_url);
+        const viewData = await fetchViewsForPlatform(clipUrl, s.platform, SUBMIT_FETCH_MAX_ATTEMPTS, 2000, undefined, {
+          onAttempt: (attempt, maxAttempts) =>
+            onStage?.("fetching_views", clipIndex, submissions.length, `${s.clip_url} (attempt ${attempt}/${maxAttempts})`),
+        });
+
+        // Ownership failure: the clip is from an account the creator has
+        // not verified. Reject with the exact message naming the author —
+        // and create NO row (a re-submit after verifying re-runs the
+        // same check and then passes it).
+        if (viewData.ownershipFailed) {
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${unverifiedAuthorMessage(viewData.ownershipAuthor ?? viewData.author ?? null)}` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
+        }
 
         if (viewData.views <= 0) {
-          throw new Error(`Could not fetch views for ${s.clip_url}. Please double-check the URL and try again.`);
+          // The fetch itself failed, so validation could not run: save
+          // the clip as pending so it can be reprocessed later.
+          await insertPendingRow();
+          const timeoutNote = viewData.fetchTimedOut
+            ? "Checking the clip's views timed out — the platform was too slow to answer. "
+            : "";
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${timeoutNote}Could not fetch views for this clip. Your clip was saved as pending — please double-check the URL and reprocess it from My Submissions instead of submitting it again.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
         if (!viewData.metricsAssertion) {
-          throw new Error("Could not securely verify clip metrics. Please retry the submission.");
+          // The fetch answered but no signed assertion was minted, so the
+          // clip cannot be processed — save it as pending for reprocess.
+          await insertPendingRow();
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Could not securely verify clip metrics for this clip. Your clip was saved as pending — please reprocess it from My Submissions.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
 
+        // NO-SAVE: below min_views is a validation failure — the clip is
+        // rejected with its specific message and no row is created, so
+        // the creator can submit it again once it has more views.
         if (viewData.views < campaignReq.min_views) {
-          throw new Error(
-            `This campaign requires at least ${campaignReq.min_views.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views.`
-          );
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `This campaign requires at least ${campaignReq.min_views.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views. Please submit it again once it has more views.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
+        }
+
+        // EARNING CAP — submit-time block: a single clip already worth
+        // more than the whole campaign cap can never be submitted. The
+        // clip's earnings are its current views times the campaign RPM.
+        // Fail with the cap message and create NO row (process-submission
+        // enforces this server-side too, deleting the row on a bypass).
+        // Distinct from partial accept at review time, which only counts
+        // a clip's headroom when the clip is UNDER the cap but would push
+        // the creator's TOTAL over it.
+        if (campaignReq.earning_cap != null && campaignReq.rate_unit > 0) {
+          const clipEarnings = Math.round((viewData.views / campaignReq.rate_unit) * campaignReq.rate_value * 100) / 100;
+          if (clipEarnings > campaignReq.earning_cap) {
+            clipFailures.push({
+              clip_url: s.clip_url,
+              status: "failed",
+              error: `This clip would earn more than the $${Number(campaignReq.earning_cap).toFixed(2)} earning cap for this campaign`,
+            });
+            onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+            continue;
+          }
         }
 
         if (viewData.author) {
@@ -395,20 +743,30 @@ export function useCreateSubmission() {
           );
 
           if (!hasVerifiedAccount) {
-            const platformName = s.platform.charAt(0).toUpperCase() + s.platform.slice(1);
-            throw new Error(
-              `The clip is from @${viewData.author}, but you haven't verified this account. Go to Social Accounts to add and verify @${viewData.author} on ${platformName}.`
-            );
+            // NO-SAVE: unverified author — the exact message naming the
+            // clip's real author, and no row is created.
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${unverifiedAuthorMessage(viewData.author)}` });
+            onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+            continue;
           }
         } else {
-          throw new Error(
-            `Could not verify the clip author. Please ensure the video is public and try again.`
-          );
+          // The fetch could not resolve an author, so ownership cannot be
+          // checked — save the clip as pending for reprocess instead of
+          // rejecting an author that might be verified.
+          await insertPendingRow();
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Could not verify the clip author. Please ensure the video is public. Your clip was saved as pending — reprocess it from My Submissions.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
 
         const missingCaption = getMissingCaptionRequirements(viewData.description, campaignReq.required_hashtags);
         if (missingCaption.length) {
-          throw new Error(`Missing caption: ${missingCaption.join(", ")}`);
+          // NO-SAVE: caption rule failure — no row is created, so a
+          // re-submit after fixing the caption returns this same message
+          // instead of tripping the duplicate check.
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Missing caption: ${missingCaption.join(", ")}. Add it to the caption and submit the clip again.` });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
         }
 
         if (campaignReq.required_links?.length && (s.platform === "tiktok" || s.platform === "instagram")) {
@@ -416,7 +774,13 @@ export function useCreateSubmission() {
             (account) => account.platform === s.platform && account.verified === true &&
               account.username.toLowerCase().replace(/^@/, "") === viewData.author?.toLowerCase().replace(/^@/, ""),
           );
-          if (!linkedAccount) throw new Error("Verify the account that posted this clip before submitting.");
+          if (!linkedAccount) {
+            // NO-SAVE: no verified account matches the clip's author —
+            // the same ownership rejection as the author check above.
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${unverifiedAuthorMessage(viewData.author ?? null)}` });
+            onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+            continue;
+          }
 
           const cacheKey = `${s.platform}:${linkedAccount.username.toLowerCase()}`;
           let profile = profileCache.get(cacheKey);
@@ -424,8 +788,16 @@ export function useCreateSubmission() {
             const { data, error } = await supabase.functions.invoke("fetch-social-profile", {
               body: { platform: s.platform, username: linkedAccount.username },
             });
-            if (error) throw error;
-            if (!data?.success) throw new Error(data?.error || "Could not check the account's profile link.");
+            if (error || !data?.success) {
+              // U-LOW-05: never surface the raw edge-function error to
+              // the creator — map it like every other submit failure.
+              // The profile read itself failed, so the link rule could
+              // not be checked: save the clip as pending for reprocess.
+              await insertPendingRow();
+              clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Could not check the account's profile link: ${mapErrorToUserMessage(error ?? new Error(data?.error || "unknown error"))} Your clip was saved as pending.` });
+              onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+              continue;
+            }
             profile = {
               followersCount: typeof data.followers_count === "number" ? data.followers_count : null,
               bioLinks: Array.isArray(data.bio_links) ? data.bio_links.filter((link: unknown): link is string => typeof link === "string") : [],
@@ -434,66 +806,77 @@ export function useCreateSubmission() {
           }
 
           if (!isBioLinkRequirementSatisfied(s.platform, campaignReq.required_links, profile)) {
-            throw new Error(`Missing bio link: add ${campaignReq.required_links.join(", ")} to your clickable profile link area.`);
+            // NO-SAVE: bio-link rule failure — no row is created.
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Missing bio link: add ${campaignReq.required_links.join(", ")} to your clickable profile link area, then submit the clip again.` });
+            onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+            continue;
           }
         }
 
-        // The INSERT policy only permits creator-owned, zeroed pending rows.
-        // Trusted metrics and earnings are applied immediately afterward by
-        // process-submission using its server-side credentials.
-        toInsert.push({
-          ...s,
-          clip_url: clipUrl,
-          creator_id: user.id,
-          submitted_views: 0,
-          views: 0,
-          earnings: 0,
-          likes: 0,
-          comments: 0,
-          status: "pending" as const,
-        });
-        fetchedMetrics.push({
-          views: viewData.views,
-          likes: viewData.likes,
-          comments: viewData.comments,
-          assertion: viewData.metricsAssertion,
-        });
+        // All validation passed — only now is the row created.
+        const submissionId = await insertPendingRow();
+
+        // Process this clip now, with the assertion minted by the
+        // pre-insert fetch (bound to the canonical clip key; the
+        // duplicate-URL + assertion-hash checks in process-submission are
+        // the backstop that keeps it single-use).
+        // F-20: a processing failure records a per-clip outcome instead of
+        // aborting the batch — the clip stays pending for reprocessing.
+        // B-CRIT-01: the process call is bounded too, so a hung
+        // process-submission cannot lock the form either.
+        onStage?.("processing", clipIndex, submissions.length, s.clip_url);
+        // A process-submission rejection carries its specific reason in
+        // the response body — surface that instead of the generic "could
+        // not be processed" text: a 409 "already been processed" is a
+        // duplicate submit, a 403 ownership rejection names the author,
+        // and the rule rejections (caption / bio link / platform) carry
+        // their own message.
+        const processErrorText = (bodyError: string | null, timedOut: boolean): string => {
+          if (timedOut) {
+            return `Processing timed out — your clip was saved as pending. Please reprocess it from My Submissions instead of submitting it again.`;
+          }
+          if (bodyError) {
+            if (/already been processed/i.test(bodyError)) return "This clip was already submitted.";
+            if (/must belong to one of your verified accounts/i.test(bodyError)) {
+              return unverifiedAuthorMessage(viewData.author ?? null);
+            }
+            const punctuated = bodyError.endsWith(".") ? bodyError : `${bodyError}.`;
+            return `${punctuated} Your clip was saved as pending — reprocess it from My Submissions.`;
+          }
+          return `Your clip was saved but could not be processed. Please reprocess it from My Submissions before submitting it again.`;
+        };
+        try {
+          const { data: processed, error: processError, response: processResponse } = await supabase.functions.invoke("process-submission", {
+            body: {
+              submission_id: submissionId,
+              metrics_assertion: viewData.metricsAssertion,
+            },
+            timeout: SUBMIT_PROCESS_TIMEOUT_MS,
+          });
+          if (processError || !processed?.success) {
+            const bodyError =
+              (await readFunctionErrorBody(processResponse))?.error ??
+              (typeof processed?.error === "string" ? processed.error : null);
+            clipResults.push({
+              clip_url: s.clip_url,
+              status: "processing_failed",
+              error: processErrorText(bodyError, isTimeoutLikeError(processError)),
+            });
+          } else {
+            clipResults.push({ clip_url: s.clip_url, status: "submitted" });
+          }
+        } catch (processError) {
+          console.error("Failed to process submission:", processError);
+          clipResults.push({
+            clip_url: s.clip_url,
+            status: "processing_failed",
+            error: processErrorText(null, isTimeoutLikeError(processError)),
+          });
+        }
+        onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
       }
 
-      const { data: insertedSubmissions, error } = await supabase
-        .from("submissions")
-        .insert(toInsert)
-        .select();
-
-      if (error) throw error;
-
-      // Process all submissions in parallel for speed
-      await Promise.all(
-        insertedSubmissions.map(async (sub, index) => {
-          const metrics = fetchedMetrics[index];
-          if (!metrics) {
-            console.error("Missing fetched metrics for submission:", sub.id);
-            return;
-          }
-
-          try {
-            const { data: processed, error: processError } = await supabase.functions.invoke("process-submission", {
-              body: {
-                submission_id: sub.id,
-                metrics_assertion: metrics.assertion,
-              },
-            });
-            if (processError || !processed?.success) {
-              throw processError || new Error(processed?.error || "Submission processing failed");
-            }
-          } catch (processError) {
-            console.error("Failed to process submission:", processError);
-            throw new Error("Your clip was saved but could not be processed. Please contact support before submitting it again.");
-          }
-        })
-      );
-
-      return insertedSubmissions;
+      return { inserted: insertedSubmissions, results: [...clipFailures, ...clipResults] };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["submissions"] });
@@ -525,23 +908,85 @@ export function useReprocessSubmission() {
       submission_id: string;
       clip_url: string;
       platform: "tiktok" | "instagram" | "youtube";
+      /** B-CRIT-01: live stage updates so the Reprocess button can show
+          what is happening instead of a frozen "Reprocessing...". */
+      onStage?: (stage: SubmitStage) => void;
     }) => {
-      const viewData = await fetchViewsForPlatform(params.clip_url.trim(), params.platform, 3, 2000);
+      // B-CRIT-01: bounded exactly like the submit path — the QA run
+      // showed Reprocess hanging 30+ seconds with no change, because
+      // this fetch had no timeout either. A timeout throws a clear
+      // error (the pending row is untouched) instead of hanging.
+      params.onStage?.("fetching_views");
+      const viewData = await fetchViewsForPlatform(params.clip_url.trim(), params.platform, SUBMIT_FETCH_MAX_ATTEMPTS, 2000, params.submission_id);
+      // Ownership failure on a stalled row (e.g. a clip saved before the
+      // no-save rule, from an account the creator never verified): name
+      // the author instead of the generic "could not fetch views" error.
+      if (viewData.ownershipFailed) {
+        throw new Error(unverifiedAuthorMessage(viewData.ownershipAuthor ?? viewData.author ?? null));
+      }
       if (viewData.views <= 0) {
+        if (viewData.fetchTimedOut) {
+          throw new Error("Checking the clip's views timed out — the platform was too slow to answer. Your clip is still saved as pending; please try again.");
+        }
         throw new Error("Could not fetch views for this clip. Please double-check the URL is still public and try again.");
       }
       if (!viewData.metricsAssertion) {
         throw new Error("Could not securely verify clip metrics. Please retry.");
       }
-      const { data, error } = await supabase.functions.invoke("process-submission", {
+      // B-10: the insert-first flow can leave a pending row for a clip
+      // that is below the campaign's min_views (the check runs after the
+      // insert). Reprocessing must enforce min_views too, or the retry
+      // path would process a clip the first submit rightly refused.
+      const { data: submissionRow } = await supabase
+        .from("submissions")
+        .select("campaign_id")
+        .eq("id", params.submission_id)
+        .maybeSingle();
+      if (submissionRow?.campaign_id) {
+        const { data: campaignRow } = await supabase
+          .from("campaigns")
+          .select("min_views")
+          .eq("id", submissionRow.campaign_id)
+          .maybeSingle();
+        const minViews = Number((campaignRow as { min_views?: number | null } | null)?.min_views ?? 0);
+        if (viewData.views < minViews) {
+          throw new Error(
+            `This campaign requires at least ${minViews.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views.`
+          );
+        }
+      }
+      params.onStage?.("processing");
+      const { data, error, response } = await supabase.functions.invoke("process-submission", {
         body: {
           submission_id: params.submission_id,
           metrics_assertion: viewData.metricsAssertion,
         },
+        timeout: SUBMIT_PROCESS_TIMEOUT_MS,
       });
-      if (error) throw error;
-      if (data?.success === false) throw new Error(data?.error || "Submission processing failed");
-      if (data?.error) throw new Error(data.error);
+      // A process-submission rejection carries its specific reason in the
+      // response body — surface that (MySubmissions shows the thrown
+      // message verbatim), instead of genericizing it through the mapper.
+      const processBodyError =
+        (await readFunctionErrorBody(response))?.error ??
+        (typeof data?.error === "string" ? data.error : null);
+      const mapProcessError = (bodyError: string | null): string | null => {
+        if (!bodyError) return null;
+        if (/already been processed/i.test(bodyError)) return "This clip was already submitted.";
+        if (/must belong to one of your verified accounts/i.test(bodyError)) {
+          return unverifiedAuthorMessage(viewData.author ?? null);
+        }
+        return bodyError;
+      };
+      if (error) {
+        if (isTimeoutLikeError(error)) {
+          throw new Error("Processing timed out — your clip is still saved as pending. Please try reprocessing again.");
+        }
+        // U-LOW-05: never surface the raw edge-function error to the
+        // creator — map it like every other submit failure.
+        throw new Error(mapProcessError(processBodyError) ?? mapErrorToUserMessage(error));
+      }
+      if (data?.success === false) throw new Error(mapProcessError(processBodyError) ?? mapErrorToUserMessage(new Error(data?.error || "Submission processing failed")));
+      if (data?.error) throw new Error(mapProcessError(processBodyError) ?? mapErrorToUserMessage(new Error(data.error)));
       return data;
     },
     onSuccess: () => {
@@ -551,27 +996,6 @@ export function useReprocessSubmission() {
       queryClient.invalidateQueries({ queryKey: ["wallet"] });
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
-    },
-  });
-}
-
-export function useUpdateSubmission() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ id, admin_notes }: { id: string; admin_notes?: string | null }) => {
-      const { data, error } = await supabase
-        .from("submissions")
-        .update({ admin_notes })
-        .eq("id", id)
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["submissions"] });
     },
   });
 }
@@ -586,8 +1010,9 @@ export function useDeleteSubmission() {
         body: { submission_id: id },
       });
 
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      if (error) throw new Error(mapErrorToUserMessage(error));
+      // U-LOW-05: never surface the raw edge-function error to the creator.
+      if (data?.error) throw new Error(mapErrorToUserMessage(new Error(data.error)));
       return data;
     },
     onSuccess: () => {

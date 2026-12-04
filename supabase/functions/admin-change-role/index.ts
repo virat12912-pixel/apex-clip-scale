@@ -1,12 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { corsHeadersForRequest } from "../_shared/cors.ts";
 
 Deno.serve(async (req) => {
+  const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -79,10 +75,47 @@ Deno.serve(async (req) => {
       });
     }
 
+    // B-14: a banned admin cannot change roles — including unbanning
+    // themselves back into power.
+    const { data: callerProfile } = await serviceClient
+      .from("profiles")
+      .select("is_banned")
+      .eq("id", adminId)
+      .maybeSingle();
+    if (callerProfile?.is_banned === true) {
+      return new Response(JSON.stringify({ error: "Forbidden: this account is banned" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // B-24: nobody changes their own role — an admin could otherwise
+    // demote themselves and lock everyone out of admin recovery.
+    if (user_id === adminId) {
+      return new Response(JSON.stringify({ error: "You cannot change your own role" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Get current role for logging
     const { data: currentRole } = await serviceClient.rpc("get_user_role", {
       _user_id: user_id,
     });
+
+    // B-24: cannot demote the last admin.
+    if (currentRole === "admin" && new_role !== "admin") {
+      const { count: adminCount } = await serviceClient
+        .from("user_roles")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "admin");
+      if ((adminCount ?? 0) <= 1) {
+        return new Response(JSON.stringify({ error: "Cannot demote the last admin" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
 
     // Change role
     const { error: rpcError } = await serviceClient.rpc("upgrade_user_role", {
@@ -91,8 +124,9 @@ Deno.serve(async (req) => {
     });
 
     if (rpcError) {
+      // B-24 / L-06: generic message out, detail in the server log only.
       console.error("Failed to change role:", rpcError);
-      return new Response(JSON.stringify({ error: rpcError.message }), {
+      return new Response(JSON.stringify({ error: "Could not change role" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -112,9 +146,9 @@ Deno.serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
+    // B-24 / L-06: generic message out, detail in the server log only.
     console.error("Error in admin-change-role:", error);
-    const msg = error instanceof Error ? error.message : "Unknown error";
-    return new Response(JSON.stringify({ error: msg }), {
+    return new Response(JSON.stringify({ error: "Could not change role" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

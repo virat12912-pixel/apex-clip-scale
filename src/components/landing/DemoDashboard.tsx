@@ -100,7 +100,13 @@ export function DemoDashboard() {
         </div>
 
         <div className="mb-6">
-          <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+          {/* Chart-title clearance: the hover/focus value tooltip sits
+              ~24px above the bar tops (absolute -top-1, translated up
+              its own height). With only mb-2 the first bar's tooltip
+              overlapped the title and read as "Verif[1.2M]ews, 30D".
+              mb-8 keeps the title row clear of every tooltip in all
+              three ranges (7D/30D/90D share this code path). */}
+          <div className="mb-8 flex items-center justify-between text-xs text-muted-foreground">
             <span>Verified views, {data.label}</span>
             <span>{formatViews(data.views)} total</span>
           </div>

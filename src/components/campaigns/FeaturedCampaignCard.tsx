@@ -5,11 +5,12 @@
  * border, and the brief up front. Same data as RateCard, same drawer
  * on click — only the presentation differs.
  */
-import { ArrowRight, DollarSign, Eye, Trophy, Clock, Flame, Lock, Sparkles } from "lucide-react";
+import { ArrowRight, DollarSign, Eye, Trophy, Clock, Flame, Sparkles } from "lucide-react";
 import { formatMoneyShort, formatViews, ratePer100k, daysLeft } from "@/lib/payMath";
 import { deriveBounties, isCapReached } from "@/lib/bounties";
 import type { Campaign } from "@/hooks/useCampaigns";
 import { CampaignArtwork } from "./CampaignArtwork";
+import { CampaignStatusBadge } from "./RateCard";
 
 interface FeaturedCampaignCardProps {
   campaign: Campaign;
@@ -40,17 +41,7 @@ export function FeaturedCampaignCard({ campaign, onOpen }: FeaturedCampaignCardP
               <Sparkles className="h-3.5 w-3.5 text-metal-silver" />
               Featured campaign
             </span>
-            {capReached ? (
-              <span className="status status-error shrink-0">
-                <Lock className="h-3 w-3" />
-                Cap reached
-              </span>
-            ) : (
-              <span className="status status-success shrink-0">
-                <span className="status-dot animate-pulse" />
-                Live
-              </span>
-            )}
+            <CampaignStatusBadge status={campaign.status} capReached={capReached} />
           </div>
 
           <h3 className="type-intro-title !text-[1.75rem] sm:!text-3xl">{campaign.name}</h3>
@@ -105,10 +96,18 @@ export function FeaturedCampaignCard({ campaign, onOpen }: FeaturedCampaignCardP
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-raised">
               <div
-                className={`h-full rounded-full transition-all duration-700 ${capReached ? "bg-red-500/70" : "bg-gradient-primary"}`}
+                className="h-full rounded-full bg-gradient-primary transition-all duration-700"
                 style={{ width: `${spentPct}%` }}
               />
             </div>
+            {/* A3 / I-DB-03: visible warning when a campaign has spent
+                more than its budget. Legacy overspend is flagged, never
+                silently absorbed. */}
+            {Number(campaign.spent_budget) > Number(campaign.total_budget) && (
+              <p className="mt-1.5 text-xs font-semibold text-destructive">
+                Over budget (legacy): ${Number(campaign.spent_budget).toLocaleString()} spent against a ${Number(campaign.total_budget).toLocaleString()} budget
+              </p>
+            )}
             <div className="mt-3 flex items-center justify-between gap-3">
               <span className="text-xs text-ink-muted">
                 {campaign.max_earnings_per_post

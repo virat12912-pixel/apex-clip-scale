@@ -1,0 +1,20 @@
+-- Fix-all Track B, B-03 (CRITICAL): drop the direct campaigns INSERT RLS
+-- policy so all campaign creation goes through the create-campaign edge
+-- function, which enforces the funding gate server-side (budget <=
+-- available_balance, reservation of funds) plus Zod validation.
+--
+-- REGRESSION NOTE: the prior audit's C-05 funding gate was fixed only in
+-- the frontend path. The RLS policy "Brands can create campaigns" was
+-- kept (tightened only to created_by = auth.uid() + brand/admin role), so
+-- any brand/admin could insert an unfunded campaign directly via
+-- PostgREST, bypassing the gate and the Zod validation entirely. Dropping
+-- the policy closes that: after this migration there is NO direct INSERT
+-- policy on campaigns at all, so PostgREST inserts fail for every
+-- authenticated caller and only the service role (create-campaign, which
+-- runs the funding check and reserves the budget) can create rows.
+-- Verified before dropping: no frontend code inserts into campaigns
+-- directly (grep: only .select() calls in src/; creation routes through
+-- useCreateCampaign -> create-campaign). Do NOT re-add a direct INSERT
+-- policy without a DB-level funding check (balance + reservation) in the
+-- same migration.
+DROP POLICY IF EXISTS "Brands can create campaigns" ON public.campaigns;

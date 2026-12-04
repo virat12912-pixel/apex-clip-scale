@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ArrowRight } from "lucide-react";
 import { useCampaigns } from "@/hooks/useCampaigns";
-import { supabaseConfigured } from "@/integrations/supabase/client";
 import { VideoCardRow } from "./VideoCardRow";
 import { CampaignDrawer, type DrawerCampaign } from "@/components/campaigns/CampaignDrawer";
 import { DEMO_CAMPAIGNS, DEMO_MODE } from "@/lib/demo";
@@ -17,7 +16,7 @@ const HeroSection = () => {
   // Live campaigns for the card row. The landing page is public, so when
   // the query has nothing (signed out, or no backend in the preview),
   // demo campaigns fill the row — clearly labelled as examples.
-  const { data: liveCampaigns } = useCampaigns({ status: "active", enabled: supabaseConfigured });
+  const { data: liveCampaigns } = useCampaigns({ status: "active" });
   const rowCampaigns: DemoCampaign[] =
     liveCampaigns && liveCampaigns.length > 0 ? (liveCampaigns as DemoCampaign[]) : DEMO_CAMPAIGNS;
   const showingDemoRow = !(liveCampaigns && liveCampaigns.length > 0);

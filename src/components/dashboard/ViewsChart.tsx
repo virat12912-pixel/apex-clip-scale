@@ -1,5 +1,6 @@
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { TrendingUp } from "lucide-react";
+import { formatCompactNumber } from "@/lib/formatNumber";
 
 interface ViewsChartProps {
   data: { date: string; views: number; earnings?: number }[];
@@ -8,11 +9,10 @@ interface ViewsChartProps {
 }
 
 export function ViewsChart({ data, title = "Views Over Time", showEarnings = false }: ViewsChartProps) {
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
-    if (num >= 1000) return (num / 1000).toFixed(1) + "K";
-    return num.toString();
-  };
+  // B-ADMIN-05: the shared compact formatter (K/M/B/T) — the old
+  // K/M-only copy rendered ~1e9 views as "1000011.4M", which the
+  // 50px-wide Y axis then clipped to "000.0M".
+  const formatNumber = (num: number) => formatCompactNumber(num);
 
   const formatDate = (date: string) => {
     return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -55,7 +55,7 @@ export function ViewsChart({ data, title = "Views Over Time", showEarnings = fal
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
-                width={50}
+                width={64}
               />
               <Tooltip
                 contentStyle={{

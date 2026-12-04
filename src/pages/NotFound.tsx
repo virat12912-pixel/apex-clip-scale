@@ -1,14 +1,9 @@
-import { useLocation, Link } from "react-router-dom";
-import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
+// U-LOW-06: this page used to console.error on every 404 (log noise).
+// A 404 is a normal navigation outcome, not an application error.
 const NotFound = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas bg-glow-cta relative overflow-hidden">
       <div className="text-center relative z-10 page-enter px-4 max-w-lg">

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
+import { hasAdminAccess } from "@/lib/roles";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { sumApprovedSpend } from "@/hooks/useCampaigns";
 
@@ -23,10 +24,14 @@ export function useCreatorStats() {
         throw new Error(mapErrorToUserMessage(submissionsError));
       }
 
-      // Get wallet
+      // Get wallet. H-5: locked_earnings is wired to the real column
+      // (written only by the atomic-accounting migration); while the
+      // migration is unapplied the column is absent, so select it
+      // explicitly and fall back to 0 — the Processing card must show the
+      // real locked figure once it lands, not a hardcoded 0.
       const { data: wallet, error: walletError } = await supabase
         .from("wallets")
-        .select("pending_balance, paid_balance")
+        .select("pending_balance, paid_balance, locked_earnings")
         .eq("user_id", user.id)
         .maybeSingle();
 
@@ -52,6 +57,7 @@ export function useCreatorStats() {
         totalClips: submissions?.length || 0,
         pendingBalance: wallet?.pending_balance || 0,
         paidBalance: wallet?.paid_balance || 0,
+        lockedEarnings: (wallet as { locked_earnings?: number } | null)?.locked_earnings || 0,
       };
     },
     enabled: !!user,
@@ -117,6 +123,94 @@ export function useBrandStats() {
   });
 }
 
+export interface AdminDashboardStats {
+  total_submissions: number;
+  pending_submissions: number;
+  approved_submissions: number;
+  total_views_approved: number;
+  total_earnings_approved: number;
+  pending_payouts: number;
+  pending_payout_amount: number;
+  total_paid_out: number;
+  total_owed_to_creators: number;
+  pending_brand_apps: number;
+  total_campaigns: number;
+  healthy_campaigns: number;
+  needs_attention_campaigns: number;
+  underperforming_campaigns: number;
+  recent_pending_submissions: {
+    id: string;
+    created_at: string;
+    creator_name: string | null;
+    campaign_name: string | null;
+  }[];
+  recent_pending_payouts: {
+    id: string;
+    amount: number;
+    payout_method: string;
+    created_at: string;
+    creator_name: string | null;
+  }[];
+}
+
+// I-DB-04: the admin dashboard used to fetch the whole submissions,
+// payouts, wallets and campaigns tables client-side and aggregate in
+// the browser — every list silently capped at 1,000 PostgREST rows.
+// The admin_dashboard_stats() RPC (migration 20261204040000) returns
+// the same aggregates + the recent 5 pending submissions/payouts from
+// the server, admin-only. The per-campaign list for the refresh picker
+// still comes from useCampaigns (107 rows, bounded by the picker).
+export function useAdminDashboardStats() {
+  const { role } = useAuth();
+
+  return useQuery({
+    queryKey: ["stats", "admin-dashboard"],
+    queryFn: async () => {
+      if (!hasAdminAccess(role)) {
+        throw new Error("Unauthorized");
+      }
+      const { data, error } = await supabase.rpc("admin_dashboard_stats");
+      if (error) {
+        logError("useAdminDashboardStats", error);
+        throw new Error(mapErrorToUserMessage(error));
+      }
+      return data as unknown as AdminDashboardStats;
+    },
+    enabled: hasAdminAccess(role),
+  });
+}
+
+export interface AdminSubmissionCount {
+  campaign_id: string;
+  total: number;
+  pending: number;
+  approved: number;
+}
+
+// I-DB-04: the admin submissions page needs per-campaign counts, not
+// rows. The admin_submission_counts() RPC (migration 20261204040000)
+// returns them server-side; the old code fetched every submission
+// row and counted in the browser.
+export function useAdminSubmissionCounts() {
+  const { role } = useAuth();
+
+  return useQuery({
+    queryKey: ["stats", "admin-submission-counts"],
+    queryFn: async () => {
+      if (!hasAdminAccess(role)) {
+        throw new Error("Unauthorized");
+      }
+      const { data, error } = await supabase.rpc("admin_submission_counts");
+      if (error) {
+        logError("useAdminSubmissionCounts", error);
+        throw new Error(mapErrorToUserMessage(error));
+      }
+      return data as unknown as AdminSubmissionCount[];
+    },
+    enabled: hasAdminAccess(role),
+  });
+}
+
 export function useAdminStats() {
   const { role } = useAuth();
   
@@ -125,7 +219,7 @@ export function useAdminStats() {
     queryFn: async () => {
       // Server-side role check is done via RLS, but we also check client-side
       // to provide better UX and avoid unnecessary API calls
-      if (role !== "admin") {
+      if (!hasAdminAccess(role)) {
         throw new Error("Unauthorized");
       }
 
@@ -182,6 +276,6 @@ export function useAdminStats() {
         totalSubmissions: submissions?.length || 0,
       };
     },
-    enabled: role === "admin",
+    enabled: hasAdminAccess(role),
   });
 }

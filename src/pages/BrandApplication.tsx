@@ -97,7 +97,7 @@ const BrandApplication = () => {
 
           <p className="text-muted-foreground mb-6">
             {existingApplication.status === "approved"
-              ? "Congratulations! You can now launch campaigns."
+              ? "Congratulations! Your application is approved. We'll set up your campaign and be in touch."
               : existingApplication.status === "rejected"
               ? "Unfortunately, your application was not approved at this time."
               : "Thanks for applying! Our team will review your application within 24-48 hours."}
@@ -105,7 +105,7 @@ const BrandApplication = () => {
 
           {existingApplication.status === "approved" ? (
             <Button asChild className="bg-gradient-primary rounded-xl font-display font-bold btn-shimmer">
-              <Link to="/launch">Launch Your First Campaign</Link>
+              <Link to="/dashboard">Go to Dashboard</Link>
             </Button>
           ) : (
             <Button asChild variant="outline" className="rounded-xl border-border/30">

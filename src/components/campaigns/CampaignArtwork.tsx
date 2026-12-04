@@ -6,8 +6,10 @@
  * get an honest metal placeholder (initial + niche), never a stock or
  * borrowed image pretending to be the campaign.
  */
+import { useState } from "react";
 import { Clapperboard } from "lucide-react";
 import type { Campaign } from "@/hooks/useCampaigns";
+import { resolveCampaignImageUrl } from "@/lib/campaignImage";
 
 interface CampaignArtworkProps {
   campaign: Campaign;
@@ -17,13 +19,20 @@ interface CampaignArtworkProps {
 }
 
 export function CampaignArtwork({ campaign, aspect = "aspect-[16/10]", className = "" }: CampaignArtworkProps) {
-  if (campaign.image_url) {
+  // B-LOW-01: a stored URL that fails to load renders the metal
+  // placeholder instead of a broken image. Old-project storage URLs
+  // are re-pointed at the live bucket by resolveCampaignImageUrl.
+  const [failed, setFailed] = useState(false);
+  const resolved = resolveCampaignImageUrl(campaign.image_url);
+
+  if (resolved && !failed) {
     return (
       <div className={`bg-glow-campaign bg-metal-field relative overflow-hidden ${aspect} ${className}`}>
         <img
-          src={campaign.image_url}
+          src={resolved}
           alt=""
           loading="lazy"
+          onError={() => setFailed(true)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/60 to-transparent" />

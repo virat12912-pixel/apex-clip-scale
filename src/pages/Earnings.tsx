@@ -3,17 +3,24 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppLayout } from "@/components/app/AppLayout";
-import { DollarSign, Clock, Eye, AlertCircle, ChevronRight, CheckCircle, XCircle, Film, Lock, Wallet, Loader2 } from "lucide-react";
+import { DollarSign, TrendingUp, Clock, Eye, AlertCircle, ChevronRight, CheckCircle, XCircle, Film, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWallet, usePayouts, useRequestPayout } from "@/hooks/useWallet";
 import { useMySubmissions, type Submission } from "@/hooks/useSubmissions";
 import { useMyFinalSubmissions, MAX_FINAL_ATTEMPTS } from "@/hooks/useFinalSubmissions";
 import { FinalSubmissionTimeline } from "@/components/campaigns/FinalSubmissionTimeline";
-import { PayMathsGuide } from "@/components/earnings/PayMathsGuide";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { ErrorState } from "@/components/ui/ErrorState";
+import {
+  reconcileCampaignEarnings,
+  canRequestPayoutFor, MIN_PAYOUT_AMOUNT,
+} from "@/lib/earnings";
+import { validatePayoutDestination } from "@/lib/payoutValidation";
 import { useAuth } from "@/hooks/useAuth";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { ElevatedCard, ElevatedCardContent, ElevatedCardHeader, ElevatedCardTitle } from "@/components/ui/elevated-card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SectionDivider } from "@/components/ui/section-divider";
 
 interface CampaignEarnings {
@@ -34,10 +41,11 @@ interface CampaignEarnings {
 }
 
 const Earnings = () => {
-  const { data: wallet, isLoading: walletLoading } = useWallet();
-  const { data: payouts, isLoading: payoutsLoading } = usePayouts();
-  const { data: submissions, isLoading: submissionsLoading } = useMySubmissions();
-  const { data: finalSubmissions } = useMyFinalSubmissions();
+  const navigate = useNavigate();
+  const { isLoading: walletLoading, isError: walletError, refetch: refetchWallet } = useWallet();
+  const { data: payouts, isLoading: payoutsLoading, isError: payoutsError, refetch: refetchPayouts } = usePayouts();
+  const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch: refetchSubmissions } = useMySubmissions();
+  const { data: finalSubmissions, isError: finalsError, refetch: refetchFinals } = useMyFinalSubmissions();
   const { profile } = useAuth();
   const requestPayout = useRequestPayout();
   const { toast } = useToast();
@@ -45,83 +53,45 @@ const Earnings = () => {
   const [payoutEmail, setPayoutEmail] = useState("");
   const [discordUsername, setDiscordUsername] = useState("");
 
-  const campaignEarnings = useMemo(() => {
-    if (!submissions && !finalSubmissions) return [];
-    const grouped = new Map<string, CampaignEarnings>();
+  // F-03: Total / Available / Processing come from ONE reconciled source
+  // (src/lib/earnings.ts) — clip earnings (approved|paid only) are replaced
+  // by the server-credited final_earnings once a final submission is
+  // approved, and Available excludes live-campaign earnings.
+  const campaignEarnings = useMemo(
+    () => reconcileCampaignEarnings(
+      (submissions || []).map((sub) => ({
+        campaign_id: sub.campaign_id,
+        campaign_name: sub.campaign?.name,
+        campaign_status: sub.campaign?.status,
+        min_payout_views: sub.campaign?.min_payout_views,
+        status: sub.status,
+        views: sub.views,
+        earnings: sub.earnings,
+      })),
+      (finalSubmissions || []).map((fs) => ({
+        campaign_id: fs.campaign_id,
+        campaign_name: fs.campaign?.name,
+        campaign_status: fs.campaign?.status,
+        min_payout_views: fs.campaign?.min_payout_views,
+        status: fs.status,
+        tracked_views: fs.tracked_views,
+        verified_views: fs.verified_views,
+        final_earnings: fs.final_earnings,
+      })),
+    ),
+    [submissions, finalSubmissions],
+  );
 
-    // Build from regular submissions. Only approved|paid clips contribute
-    // to total_views/total_earnings; pending clips are estimates and are
-    // tracked separately (H-10) so "Total Earnings" never includes money
-    // that has not been approved.
-    (submissions || []).forEach((sub: Omit<Submission, "admin_notes">) => {
-      const campaignId = sub.campaign_id;
-      const campaignName = sub.campaign?.name || "Unknown Campaign";
-      const campaignStatus = sub.campaign?.status || "active";
-      if (!grouped.has(campaignId)) {
-        grouped.set(campaignId, { campaign_id: campaignId, campaign_name: campaignName, campaign_status: campaignStatus, approved_count: 0, rejected_count: 0, pending_count: 0, total_views: 0, total_earnings: 0, pending_views: 0, pending_earnings: 0, min_payout_views: Number(sub.campaign?.min_payout_views ?? 1000), is_eligible: false });
-      }
-      const entry = grouped.get(campaignId)!;
-      if (sub.status === "approved" || sub.status === "paid") {
-        entry.approved_count += 1;
-        entry.total_views += Number(sub.views || 0);
-        entry.total_earnings += Number(sub.earnings || 0);
-      } else if (sub.status === "rejected") { entry.rejected_count += 1; }
-      else if (sub.status === "pending") {
-        entry.pending_count += 1;
-        entry.pending_views += Number(sub.views || 0);
-        entry.pending_earnings += Number(sub.earnings || 0);
-      }
-    });
-
-    // Merge final submissions — add campaigns that don't exist from regular submissions
-    (finalSubmissions || []).forEach((fs) => {
-      if (!grouped.has(fs.campaign_id)) {
-        grouped.set(fs.campaign_id, {
-          campaign_id: fs.campaign_id,
-          campaign_name: fs.campaign?.name || "Unknown Campaign",
-          campaign_status: fs.campaign?.status || "completed",
-          approved_count: 0,
-          rejected_count: 0,
-          pending_count: 0,
-          total_views: Number(fs.tracked_views || 0),
-          total_earnings: Number(fs.final_earnings || 0),
-          pending_views: 0,
-          pending_earnings: 0,
-          min_payout_views: Number(fs.campaign?.min_payout_views ?? 1000),
-          is_eligible: false,
-        });
-      }
-    });
-
-    // Override with verified_views/final_earnings when final submission is approved
-    grouped.forEach((entry) => {
-      const fs = finalSubmissions?.find(f => f.campaign_id === entry.campaign_id);
-      if (fs && (fs.status === "approved" || fs.status === "paid") && fs.verified_views != null) {
-        entry.total_views = Number(fs.verified_views);
-        entry.total_earnings = Number(fs.final_earnings || 0);
-      }
-      // Enforce the campaign's real min_payout_views (fetched in the
-      // campaign join), not a hardcoded value (H-10). An approved final
-      // submission counts as eligible even when the clip-level approved
-      // count is unknown (final-only campaigns).
-      const hasApprovedFinal = !!fs && (fs.status === "approved" || fs.status === "paid");
-      entry.is_eligible = entry.total_earnings >= 10
-        && entry.total_views >= entry.min_payout_views
-        && (entry.approved_count > 0 || hasApprovedFinal);
-    });
-
-    return Array.from(grouped.values()).sort((a, b) => b.total_earnings - a.total_earnings);
-  }, [submissions, finalSubmissions]);
-
-  const totalEarnings = campaignEarnings.reduce((sum, c) => sum + c.total_earnings, 0);
-
-  // Available = sum of final_earnings from campaigns where final submission is approved and no payout exists yet
-  const availableBalance = useMemo(() => {
-    if (!finalSubmissions || !payouts) return 0;
-    return finalSubmissions
-      .filter(fs => fs.status === "approved" && !payouts.some(p => p.campaign_id === fs.campaign_id && ["pending", "approved", "paid"].includes(p.status)))
-      .reduce((sum, fs) => sum + Number(fs.final_earnings || 0), 0);
-  }, [finalSubmissions, payouts]);
+  // Ramon's payout state machine (P1-4): a payout is either awaiting payment
+  // (Pending) or actually paid (Total Earnings) — never both. Paying a payout
+  // moves its amount from Pending to Total Earnings. Expected earnings from
+  // accepted views are NOT money paid and appear in neither card.
+  const totalEarnings = (payouts || [])
+    .filter((p) => p.status === "paid")
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const pendingPayouts = (payouts || [])
+    .filter((p) => p.status === "pending" || p.status === "approved")
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
   const hasPaymentDetails = () => {
     if (!profile) return false;
@@ -135,7 +105,7 @@ const Earnings = () => {
   };
 
   const openPayoutForm = (campaignId: string, amount: number, name: string) => {
-    if (amount < 10) { toast({ title: "Minimum $10 required", variant: "destructive" }); return; }
+    if (amount < MIN_PAYOUT_AMOUNT) { toast({ title: `Minimum $${MIN_PAYOUT_AMOUNT} required`, variant: "destructive" }); return; }
     setPayoutEmail(profile?.payout_method === "usdc_solana" ? (profile?.solana_wallet_address || "") : (profile?.payout_email || profile?.email || ""));
     setDiscordUsername("");
     setPayoutTarget({ campaignId, amount, name });
@@ -143,7 +113,11 @@ const Earnings = () => {
 
   const submitPayout = async () => {
     if (!payoutTarget || requestPayout.isPending) return;
-    if (!payoutEmail.trim()) { toast({ title: "Payment details required", description: "Enter where we should send your payout.", variant: "destructive" }); return; }
+    // F-16: validate the destination format (PayPal email / Solana address)
+    // — the same validators Profile uses — so a typo is caught here, not
+    // when the admin tries to pay.
+    const destinationError = validatePayoutDestination(payoutEmail, profile?.payout_method || "paypal");
+    if (destinationError) { toast({ title: "Invalid payout destination", description: destinationError, variant: "destructive" }); return; }
     try {
       await requestPayout.mutateAsync({ amount: payoutTarget.amount, campaign_id: payoutTarget.campaignId, payout_email: payoutEmail, discord_username: discordUsername });
       toast({ title: "Payout requested" });
@@ -157,12 +131,10 @@ const Earnings = () => {
     return num.toString();
   };
 
-  // Pending estimates (unapproved clips) — shown on their own card, never
-  // mixed into Total Earnings (H-10).
-  const pendingEstimates = campaignEarnings.reduce((sum, c) => sum + c.pending_earnings, 0);
-  // Withdrawable right now: the available balance, once it clears the
-  // $10 payout minimum. It is the same money — shown once, large, above.
-  const withdrawableAmount = availableBalance;
+  const statCards = [
+    { icon: DollarSign, label: "Total Earnings", value: `$${totalEarnings.toFixed(2)}`, bg: "bg-emerald-500/10", text: "text-emerald-400" },
+    { icon: Clock, label: "Pending", value: `$${pendingPayouts.toFixed(2)}`, bg: "bg-amber-500/10", text: "text-amber-400" },
+  ];
 
   return (
     <AppLayout atmosphere="bg-glow-earnings">
@@ -170,97 +142,51 @@ const Earnings = () => {
         <header className="page-header">
           <h1 className="page-header-title">Earnings</h1>
           <p className="page-header-sub">
-            What you can withdraw now comes first. Pending clips are estimates until they are approved, so they never inflate your total.
+            Total Earnings is money already paid out. Pending is money requested and still unpaid.
           </p>
         </header>
-
-        {/* Available balance — the one number that matters most. Large,
-            first, and alone; everything else is secondary. */}
-        <section aria-label="Available balance" className="mb-4 rounded-2xl border border-line-highlight bg-elevated p-5 sm:p-7">
-          {walletLoading ? (
-            <Skeleton className="h-16 w-64 rounded-xl" />
-          ) : (
-            <>
-              <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div className="metric">
-                  <span className="metric-value metric-value--lg">${availableBalance.toFixed(2)}</span>
-                  <span className="metric-label">Available balance</span>
+        {/* Stats Cards — P1-4: only Total Earnings (actually paid) and Pending
+            (requested, still unpaid). */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8 stagger-enter">
+          {walletLoading || payoutsLoading ? Array(2).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />) : (
+            statCards.map((stat) => (
+              <div key={stat.label} className="p-5 rounded-2xl bg-card/50 border border-border/30 transition-all duration-300 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg group">
+                <div className={`p-2.5 rounded-xl ${stat.bg} w-fit mb-3 transition-transform duration-300 group-hover:scale-110`}>
+                  <stat.icon className={`h-5 w-5 ${stat.text}`} />
                 </div>
-                <span className="status status-success"><span className="status-dot" />Withdrawable</span>
+                <div className="text-2xl font-display font-bold mb-1">{stat.value}</div>
+                <div className="text-sm text-muted-foreground/80">{stat.label}</div>
               </div>
-              <p className="mt-3 text-sm text-muted-foreground">
-                {withdrawableAmount >= 10
-                  ? "Ready to withdraw — request a payout from a campaign below. Payouts start at $10."
-                  : withdrawableAmount > 0
-                    ? `Below the $10 payout minimum — $${(10 - withdrawableAmount).toFixed(2)} more in approved earnings to go.`
-                    : "Nothing available yet. Approved earnings appear here once a campaign's final review clears."}
-              </p>
-            </>
+            ))
           )}
-        </section>
-
-        {/* Secondary figures — deliberately smaller and quieter. */}
-        <div className="data-panel mb-8">
-          <div className="grid grid-cols-3 divide-x divide-[var(--line-subtle)]">
-            <div className="metric px-4 py-4 sm:px-5">
-              {walletLoading ? <Skeleton className="h-8 w-20 rounded-lg" /> : <span className="metric-value metric-value--sm tabular-nums">${pendingEstimates.toFixed(2)}</span>}
-              <span className="metric-label">Pending</span>
-              <span className="text-xs text-ink-muted">Estimates, in review</span>
-            </div>
-            <div className="metric px-4 py-4 sm:px-5">
-              {walletLoading ? <Skeleton className="h-8 w-20 rounded-lg" /> : <span className="metric-value metric-value--sm tabular-nums">${totalEarnings.toFixed(2)}</span>}
-              <span className="metric-label">Total earned</span>
-              <span className="text-xs text-ink-muted">Approved + paid clips</span>
-            </div>
-            <div className="metric px-4 py-4 sm:px-5">
-              {walletLoading ? <Skeleton className="h-8 w-20 rounded-lg" /> : <span className="metric-value metric-value--sm tabular-nums">${(wallet?.locked_earnings || 0).toFixed(2)}</span>}
-              <span className="metric-label">Processing</span>
-              <span className="text-xs text-ink-muted">Held while a payout processes</span>
-            </div>
-          </div>
         </div>
 
-        {/* How your pay is worked out */}
-        <PayMathsGuide />
-
-        {/* Payment details warning */}
-        {!hasPaymentDetails() && (
-          <div className="p-4 rounded-xl bg-yellow-500/8 border border-yellow-500/15 mb-6">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-semibold text-yellow-500">Payment details required</p>
-                <p className="text-xs text-muted-foreground mt-1">Add your payment details before requesting payouts.</p>
-                <Button asChild size="sm" variant="outline" className="mt-3 rounded-lg border-yellow-500/20 hover:bg-yellow-500/10">
-                  <Link to="/profile">Update Profile</Link>
-                </Button>
-              </div>
-            </div>
+        {/* F-05: a failed fetch renders an error, never a silent empty state. */}
+        {(walletError || payoutsError || submissionsError || finalsError) && (
+          <div className="mb-6">
+            <ErrorState
+              title="Couldn't load your earnings"
+              message="Your wallet, payouts or submissions couldn't be loaded. Check your connection and try again."
+              onRetry={() => { void refetchWallet(); void refetchPayouts(); void refetchSubmissions(); void refetchFinals(); }}
+            />
           </div>
         )}
 
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* My Campaigns Section */}
           <div className="lg:col-span-2 space-y-6">
-            <div className="data-panel">
-              <div className="data-panel-header">
-                <span className="data-panel-title flex items-center gap-2 text-base">
+            <ElevatedCard variant="elevated" className="rounded-2xl">
+              <ElevatedCardHeader>
+                <ElevatedCardTitle className="flex items-center gap-2 section-header font-display">
                   <Film className="h-5 w-5 text-primary" />
                   My Campaigns
-                </span>
-              </div>
-              <div className="data-panel-body">
+                </ElevatedCardTitle>
+              </ElevatedCardHeader>
+              <ElevatedCardContent>
                 {submissionsLoading ? (
                   <div className="space-y-4">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
                 ) : campaignEarnings.length === 0 ? (
-                  <div className="empty-state">
-                    <Film className="h-8 w-8 text-ink-muted" />
-                    <p className="empty-state-title">No campaigns joined yet</p>
-                    <p className="empty-state-copy">Earnings show up here once you join a campaign and your clips are approved. Start with a campaign that matches your accounts.</p>
-                    <Button asChild className="mt-2 bg-gradient-primary hover:opacity-90 rounded-xl">
-                      <Link to="/campaigns">Browse Campaigns</Link>
-                    </Button>
-                  </div>
+                  <EmptyState icon={Film} title="No campaigns joined yet" description="Start earning by joining a campaign and submitting clips" variant="gradient" action={{ label: "Browse Campaigns", onClick: () => navigate("/campaigns") }} />
                 ) : (
                   <div className="space-y-3 stagger-enter">
                     {campaignEarnings.map((campaign) => {
@@ -278,11 +204,30 @@ const Earnings = () => {
 
                       const isFinalApproved = fsStatus === "approved";
                       const isFinalPaid = fsStatus === "paid";
-                      const canRequestPayout = isFinalApproved && !hasPending;
+                      // F-03: payout gating enforces the computed $10 /
+                      // min-views eligibility rule (is_eligible), not just
+                      // "final approved with no payout row".
+                      const canRequestPayout = canRequestPayoutFor(
+                        { ...campaign, final_status: fsStatus },
+                        hasPending,
+                      );
                       const isFinalRejected = fsStatus === "rejected";
                       const canResend = isFinalRejected && (fs?.attempt_count ?? 1) < MAX_FINAL_ATTEMPTS;
-                      const statusLabel = isRelaunchedAndPaid ? "Posting" : !fs ? "Awaiting final" : fsStatus === "submitted" ? "Under Review" : fsStatus === "approved" ? "Approved" : fsStatus === "paid" ? "Paid" : fsStatus === "rejected" ? "Rejected" : "Posting";
-                      const statusClass = isRelaunchedAndPaid ? "status-info" : !fs ? "status-warning" : fsStatus === "submitted" || fsStatus === "under_review" ? "status-warning" : fsStatus === "approved" ? "status-success" : fsStatus === "paid" ? "status-neutral" : "status-error";
+                      // U-MED-08: a rejected CAMPAIGN payout can never be
+                      // re-requested (server blocks it permanently), so a
+                      // rejected payout row must disable the request
+                      // button instead of offering a re-request the server
+                      // will 409. (The "Fix it and resend" hint below is
+                      // about resubmitting a rejected FINAL — up to
+                      // MAX_FINAL_ATTEMPTS — which is a real path, so it
+                      // stays. Global payouts are re-requestable; this
+                      // page only ever requests campaign payouts.)
+                      const hasRejectedPayout = payouts?.some((p) => p.status === "rejected" && p.campaign_id === campaign.campaign_id);
+                      const statusLabel = isRelaunchedAndPaid ? "Posting" : !fs ? "Posting" : fsStatus === "submitted" ? "Under Review" : fsStatus === "approved" ? "Approved" : fsStatus === "paid" ? "Paid" : fsStatus === "rejected" ? "Rejected" : "Posting";
+                      // Titanium: status pills use the design-system status
+                      // classes (green = approved, amber = awaiting,
+                      // metallic = posting/paid, red = rejected). No blue.
+                      const statusClass = isRelaunchedAndPaid ? "status-neutral" : !fs ? "status-neutral" : fsStatus === "submitted" || fsStatus === "under_review" ? "status-warning" : fsStatus === "approved" ? "status-success" : fsStatus === "paid" ? "status-neutral" : "status-error";
 
                       // Determine payout button state
                       let payoutButtonLabel = "Request Payout";
@@ -298,6 +243,10 @@ const Earnings = () => {
                       } else if (isFinalPaid) {
                         payoutButtonLabel = "Paid";
                         payoutButtonDisabled = true;
+                      } else if (hasRejectedPayout && !isFinalRejected) {
+                        payoutButtonLabel = "Payout Rejected";
+                        payoutButtonDisabled = true;
+                        payoutTooltip = "This payout was rejected and can't be re-requested for this campaign.";
                       } else if (canRequestPayout) {
                         payoutButtonLabel = "Request Payout";
                         payoutButtonDisabled = false;
@@ -325,7 +274,7 @@ const Earnings = () => {
                           return;
                         }
                         if (isFinalRejected) {
-                          if (canResend) window.location.href = `/campaigns/${campaign.campaign_id}`;
+                          if (canResend) navigate(`/campaigns/${campaign.campaign_id}`);
                           return;
                         }
                         if (isCampaignLive) {
@@ -333,25 +282,25 @@ const Earnings = () => {
                           return;
                         }
                         if (isCampaignCompleted && !isFinalApproved) {
-                          window.location.href = `/campaigns/${campaign.campaign_id}`;
+                          navigate(`/campaigns/${campaign.campaign_id}`);
                           return;
                         }
                       };
 
                       return (
-                        <div key={campaign.campaign_id} className="p-4 rounded-xl bg-secondary/20 border border-border/20 hover:border-line-highlight transition-all duration-300 group">
-                          <div className="flex items-start justify-between mb-3">
-                            <div>
-                              <h4 className="font-display font-bold group-hover:text-primary transition-colors duration-200">{campaign.campaign_name}</h4>
-                              <div className="flex items-center gap-3 mt-1.5 text-sm text-muted-foreground">
+                        <div key={campaign.campaign_id} className="p-4 rounded-xl bg-secondary/20 border border-border/20 hover:border-primary/15 transition-all duration-300 group">
+                          <div className="flex items-start justify-between gap-2 mb-3">
+                            <div className="min-w-0">
+                              <h4 className="font-display font-bold group-hover:text-primary transition-colors duration-200 break-words">{campaign.campaign_name}</h4>
+                              <div className="flex flex-wrap items-center gap-3 mt-1.5 text-sm text-muted-foreground/80">
                                 <span className="flex items-center gap-1"><CheckCircle className="h-3.5 w-3.5 text-emerald-400" />{isRelaunchedAndPaid ? 0 : campaign.approved_count} approved</span>
                                 {(isRelaunchedAndPaid ? false : campaign.rejected_count > 0) && <span className="flex items-center gap-1"><XCircle className="h-3.5 w-3.5 text-red-400" />{campaign.rejected_count} rejected</span>}
                                 {(isRelaunchedAndPaid ? false : campaign.pending_count > 0) && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5 text-yellow-400" />{campaign.pending_count} pending</span>}
                               </div>
                             </div>
-                            <div className="text-right">
+                            <div className="text-right shrink-0">
                               <div className="text-xl font-display font-bold text-primary">${isRelaunchedAndPaid ? "0.00" : campaign.total_earnings.toFixed(2)}</div>
-                              <div className="text-xs text-ink-muted">{isRelaunchedAndPaid ? "0" : formatNumber(campaign.total_views)} views</div>
+                              <div className="text-xs text-muted-foreground/80">{isRelaunchedAndPaid ? "0" : formatNumber(campaign.total_views)} views</div>
                             </div>
                           </div>
 
@@ -359,15 +308,17 @@ const Earnings = () => {
                           {!isRelaunchedAndPaid && (
                             <div className="grid grid-cols-2 gap-2 mb-3">
                               <div className="p-2 rounded-lg bg-secondary/30 border border-border/10">
-                                <div className="text-[10px] text-ink-muted">Tracked Views</div>
-                                <div className="text-sm font-bold tabular-nums">{formatNumber(fs ? fs.tracked_views : campaign.total_views)}</div>
+                                <div className="text-[10px] text-muted-foreground/80">Tracked Views</div>
+                                <div className="text-sm font-bold">{formatNumber(fs ? fs.tracked_views : campaign.total_views)}</div>
                               </div>
                               <div className="p-2 rounded-lg bg-secondary/30 border border-border/10">
-                                <div className="text-[10px] text-ink-muted">Verified Views</div>
-                                <div className="text-sm font-bold tabular-nums">{fs && fs.verified_views != null ? formatNumber(fs.verified_views) : "Pending"}</div>
+                                <div className="text-[10px] text-muted-foreground/80">Verified Views</div>
+                                <div className="text-sm font-bold">{fs && fs.verified_views != null ? formatNumber(fs.verified_views) : "Pending"}</div>
                               </div>
                             </div>
                           )}
+
+
 
                           {isFinalRejected && (
                             <div className="mt-3 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-sm">
@@ -397,12 +348,11 @@ const Earnings = () => {
                               {isCampaignLive && <Lock className="h-3.5 w-3.5 mr-1.5" />}
                               {hasPending && <Lock className="h-3.5 w-3.5 mr-1.5" />}
                               {isCampaignCompleted && !isFinalApproved && !isFinalPaid && !hasPending && <Eye className="h-3.5 w-3.5 mr-1.5" />}
-                              {requestPayout.isPending && canRequestPayout && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
                               {canRequestPayout && !requestPayout.isPending && <DollarSign className="h-3.5 w-3.5 mr-1.5" />}
                               {requestPayout.isPending && canRequestPayout ? "Requesting..." : payoutButtonLabel}
                             </Button>
                             {payoutTooltip && !canRequestPayout && !hasPending && !isFinalPaid && (
-                              <p className="text-[10px] text-ink-muted text-center mt-1.5">{payoutTooltip}</p>
+                              <p className="text-[10px] text-muted-foreground/80 text-center mt-1.5">{payoutTooltip}</p>
                             )}
                           </div>
 
@@ -421,50 +371,59 @@ const Earnings = () => {
                     })}
                   </div>
                 )}
-              </div>
-            </div>
+              </ElevatedCardContent>
+            </ElevatedCard>
           </div>
 
-          {/* Transaction history */}
+          {/* Payout History Section */}
           <div className="space-y-6">
-            <div className="data-panel">
-              <div className="data-panel-header">
-                <span className="data-panel-title">Transaction history</span>
-              </div>
-              <div className="data-panel-body">
-                {payoutsLoading ? (
-                  <div className="space-y-2">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}</div>
-                ) : !payouts || payouts.length === 0 ? (
-                  <div className="empty-state">
-                    <Wallet className="h-8 w-8 text-ink-muted" />
-                    <p className="empty-state-title">No payouts yet</p>
-                    <p className="empty-state-copy">Payouts you request appear here with their status — pending, approved or paid. Request your first payout from an approved campaign above.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {payouts.slice(0, 5).map((payout) => (
-                      <div key={payout.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/20 hover:bg-secondary/30 transition-all duration-200">
-                        <div>
-                          <p className="font-display font-bold tabular-nums">${Number(payout.amount).toFixed(2)}</p>
-                          <p className="text-xs text-ink-muted">{new Date(payout.created_at).toLocaleDateString()}</p>
-                        </div>
-                        <span className={`status capitalize ${
-                          payout.status === "paid" ? "status-success" :
-                          payout.status === "approved" ? "status-info" :
-                          payout.status === "pending" ? "status-warning" :
-                          "status-error"
-                        }`}>
-                          <span className="status-dot" />
-                          {payout.status}
-                        </span>
+            {payouts && payouts.length > 0 && (
+              <ElevatedCard variant="spotlight" className="rounded-2xl">
+                <ElevatedCardHeader>
+                  <ElevatedCardTitle className="font-display">Recent Payouts</ElevatedCardTitle>
+                </ElevatedCardHeader>
+                <ElevatedCardContent className="space-y-2">
+                  {payouts.slice(0, 5).map((payout) => (
+                    <div key={payout.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/20 hover:bg-secondary/30 transition-all duration-200">
+                      <div>
+                        <p className="font-display font-bold">${Number(payout.amount).toFixed(2)}</p>
+                        <p className="text-xs text-muted-foreground/80">{new Date(payout.created_at).toLocaleDateString()}</p>
                       </div>
-                    ))}
-                  </div>
-                )}
+                      <span className={`status capitalize ${
+                        payout.status === "paid" ? "status-success" :
+                        payout.status === "approved" ? "status-neutral" :
+                        payout.status === "pending" ? "status-warning" :
+                        "status-error"
+                      }`}>
+                        <span className="status-dot" />
+                        {payout.status}
+                      </span>
+                    </div>
+                  ))}
+                </ElevatedCardContent>
+              </ElevatedCard>
+            )}
+          </div>
+        </div>
+
+        {/* Payment details warning — P1-4: sits below My Campaigns and only
+            shows when payment details are missing (hasPaymentDetails false);
+            when payment details are already added this panel does not
+            appear at all. */}
+        {!hasPaymentDetails() && (
+          <div className="p-4 rounded-xl bg-yellow-500/8 border border-yellow-500/15">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-semibold text-yellow-500">Payment details required</p>
+                <p className="text-xs text-muted-foreground/80 mt-1">Add your payment details before requesting payouts.</p>
+                <Button asChild size="sm" variant="outline" className="mt-3 rounded-lg border-yellow-500/20 hover:bg-yellow-500/10">
+                  <Link to="/profile">Update Profile</Link>
+                </Button>
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
       <Dialog open={!!payoutTarget} onOpenChange={(o) => !o && setPayoutTarget(null)}>
         <DialogContent>
@@ -474,17 +433,17 @@ const Earnings = () => {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>{profile?.payout_method === "usdc_solana" ? "Solana wallet address" : "PayPal email"}</Label>
-              <Input value={payoutEmail} onChange={(e) => setPayoutEmail(e.target.value)} maxLength={255} />
+              <Label htmlFor="payout-destination">{profile?.payout_method === "usdc_solana" ? "Solana wallet address" : "PayPal email"}</Label>
+              <Input id="payout-destination" value={payoutEmail} onChange={(e) => setPayoutEmail(e.target.value)} maxLength={255} />
             </div>
             <div className="space-y-2">
-              <Label>Discord username <span className="text-muted-foreground">(optional)</span></Label>
-              <Input value={discordUsername} onChange={(e) => setDiscordUsername(e.target.value)} placeholder="yourname" maxLength={64} />
+              <Label htmlFor="payout-discord">Discord username <span className="text-muted-foreground">(optional)</span></Label>
+              <Input id="payout-discord" value={discordUsername} onChange={(e) => setDiscordUsername(e.target.value)} placeholder="yourname" maxLength={64} />
             </div>
           </div>
           <DialogFooter>
             <Button onClick={submitPayout} disabled={requestPayout.isPending} className="w-full bg-gradient-primary">
-              {requestPayout.isPending ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Requesting...</>) : "Confirm Payout Request"}
+              {requestPayout.isPending ? "Requesting..." : "Confirm Payout Request"}
             </Button>
           </DialogFooter>
         </DialogContent>

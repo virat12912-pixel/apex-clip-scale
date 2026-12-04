@@ -86,13 +86,15 @@ export default {
         caption: ["0.8125rem", { lineHeight: "1.5" }],
         micro: ["0.6875rem", { lineHeight: "1.4", letterSpacing: "0.08em" }],
       },
-      /* Spacing scale (Phase 1.3). `section` = the controlled section
-         rhythm that replaces the blanket py-24 sm:py-32. */
+      /* Spacing scale (Phase 1.3, tightened Stage 5). `section` = the
+         controlled section rhythm that replaces the blanket py-24
+         sm:py-32; totals between adjacent section contents are
+         96px mobile / 128px sm / 144px lg. */
       spacing: {
-        section: "4rem",
-        "section-sm": "5rem",
-        "section-lg": "6rem",
-        "section-roomy": "7rem",
+        section: "3rem",
+        "section-sm": "4rem",
+        "section-lg": "4.5rem",
+        "section-roomy": "4.5rem",
         gutter: "1.5rem",
       },
       colors: {
@@ -203,6 +205,13 @@ export default {
           "0%": { opacity: "0", transform: "translateZ(0)" },
           "100%": { opacity: "1", transform: "translateZ(0)" },
         },
+        /* Ported from the fix config: used by ported pages for the
+           decorative glow behind page headers (ClientDashboard,
+           Dashboard, Profile, Auth). */
+        "pulse-glow": {
+          "0%, 100%": { opacity: "0.4", transform: "scale(1)" },
+          "50%": { opacity: "0.7", transform: "scale(1.02)" },
+        },
         "count-up": {
           "0%": { opacity: "0", transform: "translateY(10px) translateZ(0)" },
           "100%": { opacity: "1", transform: "translateY(0) translateZ(0)" },
@@ -210,6 +219,14 @@ export default {
         "slide-up": {
           "0%": { opacity: "0", transform: "translateY(30px) translateZ(0)" },
           "100%": { opacity: "1", transform: "translateY(0) translateZ(0)" },
+        },
+        /* Ported from the fix config (no current usage in src — kept for
+           parity so a ported page can use it without a config change). */
+        "word-fade": {
+          "0%": { opacity: "0", transform: "translateY(8px)" },
+          "15%": { opacity: "1", transform: "translateY(0)" },
+          "85%": { opacity: "1", transform: "translateY(0)" },
+          "100%": { opacity: "0", transform: "translateY(-8px)" },
         },
         /* Slow drift for selected lighting layers only (Phase 2). */
         "glow-drift": {
@@ -222,8 +239,10 @@ export default {
         "accordion-up": "accordion-up 0.25s cubic-bezier(0.32, 0.72, 0, 1)",
         "fade-up": "fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards",
         "fade-in": "fade-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+        "pulse-glow": "pulse-glow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite",
         "count-up": "count-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards",
         "slide-up": "slide-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+        "word-fade": "word-fade 3s ease infinite",
         "glow-drift": "glow-drift 16s ease-in-out infinite alternate",
       },
     },

@@ -1,4 +1,16 @@
-project_id = "htkcortbngtlkjkmgbca"
+project_id = "ycvgjzbfsatzymqxbdpr"
+
+# UNI-D-02 / FR-NEW-2: JWT lifetime is 300s (set live via the Management
+# API, GET /config/auth returns jwt_exp 300 — verified 2026-12-04).
+# Recorded here so a future project recreate keeps the same window.
+# Correction 2026-12-04: PostgREST DOES enforce the expiry — a re-test
+# with a token whose exp was decoded from the JWT itself returned 401
+# PGRST303 "JWT expired" 42s past exp. (Wave 2 §5(b) reported 200 at
+# 310s; that reading does not reproduce.) The remaining hole is only the
+# 300s window itself, now closed for submission inserts by the
+# trg_submission_session trigger (see migration 20261204020000).
+[auth]
+jwt_expiry = 300
 
 # Auth pattern (audit H-33): every function below has an EXPLICIT verify_jwt
 # entry — no function may rely on the deploy default.
@@ -16,6 +28,23 @@ project_id = "htkcortbngtlkjkmgbca"
 #
 # request-payout keeps verify_jwt = true as defence in depth on top of
 # the same in-code check.
+#
+# B-12 — why verify_jwt is NOT flipped to true anywhere else (deliberate,
+# reviewed 2026-12-01): two callers cannot pass a gateway JWT check at
+# all — the daily cron calls update-all-views with the
+# UPDATE_VIEWS_CRON_SECRET (x-update-views-token header, not a JWT), and
+# update-all-views in turn calls fetch-instagram-views with the same
+# internal token; create-notification accepts a service-role bearer
+# from other edge functions. Flipping those functions would break the
+# cron and inter-function notifications. Flipping only the "low-risk"
+# functions was considered and rejected for the same reason: a future
+# cron/service caller on a flipped function fails silently, and there is
+# no staging environment to verify each caller live. So in-code auth
+# stays the enforcement everywhere, and scripts/check-edge-auth.mjs (run
+# in CI) fails the build if any function lacks an explicit config entry
+# or an authenticateRequest / getClaims / accountingHandler call. If a
+# function ever gains a JWT-only caller set, flip that one function and
+# record the caller audit here.
 
 [functions.calculate-earnings]
 verify_jwt = false
@@ -75,4 +104,27 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.refresh-views]
+verify_jwt = false
+
+[functions.drain-notification-outbox]
+verify_jwt = false
+
+# Unicorn observability workstream (2026-12-04): verify_jwt = false is
+# DELIBERATE here too — authentication is in code via
+# _shared/scheduler-auth.ts (x-scheduler-token for the pg_cron jobs, or
+# an admin JWT for a manual run). report-frontend-error is public by
+# design (like a Sentry DSN) so errors on the login page still report.
+[functions.health-check]
+verify_jwt = false
+
+[functions.scraper-health-probe]
+verify_jwt = false
+
+[functions.reconcile-ledger]
+verify_jwt = false
+
+[functions.report-frontend-error]
+verify_jwt = false
+
+[functions.backup-database]
 verify_jwt = false

@@ -17,7 +17,6 @@ import { CampaignArtwork } from "@/components/campaigns/CampaignArtwork";
 import { FeaturedCampaignCard } from "@/components/campaigns/FeaturedCampaignCard";
 import { Leaderboards } from "@/components/campaigns/Leaderboards";
 import { CampaignDrawer, DrawerCampaign } from "@/components/campaigns/CampaignDrawer";
-import { DEMO_CAMPAIGNS, DEMO_MODE } from "@/lib/demo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ratePer100k } from "@/lib/payMath";
 
@@ -79,27 +78,22 @@ const Campaigns = () => {
     minViews: 0,
   });
 
-  // In the public demo preview there is no backend, so the page reads
-  // the labelled demo campaigns instead of querying Supabase.
+  // Live campaigns only, like the old site's browse — no demo data.
+  // The query runs against the shared Supabase backend.
   const { data: liveCampaigns, isLoading, isError, refetch } = useCampaigns({
     status: statusFilter,
     niche: selectedCategory === "all" ? undefined : selectedCategory,
     search: searchQuery || undefined,
-    enabled: !DEMO_MODE,
   });
 
-  // P2-9: the hero falls back to demo campaigns whenever the live query
-  // is empty, whatever the build flag. The browse page now does the same —
-  // but only when no search/category/filter is active, so an empty result
-  // for a real query still reads as "no match", not as demo data.
+  // F-24: the old `isAdmin ? statusFilter : statusFilter` ternary had
+  // identical branches (dead code). Non-admins see active campaigns only
+  // via the default filter; admins may pick any status. The filter value
+  // itself is now used directly.
   const hasActiveFilters = filters.platforms.length > 0 || filters.minRate > 0 || filters.maxRate < 500 || filters.minViews > 0;
   const activeFilterCount =
     filters.platforms.length + (filters.minRate > 0 ? 1 : 0) + (filters.maxRate < 500 ? 1 : 0) + (filters.minViews > 0 ? 1 : 0);
-  const noFiltersActive =
-    statusFilter === "active" && selectedCategory === "all" && !searchQuery && !hasActiveFilters;
-  const demoFallback =
-    !DEMO_MODE && !isLoading && noFiltersActive && (isError || (liveCampaigns?.length ?? 0) === 0);
-  const sourceCampaigns: Campaign[] = DEMO_MODE || demoFallback ? DEMO_CAMPAIGNS : (liveCampaigns ?? []);
+  const sourceCampaigns: Campaign[] = liveCampaigns ?? [];
 
   const filteredCampaigns = useMemo(() => {
     const filtered = sourceCampaigns.filter((campaign) => {
@@ -133,13 +127,6 @@ const Campaigns = () => {
 
   return (
     <AppLayout title="Browse Campaigns">
-      {(DEMO_MODE || demoFallback) && (
-        <div className="mb-6 rounded-xl border border-yellow-500/25 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-200">
-          Demo preview — these are example campaigns with example rates. Sign in on the live
-          site to see real campaigns.
-        </div>
-      )}
-
       {/* Editorial page header */}
       <header className="page-header">
         <span className="type-eyebrow">Campaigns</span>
@@ -237,7 +224,7 @@ const Campaigns = () => {
       {/* Results count */}
       <div className="mb-4 flex items-baseline justify-between gap-3 text-sm text-ink-muted">
         <span>
-          {isLoading && !DEMO_MODE ? "Loading..." : `Showing ${filteredCampaigns.length} campaign${filteredCampaigns.length === 1 ? "" : "s"}`}
+          {isLoading ? "Loading..." : `Showing ${filteredCampaigns.length} campaign${filteredCampaigns.length === 1 ? "" : "s"}`}
         </span>
         {totalPages > 1 && (
           <span className="tabular-nums">Page {safePage} of {totalPages}</span>
@@ -246,13 +233,13 @@ const Campaigns = () => {
 
       {/* Featured campaign — the top of the current list, presented
           differently from the ordinary cards below it. */}
-      {isLoading && !DEMO_MODE ? (
+      {isLoading ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {Array(6).fill(0).map((_, i) => (
             <Skeleton key={i} className="h-[460px] rounded-2xl" />
           ))}
         </div>
-      ) : isError && !DEMO_MODE && !demoFallback ? (
+      ) : isError ? (
         <ErrorState
           title="Couldn't load campaigns"
           message="The campaign list couldn't be loaded. Check your connection and try again."
@@ -285,6 +272,13 @@ const Campaigns = () => {
                   campaign={campaign}
                   onOpen={(c) => setDrawerCampaign(c as DrawerCampaign)}
                   artwork={<CampaignArtwork campaign={campaign} />}
+                  footer={
+                    /* U-LOW-01: same-name campaigns (different ids) disambiguate
+                       by creation date, matching the admin lists. */
+                    <p className="mt-3 text-xs text-ink-muted">
+                      Created {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
+                    </p>
+                  }
                 />
               ))}
             </div>

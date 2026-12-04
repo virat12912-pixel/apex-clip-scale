@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { AppLayout } from "@/components/app/AppLayout";
-import { User, Mail, Edit, Save, Upload, Wallet, AlertCircle } from "lucide-react";
+import { User, Mail, Edit, Save, Upload, Wallet, AlertCircle, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useCreatorStats } from "@/hooks/useStats";
+import { Skeleton } from "@/components/ui/skeleton";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
+import { providerLabel, isOAuthProvider } from "@/lib/authProvider";
 import { SectionDivider } from "@/components/ui/section-divider";
 import { ErrorState } from "@/components/ui/ErrorState";
 
@@ -28,7 +30,7 @@ const validatePaypalEmail = (email: string): boolean => {
 };
 
 const Profile = () => {
-  const { profile, role, refreshProfile, user } = useAuth();
+  const { profile, role, refreshProfile, user, isLoading: authLoading } = useAuth();
   const { data: stats, isError: statsError, refetch: refetchStats } = useCreatorStats();
   const { toast } = useToast();
   const [isEditing, setIsEditing] = useState(false);
@@ -40,6 +42,12 @@ const Profile = () => {
   });
   const [walletError, setWalletError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+
+  // E9: profile fields had no length limit — a 500-char name and a
+  // 5,000-char bio round-tripped to the database. Sensible caps, enforced
+  // in the form (maxlength) and at save time (clear message).
+  const MAX_NAME_LENGTH = 100;
+  const MAX_BIO_LENGTH = 500;
 
   useEffect(() => {
     if (profile) {
@@ -66,6 +74,14 @@ const Profile = () => {
   };
 
   const handleSave = async () => {
+    if (formData.full_name.trim().length > MAX_NAME_LENGTH) {
+      toast({ title: "Name too long", description: `Please keep your name to ${MAX_NAME_LENGTH} characters or fewer.`, variant: "destructive" });
+      return;
+    }
+    if (formData.bio.trim().length > MAX_BIO_LENGTH) {
+      toast({ title: "Bio too long", description: `Please keep your bio to ${MAX_BIO_LENGTH} characters or fewer.`, variant: "destructive" });
+      return;
+    }
     if (formData.payout_method === "paypal" && formData.payout_email) {
       if (!validatePaypalEmail(formData.payout_email)) {
         toast({ title: "Invalid PayPal email", description: "Please enter a valid PayPal email address", variant: "destructive" });
@@ -135,6 +151,20 @@ const Profile = () => {
     { label: "Total Earnings", value: `$${(stats?.totalEarnings || 0).toFixed(0)}` },
   ];
 
+  // U-LOW-09: the form used to render immediately with empty fields
+  // while the profile was still loading — show skeletons instead.
+  if (authLoading) {
+    return (
+      <AppLayout title="My Profile">
+        <div className="max-w-4xl mx-auto page-enter space-y-6">
+          <Skeleton className="h-36 sm:h-52 rounded-2xl" />
+          <Skeleton className="h-64 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
+        </div>
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout title="My Profile">
       <div className="max-w-4xl mx-auto page-enter">
@@ -191,15 +221,32 @@ const Profile = () => {
               <div className="data-panel-body space-y-4">
                 <div className="space-y-2">
                   <Label className="text-muted-foreground">Full Name</Label>
-                  <Input value={formData.full_name} onChange={(e) => setFormData({...formData, full_name: e.target.value})} disabled={!isEditing} className="h-12 bg-matte border-border/30 rounded-xl" />
+                  <Input value={formData.full_name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setFormData({...formData, full_name: e.target.value})} disabled={!isEditing} className="h-12 bg-matte border-border/30 rounded-xl" />
+                  {isEditing && (
+                    <p className="text-xs text-muted-foreground">{formData.full_name.length}/{MAX_NAME_LENGTH} characters</p>
+                  )}
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-muted-foreground">Email</Label>
-                  <Input value={profile?.email || ""} disabled className="h-12 bg-matte border-border/30 rounded-xl" />
-                </div>
+                {/* Discord/Google users never typed their email in — the
+                    provider handed it over — so no email field is shown
+                    here, only how they signed in. Email users keep the
+                    email field. */}
+                {isOAuthProvider(profile?.auth_provider) ? (
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground">Sign-in method</Label>
+                    <p className="text-sm font-medium">Signed in with {providerLabel(profile?.auth_provider)}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground">Email</Label>
+                    <Input value={profile?.email || ""} disabled className="h-12 bg-matte border-border/30 rounded-xl" />
+                  </div>
+                )}
                 <div className="space-y-2">
                   <Label className="text-muted-foreground">Bio</Label>
-                  <Textarea value={formData.bio} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-matte border-border/30 rounded-xl resize-none" />
+                  <Textarea value={formData.bio} maxLength={MAX_BIO_LENGTH} onChange={(e) => setFormData({...formData, bio: e.target.value})} disabled={!isEditing} className="min-h-[100px] bg-matte border-border/30 rounded-xl resize-none" />
+                  {isEditing && (
+                    <p className="text-xs text-muted-foreground">{formData.bio.length}/{MAX_BIO_LENGTH} characters</p>
+                  )}
                 </div>
                 
                 <SectionDivider variant="gradient" size="sm" />
@@ -276,13 +323,23 @@ const Profile = () => {
                     <div className="font-display font-bold capitalize">{role}</div>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 text-sm group">
-                  <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><Mail className="h-4 w-4 text-primary" /></div>
-                  <div>
-                    <div className="text-ink-muted text-xs">Email</div>
-                    <div className="font-semibold">{profile?.email}</div>
+                {isOAuthProvider(profile?.auth_provider) ? (
+                  <div className="flex items-center gap-3 text-sm group">
+                    <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><LogIn className="h-4 w-4 text-primary" /></div>
+                    <div>
+                      <div className="text-ink-muted text-xs">Sign-in method</div>
+                      <div className="font-semibold">Signed in with {providerLabel(profile?.auth_provider)}</div>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex items-center gap-3 text-sm group">
+                    <div className="p-2.5 rounded-xl bg-primary/10 transition-all duration-300 group-hover:bg-primary/20 group-hover:scale-110"><Mail className="h-4 w-4 text-primary" /></div>
+                    <div>
+                      <div className="text-ink-muted text-xs">Email</div>
+                      <div className="font-semibold">{profile?.email}</div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

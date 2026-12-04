@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { AppLayout } from "@/components/app/AppLayout";
 import {
   useUserProfile,
@@ -10,9 +10,13 @@ import {
 } from "@/hooks/useAdminUsers";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { useAllPayouts } from "@/hooks/useWallet";
-import { supabase } from "@/integrations/supabase/client";
-import { useQueryClient } from "@tanstack/react-query";
+import { useProcessPayout, payoutActionLabel, type PayoutAction } from "@/hooks/useProcessPayout";
+import { supabaseConfigured } from "@/integrations/supabase/client";
+import { formatCompactMoney } from "@/lib/formatNumber";
+import { autoPaymentReference, effectivePaymentReference } from "@/lib/paymentReference";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -34,8 +38,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/ErrorState";
 import {
   ChevronRight,
   Shield,
@@ -48,7 +50,6 @@ import {
   Clock,
   AlertCircle,
   Wallet,
-  Loader2,
 } from "lucide-react";
 
 // Best-effort message for a caught failure: Error message first, then a
@@ -68,29 +69,30 @@ const AdminUserDetail = () => {
     userId: string;
   }>();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const [pendingRole, setPendingRole] = useState<string | null>(null);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
-  // In-flight payout action (payout id). The Approve / Reject / Mark as
-  // Paid buttons disable while their payout is processing so a double
-  // click cannot fire process-payout twice. The edge call itself is
-  // untouched; this is feedback + duplicate prevention only.
-  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const { data: user, isLoading: userLoading, isError: userError, refetch: refetchUser } = useUserProfile(userId || "");
-  const { data: userRole, isLoading: roleLoading } = useUserRole(userId || "");
+  const { data: userRole, isLoading: roleLoading, isError: roleError, refetch: refetchRole } = useUserRole(userId || "");
   const { data: submissions, isLoading: submissionsLoading } =
     useUserSubmissions(userId || "", campaignId);
   const { data: campaign } = useCampaign(campaignId || "");
-  const { data: allPayouts } = useAllPayouts();
+  const { data: allPayouts } = useAllPayouts({ userId: userId || undefined, pageSize: 50 });
   
 
   const updateUserStatus = useUpdateUserStatus();
-  const queryClient = useQueryClient();
   const changeRole = useChangeUserRole();
+  const processPayout = useProcessPayout();
+  const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
+  // A-ARCH-05: per-payout reference text for Mark as Paid. The box comes
+  // pre-filled with the payout's auto reference; the admin can paste the
+  // real batch id / hash over it, or clear it and the auto reference is
+  // used on submit.
+  const [paymentReferences, setPaymentReferences] = useState<Record<string, string>>({});
 
-  const userPayouts =
-    allPayouts?.filter((p) => p.user_id === userId) || [];
+  // I-DB-04: payouts are fetched server-side for this user only (the
+  // old code fetched every payout and filtered in the browser).
+  const userPayouts = allPayouts?.rows ?? [];
   const pendingPayouts = userPayouts.filter((p) => p.status === "pending");
 
   const formatNumber = (num: number) => {
@@ -190,27 +192,27 @@ const AdminUserDetail = () => {
 
   const handlePayoutAction = async (
     payoutId: string,
-    action: "approve" | "reject" | "paid"
+    action: PayoutAction,
+    paymentReference?: string
   ) => {
-    if (processingId) return;
-    setProcessingId(payoutId);
+    // B-ADMIN-02: all payout actions go through the shared
+    // useProcessPayout hook (process-payout edge function, real server
+    // error messages instead of the generic non-2xx toast).
+    if (!supabaseConfigured) {
+      toast({ title: "Error", description: "Payouts are not available right now — the site's database connection is not configured.", variant: "destructive" });
+      return;
+    }
+    setProcessingPayoutId(payoutId);
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/process-payout`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
-          },
-          body: JSON.stringify({ payout_id: payoutId, action }),
-        }
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to process payout");
-      queryClient.invalidateQueries({ queryKey: ["payouts"] });
-      queryClient.invalidateQueries({ queryKey: ["wallet"] });
-      toast({ title: `Payout ${action === "paid" ? "paid" : action + "d"}` });
+      await processPayout.mutateAsync({ payoutId, action, paymentReference });
+      toast({ title: `Payout ${payoutActionLabel(action)}` });
+      if (action === "paid") {
+        setPaymentReferences((prev) => {
+          const next = { ...prev };
+          delete next[payoutId];
+          return next;
+        });
+      }
     } catch (error) {
       toast({
         title: "Error",
@@ -218,7 +220,7 @@ const AdminUserDetail = () => {
         variant: "destructive",
       });
     } finally {
-      setProcessingId(null);
+      setProcessingPayoutId(null);
     }
   };
 
@@ -257,13 +259,14 @@ const AdminUserDetail = () => {
     );
   }
 
-  if (userError) {
+  // F-05: a failed fetch renders an error, never a silent empty state.
+  if (userError || roleError) {
     return (
       <AppLayout title="User Details">
         <ErrorState
           title="Couldn't load this user"
-          message="The user's profile couldn't be loaded. Check your connection and try again."
-          onRetry={() => void refetchUser()}
+          message="This user's profile or role couldn't be loaded. Check your connection and try again."
+          onRetry={() => { void refetchUser(); void refetchRole(); }}
         />
       </AppLayout>
     );
@@ -272,13 +275,9 @@ const AdminUserDetail = () => {
   if (!user) {
     return (
       <AppLayout title="User Not Found">
-        <div className="empty-state">
-          <AlertCircle className="h-12 w-12 text-ink-muted" />
-          <h3 className="empty-state-title">User not found</h3>
-          <p className="empty-state-copy">This user may have been deleted, or the link is out of date.</p>
-          <Button asChild>
-            <Link to="/admin/payouts">Back to payout campaigns</Link>
-          </Button>
+        <div className="text-center py-16">
+          <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+          <h3 className="text-lg font-semibold mb-2">User not found</h3>
         </div>
       </AppLayout>
     );
@@ -321,7 +320,9 @@ const AdminUserDetail = () => {
             </div>
             <div className="min-w-0">
               <h2 className="text-lg sm:text-xl font-display font-bold flex items-center gap-2 flex-wrap">
-                <span className="truncate">{user.full_name || "Anonymous"}</span>
+                {/* B-ADMIN-07: very long names truncate instead of
+                    overflowing the card; the full name is on hover. */}
+                <span className="truncate max-w-[220px] sm:max-w-md" title={user.full_name || "Anonymous"}>{user.full_name || "Anonymous"}</span>
                 {user.is_banned && (
                   <span className="text-xs text-red-400">(Banned)</span>
                 )}
@@ -347,7 +348,7 @@ const AdminUserDetail = () => {
                   }}
                   disabled={roleLoading || changeRole.isPending}
                 >
-                  <SelectTrigger className="h-7 w-auto min-w-[120px] text-xs">
+                  <SelectTrigger className="h-11 w-auto min-w-[120px] text-xs" aria-label="User role">
                     <Shield className="h-3 w-3 mr-1" />
                     <SelectValue placeholder="Role" />
                   </SelectTrigger>
@@ -374,24 +375,23 @@ const AdminUserDetail = () => {
           </div>
         </div>
 
-        {/* Campaign Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-5 pt-5 border-t border-line-subtle">
+        {/* Campaign Stats — P1-3: min-w-0 + truncate on every cell and compact
+            money for earnings so no figure can wrap or clip in a ~100px column
+            on a phone. The $ sign is in the text now, so the $ icon is dropped. */}
+        <div className="grid grid-cols-3 gap-3 sm:gap-4 mt-5 pt-5 border-t border-border/30">
           <div className="text-center min-w-0">
             <div className="text-xl sm:text-2xl font-display font-bold truncate">{submissions?.length || 0}</div>
             <div className="text-xs sm:text-sm text-muted-foreground">Submissions</div>
           </div>
           <div className="text-center min-w-0">
-            <div className="text-xl sm:text-2xl font-bold flex items-center justify-center gap-1">
-              <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
-              {formatNumber(totalViews)}
+            <div className="text-xl sm:text-2xl font-bold flex items-center justify-center gap-1 min-w-0">
+              <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground shrink-0" />
+              <span className="truncate">{formatNumber(totalViews)}</span>
             </div>
             <div className="text-xs sm:text-sm text-muted-foreground">Total Views</div>
           </div>
           <div className="text-center min-w-0">
-            <div className="text-xl sm:text-2xl font-bold text-primary truncate flex items-center justify-center gap-1">
-              <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
-              {totalEarnings.toFixed(2)}
-            </div>
+            <div className="text-xl sm:text-2xl font-bold text-primary truncate">{formatCompactMoney(totalEarnings)}</div>
             <div className="text-xs sm:text-sm text-muted-foreground">Earnings</div>
           </div>
         </div>
@@ -417,12 +417,9 @@ const AdminUserDetail = () => {
                 ))}
             </div>
           ) : submissions?.length === 0 ? (
-            <EmptyState
-              icon={Eye}
-              title="No submissions for this campaign"
-              description="This creator hasn't submitted any clips to this campaign yet."
-              action={{ label: "Back to payout campaigns", onClick: () => navigate("/admin/payouts") }}
-            />
+            <div className="p-8 rounded-xl bg-elevated border border-line text-center text-muted-foreground">
+              No submissions for this campaign
+            </div>
           ) : (
             <div className="space-y-3">
               {submissions?.map((sub) => (
@@ -496,7 +493,8 @@ const AdminUserDetail = () => {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-6 w-6"
+                        className="h-10 w-10"
+                        aria-label="Copy PayPal email"
                         onClick={() =>
                           copyToClipboard(user.payout_email!, "PayPal email")
                         }
@@ -521,7 +519,8 @@ const AdminUserDetail = () => {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-6 w-6 flex-shrink-0"
+                        className="h-10 w-10 flex-shrink-0"
+                        aria-label="Copy wallet address"
                         onClick={() =>
                           copyToClipboard(
                             user.solana_wallet_address!,
@@ -537,9 +536,11 @@ const AdminUserDetail = () => {
               )}
 
               <div className="flex items-center gap-3 pt-4">
-                <span className={`status ${user.payment_verified ? "status-success" : "status-warning"}`}>
+                <span
+                  className={`status ${user.payment_verified ? "status-success" : "status-warning"}`}
+                >
                   <span className="status-dot" />
-                  {user.payment_verified ? "Verified" : "Unverified"}
+                  {user.payment_verified ? "✓ Verified" : "⚠ Unverified"}
                 </span>
                 {!user.payment_verified && (
                   <Button size="sm" onClick={handleVerifyPayment}>
@@ -554,11 +555,9 @@ const AdminUserDetail = () => {
         {/* Payouts Tab */}
         <TabsContent value="payouts">
           {userPayouts.length === 0 ? (
-            <EmptyState
-              icon={Wallet}
-              title="No payout requests"
-              description="This creator hasn't requested a payout yet. Requests will appear here for approval."
-            />
+            <div className="p-8 rounded-xl bg-elevated border border-line text-center text-muted-foreground">
+              No payout requests
+            </div>
           ) : (
             <div className="space-y-3">
               {userPayouts.map((payout) => (
@@ -582,12 +581,10 @@ const AdminUserDetail = () => {
                       <div className="flex gap-2 flex-wrap">
                         {payout.status === "pending" && (
                           <>
-                            {!user.payment_verified ? (
-                              <div className="text-xs text-yellow-500 flex items-center gap-1">
-                                <AlertCircle className="h-4 w-4" />
-                                Verify payment first
-                              </div>
-                            ) : user.is_banned ? (
+                            {/* Payment verification is informational only:
+                                it never blocks approving or rejecting a
+                                payout. Only a banned user blocks action. */}
+                            {user.is_banned ? (
                               <div className="text-xs text-red-500 flex items-center gap-1">
                                 <AlertCircle className="h-4 w-4" />
                                 User is banned
@@ -597,30 +594,22 @@ const AdminUserDetail = () => {
                                 <Button
                                   size="sm"
                                   className="bg-emerald-500 hover:bg-emerald-600"
-                                  disabled={processingId === payout.id}
+                                  disabled={processingPayoutId === payout.id}
                                   onClick={() =>
                                     handlePayoutAction(payout.id, "approve")
                                   }
                                 >
-                                  {processingId === payout.id ? (
-                                    <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Processing…</>
-                                  ) : (
-                                    <><CheckCircle className="h-4 w-4 mr-1" /> Approve</>
-                                  )}
+                                  <CheckCircle className="h-4 w-4 mr-1" /> Approve
                                 </Button>
                                 <Button
                                   size="sm"
                                   variant="destructive"
-                                  disabled={processingId === payout.id}
+                                  disabled={processingPayoutId === payout.id}
                                   onClick={() =>
                                     handlePayoutAction(payout.id, "reject")
                                   }
                                 >
-                                  {processingId === payout.id ? (
-                                    <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Processing…</>
-                                  ) : (
-                                    <><XCircle className="h-4 w-4 mr-1" /> Reject</>
-                                  )}
+                                  <XCircle className="h-4 w-4 mr-1" /> Reject
                                 </Button>
                               </>
                             )}
@@ -628,17 +617,25 @@ const AdminUserDetail = () => {
                         )}
 
                         {payout.status === "approved" && (
-                          <Button
-                            size="sm"
-                            disabled={processingId === payout.id}
-                            onClick={() => handlePayoutAction(payout.id, "paid")}
-                          >
-                            {processingId === payout.id ? (
-                              <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Processing…</>
-                            ) : (
-                              <><DollarSign className="h-4 w-4 mr-1" /> Mark as Paid</>
-                            )}
-                          </Button>
+                          <>
+                            {/* A-ARCH-05: the reference box comes pre-filled
+                                with the payout's auto reference — the admin
+                                can paste the real batch id / hash over it,
+                                or clear it and the auto reference is used. */}
+                            <Input
+                              value={paymentReferences[payout.id] ?? autoPaymentReference(payout)}
+                              onChange={(e) => setPaymentReferences((prev) => ({ ...prev, [payout.id]: e.target.value }))}
+                              placeholder="Payment reference — PayPal batch id, transaction hash, or note"
+                              className="rounded-xl text-sm"
+                            />
+                            <Button
+                              size="sm"
+                              disabled={processingPayoutId === payout.id}
+                              onClick={() => handlePayoutAction(payout.id, "paid", effectivePaymentReference(paymentReferences[payout.id], payout))}
+                            >
+                              <DollarSign className="h-4 w-4 mr-1" /> Mark as Paid
+                            </Button>
+                          </>
                         )}
                       </div>
                     </div>

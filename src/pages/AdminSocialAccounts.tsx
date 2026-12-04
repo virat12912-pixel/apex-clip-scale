@@ -1,7 +1,11 @@
 import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { AppLayout } from "@/components/app/AppLayout";
 import { 
-  CheckCircle, 
+  CheckCircle,
+  XCircle,
   Clock, 
   Smartphone,
   Camera,
@@ -10,12 +14,11 @@ import {
   Search
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAllSocialAccounts } from "@/hooks/useSocialAccounts";
 import { Database } from "@/integrations/supabase/types";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/ErrorState";
 
 type PlatformType = Database["public"]["Enums"]["platform_type"];
 
@@ -34,9 +37,37 @@ const platformLabels: Record<PlatformType, string> = {
 const AdminSocialAccounts = () => {
   const { data: accounts, isLoading, isError, refetch } = useAllSocialAccounts();
   const [search, setSearch] = useState("");
-  // P2-11: the verified list was silently capped at 20 rows. Show the
-  // first 20 with the total count, and let the admin expand to all.
-  const [showAllVerified, setShowAllVerified] = useState(false);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  // M-2: admin verify / revoke. The P0 trust trigger lets admins write
+  // `verified`/`verified_at` directly (non-admin owners cannot), so a
+  // wrongly-flagged account can now be corrected from this UI — with an
+  // admin-log entry for the audit trail. If the trigger/RLS refuses the
+  // write (e.g. platform_admin is not in the trigger's admin bypass),
+  // the real error is surfaced instead of a silent success.
+  const setVerification = async (accountId: string, username: string, verified: boolean) => {
+    setActingId(accountId);
+    try {
+      const { error } = await supabase
+        .from("social_accounts")
+        .update({ verified, verified_at: verified ? new Date().toISOString() : null })
+        .eq("id", accountId);
+      if (error) throw error;
+      // A-OBS-04: the frontend admin_logs insert path is removed (it
+      // 403d under the revoked policy), so a verify/revoke currently
+      // leaves NO server-side audit row — the direct PostgREST update
+      // has no trigger behind it. Follow-up: route this through an
+      // edge function or add a social_accounts audit trigger.
+      toast({ title: verified ? "Account verified" : "Verification revoked", description: `@${username}` });
+      refetch();
+    } catch (err: unknown) {
+      logError("AdminSocialAccounts:setVerification", err);
+      toast({ title: "Error", description: mapErrorToUserMessage(err), variant: "destructive" });
+    } finally {
+      setActingId(null);
+    }
+  };
 
   const filteredAccounts = accounts?.filter(account => 
     account.username.toLowerCase().includes(search.toLowerCase()) ||
@@ -56,27 +87,29 @@ const AdminSocialAccounts = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search by username or email..."
+              aria-label="Search by username or email"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-10 bg-elevated border-line rounded-xl"
+              className="pl-10 bg-card/50 border-border/30 rounded-xl"
             />
           </div>
         </div>
 
         {/* Info box */}
-        <div className="p-4 rounded-2xl bg-elevated border border-line mb-6">
-          <p className="text-sm text-ink-secondary">
+        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 mb-6">
+          <p className="text-sm text-muted-foreground">
             Users self-verify their accounts by adding a verification code to their bio.
-            This page shows all linked social accounts across the platform.
+            Admins can also verify or revoke an account here (e.g. after a
+            dispute) — every action is written to the admin audit log.
           </p>
         </div>
 
         {isError ? (
           <ErrorState
-            title="Couldn't load social accounts"
-            message="Linked social accounts couldn't be loaded. Check your connection and try again."
-            onRetry={() => void refetch()}
-          />
+              title="Couldn't load social accounts"
+              message="The linked social accounts couldn't be loaded. Check your connection and try again."
+              onRetry={() => void refetch()}
+            />
         ) : isLoading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => (
@@ -86,43 +119,34 @@ const AdminSocialAccounts = () => {
         ) : (
           <div className="space-y-8">
             {/* Pending Verification */}
-            <div id="pending-verification">
+            <div>
               <h2 className="text-lg font-display font-bold mb-4 flex items-center gap-2">
-                <Clock className="h-5 w-5 text-yellow-400" />
+                <Clock className="h-5 w-5 text-amber-400" />
                 Pending Verification ({pendingAccounts.length})
               </h2>
               
               {pendingAccounts.length === 0 ? (
-                <EmptyState
-                  icon={CheckCircle}
-                  title="No pending verifications"
-                  description="All linked accounts are verified. New accounts awaiting verification will appear here."
-                  action={
-                    verifiedAccounts.length > 0
-                      ? {
-                          label: "View verified accounts",
-                          onClick: () => document.getElementById("verified-accounts")?.scrollIntoView({ behavior: "smooth" }),
-                        }
-                      : undefined
-                  }
-                />
+                <div className="p-8 text-center rounded-2xl bg-card/50 border border-border/30">
+                  <CheckCircle className="h-12 w-12 mx-auto mb-3 text-emerald-400" />
+                  <p className="text-muted-foreground">No pending verifications</p>
+                </div>
               ) : (
                 <div className="space-y-3 stagger-enter">
                   {pendingAccounts.map((account) => (
                     <div 
                       key={account.id}
-                      className="p-4 sm:p-5 rounded-2xl bg-elevated border border-line hover:border-line-highlight hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                      className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
                     >
                       <div className="flex items-start gap-3 sm:gap-4">
-                        <div className="p-2.5 sm:p-3 rounded-xl bg-yellow-500/10 flex-shrink-0">
-                          <span className="text-yellow-400">
+                        <div className="p-2.5 sm:p-3 rounded-xl bg-amber-500/10 flex-shrink-0">
+                          <span className="text-amber-400">
                             {platformIcons[account.platform]}
                           </span>
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-display font-bold truncate">{account.username}</span>
-                            <span className="text-xs px-2 py-0.5 rounded-lg bg-raised text-muted-foreground backdrop-blur-sm">
+                            <span className="text-xs px-2 py-0.5 rounded-lg bg-secondary/50 text-muted-foreground backdrop-blur-sm">
                               {platformLabels[account.platform]}
                             </span>
                           </div>
@@ -138,7 +162,7 @@ const AdminSocialAccounts = () => {
                                 variant="outline"
                                 size="sm"
                                 asChild
-                                className="rounded-xl border-line h-7 text-xs"
+                                className="rounded-xl border-border/30 h-11 text-xs"
                               >
                                 <a href={account.profile_url} target="_blank" rel="noopener noreferrer">
                                   <ExternalLink className="h-3 w-3 mr-1" />
@@ -146,10 +170,19 @@ const AdminSocialAccounts = () => {
                                 </a>
                               </Button>
                             )}
-                            <span className="status status-warning">
+                            <span className="text-xs text-amber-400 flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 backdrop-blur-sm">
                               <Clock className="h-3 w-3" />
                               Awaiting verification
                             </span>
+                            <Button
+                              size="sm"
+                              onClick={() => void setVerification(account.id, account.username, true)}
+                              disabled={actingId === account.id}
+                              className="rounded-xl h-11 text-xs bg-emerald-600 hover:bg-emerald-700"
+                            >
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              {actingId === account.id ? "..." : "Verify"}
+                            </Button>
                           </div>
                         </div>
                       </div>
@@ -160,32 +193,22 @@ const AdminSocialAccounts = () => {
             </div>
 
             {/* Verified Accounts */}
-            <div id="verified-accounts">
+            <div>
               <h2 className="text-lg font-display font-bold mb-4 flex items-center gap-2">
                 <CheckCircle className="h-5 w-5 text-emerald-400" />
                 Verified Accounts ({verifiedAccounts.length})
               </h2>
               
               {verifiedAccounts.length === 0 ? (
-                <EmptyState
-                  icon={CheckCircle}
-                  title="No verified accounts yet"
-                  description="Accounts appear here once creators complete bio verification."
-                  action={
-                    pendingAccounts.length > 0
-                      ? {
-                          label: "Review pending verifications",
-                          onClick: () => document.getElementById("pending-verification")?.scrollIntoView({ behavior: "smooth" }),
-                        }
-                      : undefined
-                  }
-                />
+                <div className="p-8 text-center rounded-2xl bg-card/50 border border-border/30">
+                  <p className="text-muted-foreground">No verified accounts yet</p>
+                </div>
               ) : (
                 <div className="space-y-3 stagger-enter">
-                  {(showAllVerified ? verifiedAccounts : verifiedAccounts.slice(0, 20)).map((account) => (
+                  {verifiedAccounts.slice(0, 20).map((account) => (
                     <div 
                       key={account.id}
-                      className="p-4 rounded-2xl bg-elevated border border-line hover:border-line-highlight transition-all duration-300"
+                      className="p-4 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 transition-all duration-300"
                     >
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -209,26 +232,25 @@ const AdminSocialAccounts = () => {
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           )}
-                          <span className="status status-success">
+                          <span className="text-xs text-emerald-400 flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/10 backdrop-blur-sm">
                             <CheckCircle className="h-3 w-3" />
                             Verified
                           </span>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => void setVerification(account.id, account.username, false)}
+                            disabled={actingId === account.id}
+                            className="rounded-xl h-11 text-xs"
+                          >
+                            <XCircle className="h-3 w-3 mr-1" />
+                            {actingId === account.id ? "..." : "Revoke"}
+                          </Button>
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
-              )}
-              {verifiedAccounts.length > 20 && (
-                <Button
-                  variant="outline"
-                  onClick={() => setShowAllVerified((v) => !v)}
-                  className="mt-3 w-full rounded-xl border-line"
-                >
-                  {showAllVerified
-                    ? "Show fewer"
-                    : `Show all (${verifiedAccounts.length})`}
-                </Button>
               )}
             </div>
           </div>

@@ -3,8 +3,11 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { useMySubmissions, useDeleteSubmission } from "@/hooks/useSubmissions";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+// Radix toast (P1-6): Sonner was removed from the app — `sonner.tsx`
+// is deleted and `toast` comes from the Radix `use-toast` module.
+import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import {
   ChevronRight,
@@ -44,8 +47,8 @@ const platformLabels: Record<string, string> = {
 
 const MySubmissionClips = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
-  const { data: allSubmissions, isLoading } = useMySubmissions();
-  const { data: campaign } = useCampaign(campaignId || "");
+  const { data: allSubmissions, isLoading, isError, refetch } = useMySubmissions();
+  const { data: campaign, isError: campaignError, refetch: refetchCampaign } = useCampaign(campaignId || "");
   const deleteSubmission = useDeleteSubmission();
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [tabFilter, setTabFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
@@ -84,11 +87,11 @@ const MySubmissionClips = () => {
     if (!deleteId) return;
     deleteSubmission.mutate(deleteId, {
       onSuccess: () => {
-        toast.success("Clip removed");
+        toast({ title: "Clip removed" });
         setDeleteId(null);
       },
       onError: () => {
-        toast.error("Failed to remove clip");
+        toast({ title: "Failed to remove clip", variant: "destructive" });
         setDeleteId(null);
       },
     });
@@ -146,7 +149,13 @@ const MySubmissionClips = () => {
           </div>
         )}
 
-        {isLoading ? (
+        {isError || campaignError ? (
+          <ErrorState
+            title="Couldn't load your clips"
+            message="Your clips for this campaign couldn't be loaded — this may be a connection problem, not an empty campaign."
+            onRetry={() => { void refetch(); void refetchCampaign(); }}
+          />
+        ) : isLoading ? (
           <div className="space-y-4">
             {Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
           </div>

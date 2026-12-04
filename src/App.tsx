@@ -1,35 +1,23 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import { LAUNCH_ROLES, ADMIN_ROLES, CLIENT_ROLES } from "@/lib/roles";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ADMIN_ROLES, CLIENT_ROLES } from "@/lib/roles";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Campaigns from "./pages/Campaigns";
 import CampaignDetail from "./pages/CampaignDetail";
-import Launch from "./pages/Launch";
 import Profile from "./pages/Profile";
 import Earnings from "./pages/Earnings";
 import MySubmissions from "./pages/MySubmissions";
 import MySubmissionClips from "./pages/MySubmissionClips";
 import SocialAccounts from "./pages/SocialAccounts";
-import AdminDashboard from "./pages/AdminDashboard";
-import AdminSubmissions from "./pages/AdminSubmissions";
-import AdminCampaignSubmissions from "./pages/AdminCampaignSubmissions";
-import AdminUserSubmissions from "./pages/AdminUserSubmissions";
-import AdminCampaignPayouts from "./pages/AdminCampaignPayouts";
-import AdminUserDetail from "./pages/AdminUserDetail";
-import AdminBrands from "./pages/AdminBrands";
-import AdminSocialAccounts from "./pages/AdminSocialAccounts";
-import AdminUsers from "./pages/AdminUsers";
-import AdminBalances from "./pages/AdminBalances";
-import AdminAssignCampaign from "./pages/AdminAssignCampaign";
 import ClientDashboard from "./pages/ClientDashboard";
 import ClientSubmissions from "./pages/ClientSubmissions";
 import ClientCampaignSubmissions from "./pages/ClientCampaignSubmissions";
@@ -37,22 +25,66 @@ import ClientUserSubmissions from "./pages/ClientUserSubmissions";
 import BrandApplication from "./pages/BrandApplication";
 import ResetPassword from "./pages/ResetPassword";
 import Settings from "./pages/Settings";
-import AdminFinalReviews from "./pages/AdminFinalReviews";
 import NotFound from "./pages/NotFound";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Contact from "./pages/Contact";
 
-const queryClient = new QueryClient();
+// L-3 (fix model): code-split the admin routes (React.lazy) — the admin
+// pages are a large share of the bundle and only admins ever visit them.
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AdminSubmissions = lazy(() => import("./pages/AdminSubmissions"));
+const AdminCampaignSubmissions = lazy(() => import("./pages/AdminCampaignSubmissions"));
+const AdminUserSubmissions = lazy(() => import("./pages/AdminUserSubmissions"));
+const AdminCampaignPayouts = lazy(() => import("./pages/AdminCampaignPayouts"));
+const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
+const AdminBrands = lazy(() => import("./pages/AdminBrands"));
+const AdminSocialAccounts = lazy(() => import("./pages/AdminSocialAccounts"));
+const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+const AdminCreateCampaign = lazy(() => import("./pages/AdminCreateCampaign"));
+const AdminAssignCampaign = lazy(() => import("./pages/AdminAssignCampaign"));
+const AdminFinalReviews = lazy(() => import("./pages/AdminFinalReviews"));
+const AdminEditCampaign = lazy(() => import("./pages/AdminEditCampaign"));
+
+// F-26/L-4 (fix model): sensible defaults — data stays fresh for 30s
+// instead of refetching on every mount, failed queries retry twice with
+// backoff (not 3x hammering), and refetch-on-window-focus is off so
+// switching tabs does not re-fire every query.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: 2,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 const App = () => (
+  <ErrorBoundary>
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <TooltipProvider>
+        {/* P1-6: Radix is the only toast system — the Sonner mount was
+            removed here and src/components/ui/sonner.tsx deleted. */}
         <Toaster />
-        <Sonner />
         <BrowserRouter>
           <SmoothScroll />
+          {/* B-ADMIN-04 (fix model): the lazy admin chunks used to load
+              behind `fallback={null}` — a blank black screen for 5–20s
+              on a slow connection, with no spinner and no way to tell
+              the page was loading at all. Every lazy route now shows a
+              loading state instead of nothing. */}
+          <Suspense
+            fallback={
+              <div className="min-h-screen bg-background flex items-center justify-center">
+                <div className="flex flex-col items-center gap-4">
+                  <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+                  <p className="text-muted-foreground">Loading…</p>
+                </div>
+              </div>
+            }
+          >
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/index" element={<Navigate to="/" replace />} />
@@ -79,11 +111,6 @@ const App = () => (
             <Route path="/campaigns/:id" element={
               <ProtectedRoute>
                 <CampaignDetail />
-              </ProtectedRoute>
-            } />
-            <Route path="/launch" element={
-              <ProtectedRoute allowedRoles={LAUNCH_ROLES}>
-                <Launch />
               </ProtectedRoute>
             } />
             <Route path="/profile" element={
@@ -166,9 +193,14 @@ const App = () => (
                 <AdminUsers />
               </ProtectedRoute>
             } />
-            <Route path="/admin/balances" element={
+            <Route path="/admin/create-campaign" element={
               <ProtectedRoute allowedRoles={ADMIN_ROLES}>
-                <AdminBalances />
+                <AdminCreateCampaign />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/edit-campaign/:id" element={
+              <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+                <AdminEditCampaign />
               </ProtectedRoute>
             } />
             <Route path="/admin/assign-campaigns" element={
@@ -203,10 +235,12 @@ const App = () => (
             } />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </TooltipProvider>
     </AuthProvider>
   </QueryClientProvider>
+  </ErrorBoundary>
 );
 
 export default App;
