@@ -146,7 +146,9 @@ describe("responsive grids (U-MED-06 / U-LOW-03)", () => {
   });
 
   it("Earnings stat grids stack below sm", () => {
-    assert.ok(src("pages/Earnings.tsx").includes("grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6"));
+    // P1-4: the wallet boxes (the old mb-6 grid) were deleted; the stat
+    // cards grid is the remaining Earnings grid and it stacks below sm.
+    assert.ok(src("pages/Earnings.tsx").includes("grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8 stagger-enter"));
   });
 
   it("AdminFinalReviews review inputs stack below sm", () => {

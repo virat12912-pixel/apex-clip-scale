@@ -12,6 +12,60 @@
 @tailwind components;
 @tailwind utilities;
 
+/* P1-5: text-primary / text-destructive resolve to the lighter text tokens
+   (--primary-text / --destructive-text), not the fill tokens. A single
+   violet/red cannot pass WCAG AA both as a fill with white text and as
+   small text on a dark surface, so fills keep --primary / --destructive
+   while text uses these lighter variants (8.39:1 / 7.08:1 on background).
+   Includes the hover/focus/group-hover and opacity variants in use. */
+@layer utilities {
+  .text-primary {
+    color: hsl(var(--primary-text));
+  }
+  .hover\:text-primary:hover {
+    color: hsl(var(--primary-text));
+  }
+  .focus\:text-primary:focus {
+    color: hsl(var(--primary-text));
+  }
+  .group:hover .group-hover\:text-primary {
+    color: hsl(var(--primary-text));
+  }
+  .text-primary\/60 {
+    color: hsl(var(--primary-text) / 0.6);
+  }
+  .text-primary\/70 {
+    color: hsl(var(--primary-text) / 0.7);
+  }
+  .text-primary\/80 {
+    color: hsl(var(--primary-text) / 0.8);
+  }
+  .hover\:text-primary\/60:hover {
+    color: hsl(var(--primary-text) / 0.6);
+  }
+  .hover\:text-primary\/70:hover {
+    color: hsl(var(--primary-text) / 0.7);
+  }
+  .hover\:text-primary\/80:hover {
+    color: hsl(var(--primary-text) / 0.8);
+  }
+  .text-destructive {
+    color: hsl(var(--destructive-text));
+  }
+  .hover\:text-destructive:hover {
+    color: hsl(var(--destructive-text));
+  }
+  .focus\:text-destructive:focus {
+    color: hsl(var(--destructive-text));
+  }
+  .text-destructive\/70 {
+    color: hsl(var(--destructive-text) / 0.7);
+  }
+  .text-destructive\/80 {
+    color: hsl(var(--destructive-text) / 0.8);
+  }
+}
+
 @layer base {
   :root {
     --background: 0 0% 3%;
@@ -22,14 +76,22 @@
     --popover-foreground: 0 0% 98%;
     --primary: 267 89% 59%;
     --primary-foreground: 0 0% 100%;
+    /* P1-5: text uses a lighter violet than the fill token — a single violet
+       cannot pass AA both as white-on-fill (needs dark) and as text-on-dark
+       (needs light). --primary-text is the text colour (8.39:1 on bg). */
+    --primary-text: 267 95% 78%;
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 98%;
     --muted: 0 0% 15%;
     --muted-foreground: 0 0% 65%;
     --accent: 267 89% 59%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 0 84% 60%;
+    /* P1-5: destructive fill darkened 60% -> 48% so near-white text on it
+       passes AA (4.66:1). --destructive-text is the lighter red used for
+       error text on dark surfaces (7.08:1 on bg). */
+    --destructive: 0 84% 48%;
     --destructive-foreground: 0 0% 98%;
+    --destructive-text: 0 90% 70%;
     --border: 0 0% 15%;
     --input: 0 0% 15%;
     --ring: 267 89% 59%;
@@ -61,14 +123,16 @@
     --popover-foreground: 0 0% 98%;
     --primary: 267 89% 59%;
     --primary-foreground: 0 0% 100%;
+    --primary-text: 267 95% 78%;
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 98%;
     --muted: 0 0% 15%;
     --muted-foreground: 0 0% 65%;
     --accent: 267 89% 59%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 0 84% 60%;
+    --destructive: 0 84% 48%;
     --destructive-foreground: 0 0% 98%;
+    --destructive-text: 0 90% 70%;
     --border: 0 0% 15%;
     --input: 0 0% 15%;
     --ring: 267 89% 59%;

@@ -12,6 +12,7 @@ import { useCampaign } from "@/hooks/useCampaigns";
 import { useAllPayouts } from "@/hooks/useWallet";
 import { useProcessPayout, payoutActionLabel, type PayoutAction } from "@/hooks/useProcessPayout";
 import { supabaseConfigured } from "@/integrations/supabase/client";
+import { formatCompactMoney } from "@/lib/formatNumber";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -356,24 +357,23 @@ const AdminUserDetail = () => {
           </div>
         </div>
 
-        {/* Campaign Stats */}
+        {/* Campaign Stats — P1-3: min-w-0 + truncate on every cell and compact
+            money for earnings so no figure can wrap or clip in a ~100px column
+            on a phone. The $ sign is in the text now, so the $ icon is dropped. */}
         <div className="grid grid-cols-3 gap-3 sm:gap-4 mt-5 pt-5 border-t border-border/30">
-          <div className="text-center">
-            <div className="text-xl sm:text-2xl font-display font-bold">{submissions?.length || 0}</div>
+          <div className="text-center min-w-0">
+            <div className="text-xl sm:text-2xl font-display font-bold truncate">{submissions?.length || 0}</div>
             <div className="text-xs sm:text-sm text-muted-foreground">Submissions</div>
           </div>
-          <div className="text-center">
-            <div className="text-xl sm:text-2xl font-bold flex items-center justify-center gap-1">
-              <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
-              {formatNumber(totalViews)}
+          <div className="text-center min-w-0">
+            <div className="text-xl sm:text-2xl font-bold flex items-center justify-center gap-1 min-w-0">
+              <Eye className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground shrink-0" />
+              <span className="truncate">{formatNumber(totalViews)}</span>
             </div>
             <div className="text-xs sm:text-sm text-muted-foreground">Total Views</div>
           </div>
-          <div className="text-center">
-            <div className="text-xl sm:text-2xl font-bold text-primary flex items-center justify-center gap-1">
-              <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
-              {totalEarnings.toFixed(2)}
-            </div>
+          <div className="text-center min-w-0">
+            <div className="text-xl sm:text-2xl font-bold text-primary truncate">{formatCompactMoney(totalEarnings)}</div>
             <div className="text-xs sm:text-sm text-muted-foreground">Earnings</div>
           </div>
         </div>

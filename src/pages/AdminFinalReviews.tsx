@@ -36,7 +36,7 @@ function ScreenshotGallery({ urls, labels, onImageError }: { urls: (string | nul
               </div>
             </button>
           </DialogTrigger>
-          <DialogContent className="max-w-3xl p-2 bg-card">
+          <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-3xl p-2 bg-card">
             <DialogTitle className="sr-only">{labels[i]}</DialogTitle>
             <img src={url} alt={labels[i]} className="w-full rounded-lg" onError={onImageError} />
             <p className="text-xs text-muted-foreground text-center mt-1">{labels[i]}</p>

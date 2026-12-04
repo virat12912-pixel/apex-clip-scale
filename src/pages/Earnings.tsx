@@ -13,8 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
-  reconcileCampaignEarnings, totalEarnings as sumTotalEarnings,
-  pendingEstimates as sumPendingEstimates, availableBalance as calcAvailableBalance,
+  reconcileCampaignEarnings,
   canRequestPayoutFor, MIN_PAYOUT_AMOUNT,
 } from "@/lib/earnings";
 import { validatePayoutDestination } from "@/lib/payoutValidation";
@@ -43,7 +42,7 @@ interface CampaignEarnings {
 
 const Earnings = () => {
   const navigate = useNavigate();
-  const { data: wallet, isLoading: walletLoading, isError: walletError, refetch: refetchWallet } = useWallet();
+  const { isLoading: walletLoading, isError: walletError, refetch: refetchWallet } = useWallet();
   const { data: payouts, isLoading: payoutsLoading, isError: payoutsError, refetch: refetchPayouts } = usePayouts();
   const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch: refetchSubmissions } = useMySubmissions();
   const { data: finalSubmissions, isError: finalsError, refetch: refetchFinals } = useMyFinalSubmissions();
@@ -83,23 +82,16 @@ const Earnings = () => {
     [submissions, finalSubmissions],
   );
 
-  const totalEarnings = sumTotalEarnings(campaignEarnings);
-  const pendingEstimates = sumPendingEstimates(campaignEarnings);
-
-  // Available = approved finals on completed campaigns with no payout yet
-  // (live-campaign earnings are NOT withdrawable — see lib/earnings.ts).
-  const availableBalance = useMemo(
-    () => calcAvailableBalance(
-      (finalSubmissions || []).map((fs) => ({
-        campaign_id: fs.campaign_id,
-        campaign_status: fs.campaign?.status,
-        status: fs.status,
-        final_earnings: fs.final_earnings,
-      })),
-      (payouts || []).map((p) => ({ campaign_id: p.campaign_id, status: p.status })),
-    ),
-    [finalSubmissions, payouts],
-  );
+  // Ramon's payout state machine (P1-4): a payout is either awaiting payment
+  // (Pending) or actually paid (Total Earnings) — never both. Paying a payout
+  // moves its amount from Pending to Total Earnings. Expected earnings from
+  // accepted views are NOT money paid and appear in neither card.
+  const totalEarnings = (payouts || [])
+    .filter((p) => p.status === "paid")
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const pendingPayouts = (payouts || [])
+    .filter((p) => p.status === "pending" || p.status === "approved")
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
   const hasPaymentDetails = () => {
     if (!profile) return false;
@@ -141,17 +133,16 @@ const Earnings = () => {
 
   const statCards = [
     { icon: DollarSign, label: "Total Earnings", value: `$${totalEarnings.toFixed(2)}`, bg: "bg-emerald-500/10", text: "text-emerald-400" },
-    { icon: Clock, label: "Pending", value: `$${pendingEstimates.toFixed(2)}`, bg: "bg-blue-500/10", text: "text-blue-400" },
-    { icon: Clock, label: "Available", value: `$${availableBalance.toFixed(2)}`, bg: "bg-yellow-500/10", text: "text-yellow-400" },
-    { icon: Clock, label: "Processing", value: `$${(wallet?.locked_earnings || 0).toFixed(2)}`, bg: "bg-orange-500/10", text: "text-orange-400" },
+    { icon: Clock, label: "Pending", value: `$${pendingPayouts.toFixed(2)}`, bg: "bg-blue-500/10", text: "text-blue-400" },
   ];
 
   return (
     <AppLayout title="Earnings">
       <div className="page-enter">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger-enter">
-          {walletLoading ? Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />) : (
+        {/* Stats Cards — P1-4: only Total Earnings (actually paid) and Pending
+            (requested, still unpaid). */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8 stagger-enter">
+          {walletLoading || payoutsLoading ? Array(2).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />) : (
             statCards.map((stat) => (
               <div key={stat.label} className="p-5 rounded-2xl bg-card/50 border border-border/30 transition-all duration-300 hover:border-primary/15 hover:-translate-y-0.5 hover:shadow-lg group">
                 <div className={`p-2.5 rounded-xl ${stat.bg} w-fit mb-3 transition-transform duration-300 group-hover:scale-110`}>
@@ -172,37 +163,6 @@ const Earnings = () => {
               message="Your wallet, payouts or submissions couldn't be loaded. Check your connection and try again."
               onRetry={() => { void refetchWallet(); void refetchPayouts(); void refetchSubmissions(); void refetchFinals(); }}
             />
-          </div>
-        )}
-
-        {/* Wallet balances (F-03/H-5): pending + paid, reconciled against the
-            totals above. Processing is the real locked_earnings figure. */}
-        {!walletLoading && wallet && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-            <div className="p-4 rounded-xl bg-card/50 border border-border/30">
-              <div className="text-xs text-muted-foreground/80">Pending balance (wallet)</div>
-              <div className="text-xl font-display font-bold">${Number(wallet.pending_balance || 0).toFixed(2)}</div>
-            </div>
-            <div className="p-4 rounded-xl bg-card/50 border border-border/30">
-              <div className="text-xs text-muted-foreground/80">Paid out (wallet)</div>
-              <div className="text-xl font-display font-bold">${Number(wallet.paid_balance || 0).toFixed(2)}</div>
-            </div>
-          </div>
-        )}
-
-        {/* Payment details warning */}
-        {!hasPaymentDetails() && (
-          <div className="p-4 rounded-xl bg-yellow-500/8 border border-yellow-500/15 mb-6">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-semibold text-yellow-500">Payment details required</p>
-                <p className="text-xs text-muted-foreground/80 mt-1">Add your payment details before requesting payouts.</p>
-                <Button asChild size="sm" variant="outline" className="mt-3 rounded-lg border-yellow-500/20 hover:bg-yellow-500/10">
-                  <Link to="/profile">Update Profile</Link>
-                </Button>
-              </div>
-            </div>
           </div>
         )}
 
@@ -434,6 +394,25 @@ const Earnings = () => {
             )}
           </div>
         </div>
+
+        {/* Payment details warning — P1-4: sits below My Campaigns and only
+            shows when payment details are missing (hasPaymentDetails false);
+            when payment details are already added this panel does not
+            appear at all. */}
+        {!hasPaymentDetails() && (
+          <div className="p-4 rounded-xl bg-yellow-500/8 border border-yellow-500/15">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-semibold text-yellow-500">Payment details required</p>
+                <p className="text-xs text-muted-foreground/80 mt-1">Add your payment details before requesting payouts.</p>
+                <Button asChild size="sm" variant="outline" className="mt-3 rounded-lg border-yellow-500/20 hover:bg-yellow-500/10">
+                  <Link to="/profile">Update Profile</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
       <Dialog open={!!payoutTarget} onOpenChange={(o) => !o && setPayoutTarget(null)}>
         <DialogContent>

@@ -2,8 +2,12 @@ import * as React from "react";
 
 import type { ToastActionElement, ToastProps } from "@/components/ui/toast";
 
-const TOAST_LIMIT = 1;
+const TOAST_LIMIT = 3;
 const TOAST_REMOVE_DELAY = 1000000;
+/* P1-6: one toast system (Radix). Toasts auto-dismiss after 5s; the
+   viewport position is explicit in ui/toast.tsx (top on mobile,
+   bottom-right on desktop, max 420px wide). */
+const TOAST_DURATION = 5000;
 
 type ToasterToast = ToastProps & {
   id: string;
@@ -149,6 +153,7 @@ function toast({ ...props }: Toast) {
     toast: {
       ...props,
       id,
+      duration: props.duration ?? TOAST_DURATION,
       open: true,
       onOpenChange: (open) => {
         if (!open) dismiss();

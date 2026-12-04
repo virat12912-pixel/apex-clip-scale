@@ -5,7 +5,7 @@ import { useCampaign } from "@/hooks/useCampaigns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/hooks/use-toast";
 import {
   ChevronRight,
   ExternalLink,
@@ -64,11 +64,11 @@ const MySubmissionClips = () => {
     if (!deleteId) return;
     deleteSubmission.mutate(deleteId, {
       onSuccess: () => {
-        toast.success("Clip removed");
+        toast({ title: "Clip removed" });
         setDeleteId(null);
       },
       onError: () => {
-        toast.error("Failed to remove clip");
+        toast({ title: "Failed to remove clip", variant: "destructive" });
         setDeleteId(null);
       },
     });

@@ -23,6 +23,15 @@ export function formatCompactNumber(num: number): string {
 }
 
 /**
+ * Compact money for narrow stat strips (P1-3): "$12.3K" instead of
+ * "$12,345.67", so an earnings figure fits a ~100px column on a phone.
+ * Small amounts stay exact ("$600", "$0").
+ */
+export function formatCompactMoney(num: number): string {
+  return `$${formatCompactNumber(num)}`;
+}
+
+/**
  * Deduplicate a list by `id`, keeping the first occurrence (B-ADMIN-06).
  * PostgREST many-to-one joins do not fan out, so a genuinely duplicated
  * row in a list is a defect worth guarding against at the hook level —
