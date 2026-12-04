@@ -36,18 +36,12 @@ describe("dead code (A-ARCH-06)", () => {
       "src/pages/AdminPayouts.tsx",
       "src/pages/Launch.tsx",
       "src/components/dashboard/ClientBalanceSection.tsx",
+      "src/components/landing/LaunchCampaignSection.tsx",
+      "src/components/landing/MetricsSection.tsx",
       "src/hooks/useClientBalance.ts",
     ]) {
       assert.ok(!existsSync(join(root, f)), `${f} still exists`);
     }
-  });
-
-  it("LaunchCampaignSection is live (rendered by Index), not dead", () => {
-    assert.ok(
-      src("pages/Index.tsx").includes("LaunchCampaignSection"),
-      "Index no longer renders LaunchCampaignSection",
-    );
-    assert.ok(existsSync(join(root, "src/components/landing/LaunchCampaignSection.tsx")));
   });
 
   it("no file still references the deleted modules", () => {

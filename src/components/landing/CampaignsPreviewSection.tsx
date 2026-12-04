@@ -1,52 +1,56 @@
-import { ArrowRight, Megaphone } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, LockKeyhole } from "lucide-react";
 import { Link } from "react-router-dom";
 
-/**
- * U-MED-05: this section used to be dead code (imported nowhere) and its
- * content was three invented campaigns ("StreamerX — $5,000 Gaming
- * Highlights") with fake budgets and deadlines. Publishing invented
- * listings as live opportunities would mislead visitors — the same
- * reason MetricsSection was de-faked (F-25). The section now carries
- * `id="campaigns"` so the footer's #campaigns anchor lands here, and
- * points at the real campaign browser instead of fake cards. Live
- * campaign data can't be fetched anonymously (anon campaign reads are
- * closed), so the real listings live behind sign-in at /campaigns.
- */
+const campaignFields = [
+  { label: "Platform", value: "TikTok, Instagram or YouTube requirements" },
+  { label: "Brief", value: "Creative direction and campaign assets" },
+  { label: "Requirements", value: "Caption, mention and bio-link rules where required" },
+  { label: "Eligible-view terms", value: "Rate, view thresholds and any per-post cap" },
+  { label: "Budget availability", value: "Total budget and approved-spend tracking" },
+];
+
 const CampaignsPreviewSection = () => {
   return (
-    <section id="campaigns" className="py-20 px-4 relative bg-gradient-dark overflow-hidden">
-      {/* Background accent */}
-      <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full bg-primary/5 blur-[100px]" />
-
-      <div className="container relative z-10">
-        <div className="text-center mb-12">
-          <span className="inline-block text-primary text-sm font-semibold tracking-wider uppercase mb-4">
-            Active Campaigns
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-            Browse <span className="text-gradient">Live Opportunities</span>
-          </h2>
-          <p className="text-muted-foreground max-w-xl mx-auto">
-            Brands post paid clipping campaigns — pick one that matches your style and start earning per 1,000 views.
+    <section id="campaigns" className="landing-anchor border-b border-border bg-background">
+      <div className="landing-container landing-section grid gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:items-center lg:gap-16">
+        <div>
+          <p className="landing-eyebrow mb-4">Inside a campaign</p>
+          <h2 className="landing-title text-4xl sm:text-5xl">Know the terms before you clip.</h2>
+          <p className="landing-body mt-5 max-w-lg text-[15px]">
+            Every opportunity should answer the practical questions: where to post, what to include, which views qualify, how earnings are calculated and how much budget remains.
           </p>
+          <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground">
+            Live campaign details are available to signed-in users. Public visitors are not shown private campaign records.
+          </p>
+          <Link to="/campaigns" className="landing-button landing-button-primary mt-7">
+            Sign in to view campaigns
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
 
-        <div className="max-w-2xl mx-auto mb-10 p-8 rounded-2xl bg-card border border-border text-center">
-          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-            <Megaphone className="h-6 w-6 text-primary" />
+        <article className="border-y border-border bg-card px-5 py-6 sm:px-7" aria-label="Campaign details explained">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Campaign record</p>
+              <h3 className="mt-1 font-sans text-lg font-semibold text-foreground">The details that shape your work</h3>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign-in required
+            </span>
           </div>
-          <h3 className="font-semibold text-lg mb-2">Live campaigns are inside the app</h3>
-          <p className="text-sm text-muted-foreground mb-6">
-            Sign in to browse active campaigns with real budgets, rates, and requirements — and submit your first clip.
+          <dl className="divide-y divide-border">
+            {campaignFields.map((field) => (
+              <div key={field.label} className="grid gap-1 py-4 sm:grid-cols-[10rem_1fr] sm:gap-5">
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">{field.label}</dt>
+                <dd className="text-sm leading-relaxed text-foreground">{field.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
+            Actual availability, requirements and commercial terms appear on each campaign inside the app.
           </p>
-          <Button size="lg" className="bg-gradient-primary hover:opacity-90 transition-opacity glow-primary" asChild>
-            <Link to="/campaigns">
-              View All Campaigns
-              <ArrowRight className="ml-2 h-5 w-5" />
-            </Link>
-          </Button>
-        </div>
+        </article>
       </div>
     </section>
   );

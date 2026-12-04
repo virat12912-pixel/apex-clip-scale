@@ -1,63 +1,68 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Link } from "react-router-dom";
 
 const faqs = [
-  { q: "Who can sign up as a creator?", a: "Anyone with a social media presence — from micro-influencers to full-time creators — is welcome. We support TikTok, Instagram, YouTube, and more." },
-  { q: "How much does it cost to run a campaign?", a: "You set your own budget. You only pay for results — whether it's posts, clicks, or conversions." },
-  { q: "How do I get paid?", a: "You'll receive payouts via your preferred method once you hit the minimum payout threshold." },
-  { q: "Can I choose the creators I work with?", a: "Yes. You can hand-pick creators or let our system match you with the best fits based on your campaign goals." },
-  { q: "Is there a fee to join?", a: "Nope. It's 100% free to join and apply to campaigns." },
-  { q: "Can I track results in real time?", a: "Absolutely. Our dashboard gives you live insights into performance — views, engagement, and content stats." },
-  { q: "Do I need a large following?", a: "Not necessarily. We work with creators of all sizes. Brands care about engagement and authenticity, not just follower count." },
-  { q: "Do I need to sign a long-term contract?", a: "No. You can run one-off campaigns or scale over time — completely on your terms." },
+  {
+    question: "Who can join Amplify?",
+    answer: "Clippers and creators can create an account, connect their social accounts and explore campaigns available to them. Each campaign may set its own platform, account and content requirements. Brands start with the brand application so Amplify can review their goals and campaign fit.",
+  },
+  {
+    question: "Do creators choose which campaigns to work on?",
+    answer: "Yes. After signing in, creators can browse active campaigns, compare the brief and terms, and choose opportunities that fit their content and accounts. Submitting a clip means following that campaign's stated requirements.",
+  },
+  {
+    question: "What makes a view or clip eligible?",
+    answer: "Eligibility comes from the individual campaign terms. These can include the required platform, account ownership, caption or bio-link requirements, view thresholds, earning caps and remaining budget. A public view count by itself does not guarantee payment.",
+  },
+  {
+    question: "How are submissions and views verified?",
+    answer: "Creators submit the public post link. Amplify checks the linked account and applicable campaign requirements, retrieves platform view data where available, and keeps the submission through review. Pending metrics may be visible to the creator before they count toward approved campaign results.",
+  },
+  {
+    question: "How are earnings calculated?",
+    answer: "Each campaign defines its eligible-view rate and any minimum views, per-post cap or budget limits. Approved clip earnings follow those terms; pending estimates are not final approved earnings. Final verified campaign analytics can reconcile the amount used for payout.",
+  },
+  {
+    question: "When can I request and receive a payout?",
+    answer: "For a campaign payout, the required final analytics submission must be approved before the request unlocks. Requesting moves the eligible campaign amount into processing. It appears as paid only after Amplify processes the transfer. Current payout details and any timing questions are available in the app, the Terms, or through support.",
+  },
+  {
+    question: "How do brand applications, budgets and fees work?",
+    answer: "Brands submit their name, contact email and campaign goals for review. Campaign budget and applicable commercial terms are confirmed with Amplify during onboarding rather than assumed from a public price. Contact Amplify for current details before planning a launch.",
+  },
+  {
+    question: "Is there a long-term commitment?",
+    answer: "Creators choose which campaigns to participate in, subject to each campaign's terms. Any account, campaign or brand obligations should be checked in the applicable Terms before proceeding. If you are unsure about an ongoing commitment, contact support for clarification.",
+  },
 ];
 
 const FAQSection = () => {
-  const headerRef = useScrollReveal();
-  const listRef = useScrollReveal();
-
   return (
-    <section id="faq" className="py-28 px-4 relative">
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-primary/5 rounded-full blur-[150px]" />
-      </div>
-
-      <div className="container max-w-3xl relative">
-        <div ref={headerRef} className="scroll-reveal text-center mb-14">
-          <span className="inline-block text-primary text-xs font-semibold tracking-[0.2em] uppercase mb-4">
-            FAQ
-          </span>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-5">
-            Got Questions?
-          </h2>
-          <p className="text-muted-foreground max-w-xl mx-auto text-base">
-            Everything you need to know about Amplify — for creators and brands.
+    <section id="faq" className="landing-anchor landing-paper">
+      <div className="landing-container landing-section grid gap-8 lg:grid-cols-[0.65fr_1.35fr] lg:gap-16">
+        <div>
+          <p className="landing-eyebrow mb-4">Operational questions</p>
+          <h2 className="landing-title text-4xl sm:text-5xl">Before you post or launch.</h2>
+          <p className="landing-body mt-5 max-w-md text-[15px]">
+            The practical details of eligibility, verification, earnings and payouts — without promises the campaign terms cannot support.
           </p>
+          <Link to="/contact" className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-[hsl(var(--landing-paper-accent))] underline-offset-4 hover:underline">
+            Ask Amplify a question →
+          </Link>
         </div>
 
-        <div ref={listRef} className="scroll-reveal">
-          <Accordion type="single" collapsible className="space-y-3">
-            {faqs.map((faq, i) => (
-              <AccordionItem
-                key={i}
-                value={`item-${i}`}
-                className="faq-item border border-border/30 rounded-xl px-6 bg-card/30 hover:border-primary/20 transition-all duration-300 data-[state=open]:border-primary/30 data-[state=open]:shadow-[0_0_20px_hsl(var(--primary)/0.08)]"
-              >
-                <AccordionTrigger className="text-left text-sm font-medium hover:no-underline py-5 hover:text-primary transition-colors">
-                  {faq.q}
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground text-sm pb-5 leading-relaxed">
-                  {faq.a}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
+        <Accordion type="single" collapsible className="border-t border-[hsl(var(--landing-paper-border))]">
+          {faqs.map((faq, index) => (
+            <AccordionItem key={faq.question} value={`faq-${index}`} className="landing-paper-item">
+              <AccordionTrigger className="landing-paper-trigger py-5 text-left font-sans text-[15px] font-semibold hover:no-underline sm:py-6 sm:text-base">
+                {faq.question}
+              </AccordionTrigger>
+              <AccordionContent className="landing-paper-copy max-w-2xl pb-6 pr-6 text-sm leading-7">
+                {faq.answer}
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       </div>
     </section>
   );

@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Rebuild the public landing page around the real brand and clipper workflow without changing product logic.
+- [ ] Verify all landing links and review layouts at 360px, 390px, 430px, and desktop widths.
 - [x] Redirect the preview's `/index` address to the working homepage.
 - [x] Fix and verify Instagram account bio verification with Apify.
 - [x] Verify Instagram reel view tracking with Apify.
