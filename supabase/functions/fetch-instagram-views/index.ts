@@ -3,6 +3,7 @@ import { authenticateRequest, jsonResponse, signMetricsAssertion, timingSafeEqua
 import { corsHeadersForRequest } from "../_shared/cors.ts";
 import { checkRateLimitDb } from "../_shared/rate-limit-db.ts";
 import { fetchVideoViaViewsScraper } from "../_shared/scraper-api.ts";
+import { canonicalClipKey } from "../_shared/normalize-clip-url.ts";
 
 interface InstagramRequest {
   video_url: string;
@@ -636,7 +637,10 @@ serve(async (req) => {
   try {
     const auth = await authenticateRequest(req);
     const cronSecret = Deno.env.get("UPDATE_VIEWS_CRON_SECRET");
-    const internalToken = req.headers.get("x-internal-update-token");
+    // FRAUD-7 / UNI-D-01: either cron header name is accepted so the
+    // scheduled refresh worker is exempt whichever it sends (matches
+    // fetch-tiktok-views / fetch-youtube-views).
+    const internalToken = req.headers.get("x-internal-update-token") ?? req.headers.get("x-update-views-token");
     // L-06: timing-safe comparison for the internal cron token (never `===`).
     const trustedInternal = Boolean(cronSecret && internalToken && timingSafeEqualString(internalToken, cronSecret));
     if (!auth && !trustedInternal) return jsonResponse({ success: false, error: "Unauthorized" }, 401, corsHeaders);
@@ -707,7 +711,11 @@ serve(async (req) => {
       const oembedAuthor = await fetchOEmbed(video_url);
       if (oembedAuthor?.author && !await isAdminOrOwnVerifiedAccount(auth.serviceClient, auth.user.id, oembedAuthor.author)) {
         clearTimeout(ladderTimer);
-        return jsonResponse({ success: false, error: "The video must belong to one of your verified Instagram accounts" }, 403, corsHeaders);
+        // Ownership rejection carries the clip's real author handle
+        // (error_code "not_owned") so the submit flow can name the
+        // account instead of showing "could not fetch views" — and can
+        // reject the clip WITHOUT saving it.
+        return jsonResponse({ success: false, error: "The video must belong to one of your verified Instagram accounts", error_code: "not_owned", author: oembedAuthor.author }, 403, corsHeaders);
       }
     }
 
@@ -812,11 +820,17 @@ serve(async (req) => {
 
     if (result && result.views > 0) {
       if (!trustedInternal && auth && !await isAdminOrOwnVerifiedAccount(auth.serviceClient, auth.user.id, result.author)) {
-        return jsonResponse({ success: false, error: "The video must belong to one of your verified Instagram accounts" }, 403, corsHeaders);
+        // Ownership rejection carries the clip's real author handle
+        // (error_code "not_owned") — see the oEmbed pre-check above.
+        return jsonResponse({ success: false, error: "The video must belong to one of your verified Instagram accounts", error_code: "not_owned", author: result.author }, 403, corsHeaders);
       }
       const metricsAssertion = auth ? await signMetricsAssertion({
         userId: auth.user.id,
-        videoUrl: video_url.trim(),
+        // FRAUD-1: bind the assertion to the CANONICAL video identity, so
+        // an assertion minted for one URL spelling cannot verify a variant
+        // spelling of the same video (process-submission verifies against
+        // the same canonical key).
+        videoUrl: canonicalClipKey(video_url, "instagram") ?? video_url.trim(),
         views: result.views,
         likes: result.likes,
         comments: result.comments,

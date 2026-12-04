@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateRequest, hashMetricsAssertion, jsonResponse, verifyMetricsAssertion } from "../_shared/security.ts";
+import { canonicalClipKey } from "../_shared/normalize-clip-url.ts";
 import { calculateAcceptedBudgetChange } from "../_shared/accepted-budget.ts";
 import { fetchProfileBioViaViewsScraper } from "../_shared/scraper-api.ts";
 import { createLogger } from "../_shared/logger.ts";
@@ -161,41 +162,89 @@ Deno.serve(async (req) => {
       log.warn("invalid clip URL rejected", { submission_id, platform: submission.platform });
       return jsonResponse({ error: clipUrlError }, 400, corsHeaders);
     }
+    // FRAUD-1: assertions are bound to the CANONICAL video identity, not
+    // the raw URL spelling — a variant URL (?lang=en, trailing slash,
+    // http, WWW, @Handle case) mints the same key as the original, so a
+    // variant assertion cannot verify against a different row's URL.
     // H-04: the assertion is bound to this submission when it carries a
     // submissionId (verify rejects a bound assertion presented for a
     // different submission). Unbound assertions are still single-use:
     // see the duplicate-URL check below.
+    const clipKey = canonicalClipKey(submission.clip_url, submission.platform);
     const metrics = await verifyMetricsAssertion(metrics_assertion, {
       userId: auth.user.id,
-      videoUrl: submission.clip_url.trim(),
+      videoUrl: clipKey ?? submission.clip_url.trim(),
       submissionId: submission_id,
     });
     if (!metrics) return jsonResponse({ error: "Metrics could not be verified. Please fetch the clip details again." }, 403, corsHeaders);
     const { views, likes, comments, caption, authorUsername } = metrics;
 
-    // H-04 single-use: one (creator, clip URL) may only ever produce ONE
-    // processed row. A replayed assertion for the same video — e.g. two
-    // pending rows for the same clip submitted within the assertion's
-    // 5-minute window — is rejected here even though the per-row guard
-    // (views=0/earnings=0) would pass on the second row. Rejected rows do
-    // not block a later legitimate resubmission of the same URL.
-    // The assertion hash is also persisted on the processed row
+    // FRAUD-2 (defense in depth behind the fetch ownership check and the
+    // one-verified-owner rule): the clip's author handle must belong to
+    // one of the submitter's own verified accounts for this platform.
+    // An assertion minted for someone else's video — e.g. via an admin
+    // fetch, or a stale assertion from before an account changed hands —
+    // cannot be processed here. Admins bypass (they fetch on behalf of
+    // creators through the admin paths). A missing author handle cannot
+    // be checked, so it is allowed through (the fetch functions always
+    // carry it when the provider returned an author).
+    if (typeof authorUsername === "string" && authorUsername) {
+      const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: auth.user.id, _role: "admin" });
+      if (!isAdmin) {
+        const { data: ownedAccounts } = await supabase
+          .from("social_accounts")
+          .select("username")
+          .eq("user_id", auth.user.id)
+          .eq("platform", String(submission.platform ?? "").toLowerCase())
+          .eq("verified", true);
+        const normalizeHandle = (value: string) => value.trim().replace(/^@/, "").toLowerCase();
+        const ownsAuthor = (ownedAccounts ?? []).some(
+          (account: { username: string }) => normalizeHandle(account.username) === normalizeHandle(authorUsername),
+        );
+        if (!ownsAuthor) {
+          log.warn("clip author is not one of the submitter's verified accounts", { submission_id, user_id: auth.user.id, authorUsername });
+          // Ownership rejection carries the clip's real author handle
+          // (error_code "not_owned") so the submit flow can name the
+          // account instead of showing a generic processing failure.
+          return jsonResponse({ error: "The video must belong to one of your verified accounts", error_code: "not_owned", author: authorUsername }, 403, corsHeaders);
+        }
+      }
+    }
+
+    // H-04 single-use, FRAUD-1 global: one VIDEO may only ever produce
+    // ONE processed row — same creator via a URL variant, another creator,
+    // or another campaign. The check is on the canonical clip_key, not
+    // the exact URL string. A replayed assertion for the same video —
+    // e.g. two pending rows for the same clip submitted within the
+    // assertion's 5-minute window — is rejected here even though the
+    // per-row guard (views=0/earnings=0) would pass on the second row.
+    // Rejected rows do not block a later legitimate resubmission of the
+    // same URL. The assertion hash is also persisted on the processed row
     // (submissions.processed_assertion_hash), so a replay of the same
     // assertion string is rejected by hash as well.
     const assertionHash = typeof metrics_assertion === "string"
       ? (await hashMetricsAssertion(metrics_assertion)).slice(0, 16)
       : null;
-    const { data: alreadyProcessed } = await supabase
-      .from("submissions")
-      .select("id")
-      .eq("creator_id", auth.user.id)
-      .eq("clip_url", submission.clip_url.trim())
-      .neq("id", submission_id)
-      .or("status.in.(approved,paid),and(status.eq.pending,views.gt.0)")
-      .limit(1)
-      .maybeSingle();
+    const { data: alreadyProcessed } = clipKey
+      ? await supabase
+        .from("submissions")
+        .select("id")
+        .eq("clip_key", clipKey)
+        .neq("id", submission_id)
+        .or("status.in.(approved,paid),and(status.eq.pending,views.gt.0)")
+        .limit(1)
+        .maybeSingle()
+      : await supabase
+        .from("submissions")
+        .select("id")
+        .eq("creator_id", auth.user.id)
+        .eq("clip_url", submission.clip_url.trim())
+        .neq("id", submission_id)
+        .or("status.in.(approved,paid),and(status.eq.pending,views.gt.0)")
+        .limit(1)
+        .maybeSingle();
     if (alreadyProcessed) {
-      log.warn("duplicate clip replay rejected", { submission_id, user_id: auth.user.id, assertion_hash: assertionHash });
+      log.warn("duplicate clip replay rejected", { submission_id, user_id: auth.user.id, assertion_hash: assertionHash, clip_key: clipKey });
       return jsonResponse({ error: "This clip has already been processed" }, 409, corsHeaders);
     }
     // H-04: reject a replay of the same assertion string by its hash.
@@ -376,25 +425,38 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Submission has already been processed" }, 409, corsHeaders);
     }
 
-    // Send notification to creator about earnings
+    // A-BG-02 (transactional outbox): the notification intent is written
+    // to notification_outbox in the same invocation as the submission
+    // update, instead of a single-attempt HTTP invoke of
+    // create-notification after the commit. If that invoke failed, the
+    // clip was processed and nobody was told, with no retry and no
+    // record. The drainer (drain-notification-outbox, every 15 min via
+    // pg_cron + end of every update-all-views run) delivers the row with
+    // the stable idempotency key below, retries on failure, and dedups
+    // on (user_id, type, related_id) via create-notification. A failed
+    // outbox write must NOT fail the submission itself (same leniency
+    // the old invoke had) — it is logged and the drainer has nothing
+    // to deliver, which is no worse than the old behaviour.
     try {
       const notifTitle = targetStatus === "pending" ? "Clip Submitted!" : "Clip Approved!";
       const notifMessage = targetStatus === "pending"
         ? `Your clip is pending review. Estimated earnings: $${earnings.toFixed(2)} from ${views.toLocaleString()} views on "${campaign.name}".`
         : `Your clip earned $${earnings.toFixed(2)} from ${views.toLocaleString()} views on "${campaign.name}".`;
-      
-      await supabase.functions.invoke("create-notification", {
-        headers: { Authorization: req.headers.get("Authorization") || "" },
-        body: {
-          user_id: submission.creator_id,
-          type: targetStatus === "pending" ? "submission_pending" : "earnings_updated",
-          title: notifTitle,
-          message: notifMessage,
-          related_id: submission_id,
-        },
+      const notifType = targetStatus === "pending" ? "submission_pending" : "earnings_updated";
+      const { error: outboxError } = await supabase.from("notification_outbox").insert({
+        user_id: submission.creator_id,
+        type: notifType,
+        title: notifTitle,
+        message: notifMessage,
+        related_id: submission_id,
+        idempotency_key: `process-submission:${submission_id}:${notifType}`,
+        status: "pending",
       });
+      if (outboxError) {
+        log.warn("failed to queue notification in outbox", { submission_id, detail: outboxError.message });
+      }
     } catch (notifError) {
-      log.warn("failed to send notification", { submission_id, detail: notifError instanceof Error ? notifError.message : "unknown" });
+      log.warn("failed to queue notification", { submission_id, detail: notifError instanceof Error ? notifError.message : "unknown" });
     }
 
     log.info("successfully processed submission", { submission_id, earnings, views });

@@ -13,11 +13,8 @@ const log = createLogger("accounting-handler");
 // accounting_review_final and contain no Postgres internals, so an admin
 // can tell a closed-campaign failure from a budget-exhausted failure.
 const SAFE_RPC_MESSAGES = new Set([
-  "Submission not found",
   "Creator wallet not found",
   "Wallet not found",
-  "Payout not found",
-  "Final submission not found",
   "Invalid action",
   "Only pending clips can be approved",
   "Campaign is closed or paused; pending clips cannot be approved",
@@ -48,12 +45,25 @@ const SAFE_RPC_MESSAGES = new Set([
   "Analytics already reviewed",
   "Cannot reconcile analytics while payout is processing or paid",
   "Insufficient available funds for analytics reconciliation",
+  // Unicorn fraud batch (2026-12-04).
+  "This video has already been approved for payment",
+  "Payment reference is required to mark a payout paid",
+  "This account is already verified by another creator",
+]);
+
+// UNI-D-03: a missing row is a 404, not a 409 — same clean message.
+// These are the RPCs' own not-found messages; the allowlist below still
+// maps every other known application error to 409.
+const NOT_FOUND_RPC_MESSAGES = new Set([
+  "Submission not found",
+  "Payout not found",
+  "Final submission not found",
 ]);
 
 const uuid = z.string().uuid();
 const clipSchema = z.object({ submission_id: uuid, verified_views: z.number().int().positive().safe().optional(), rejection_reason: z.string().max(1000).optional(), reason: z.string().max(1000).optional() });
 const requestSchema = z.object({ user_id: uuid.optional(), amount: z.number().finite().positive(), payout_method: z.enum(['paypal','usdc_solana']), payout_email: z.string().trim().min(1).max(255), campaign_id: uuid.nullish(), discord_username: z.string().max(64).optional() });
-const processSchema = z.object({ payout_id: uuid, action: z.enum(['approve','paid','reject']), admin_notes: z.string().max(1000).optional() });
+const processSchema = z.object({ payout_id: uuid, action: z.enum(['approve','paid','reject']), admin_notes: z.string().max(1000).optional(), payment_reference: z.string().trim().min(1).max(255).optional() });
 // Audit C-04: final review routes through the pending accounting_review_final
 // RPC. Unlike accounting_clip (service_role only), that RPC checks
 // auth.uid() for the admin role itself and is granted to `authenticated`,
@@ -86,7 +96,7 @@ export function accountingHandler(operation: AccountingOperation) {
     args = {p_user:auth.user.id,p_amount:b.amount,p_method:b.payout_method,p_destination:b.payout_email,p_campaign:b.campaign_id ?? null,p_discord:b.discord_username ?? null};
    } else if (operation === 'process') {
     const b = processSchema.parse(body);
-    rpc = 'accounting_process_payout'; args = {p_actor:auth.user.id,p_payout:b.payout_id,p_action:b.action,p_notes:b.admin_notes ?? null};
+    rpc = 'accounting_process_payout'; args = {p_actor:auth.user.id,p_payout:b.payout_id,p_action:b.action,p_notes:b.admin_notes ?? null,p_reference:b.payment_reference ?? null};
    } else if (operation === 'review-final') {
     // The RPC itself requires has_role(auth.uid(), 'admin') OR
     // 'platform_admin' (B-15); check up front so a non-admin gets a clean
@@ -112,6 +122,7 @@ export function accountingHandler(operation: AccountingOperation) {
     log.error("accounting RPC failed", { operation, rpc, code: error.code, detail: error.message, user_id: auth.user.id });
     if (error.code === '23505') return jsonResponse({error:'A payout already exists for this user and campaign.'},409,corsHeaders);
     if (error.message === 'Forbidden') return jsonResponse({error:'Forbidden'},403,corsHeaders);
+    if (NOT_FOUND_RPC_MESSAGES.has(error.message)) return jsonResponse({error:error.message},404,corsHeaders);
     if (SAFE_RPC_MESSAGES.has(error.message)) return jsonResponse({error:error.message},409,corsHeaders);
     return jsonResponse({error:'Accounting operation failed'},409,corsHeaders);
    }

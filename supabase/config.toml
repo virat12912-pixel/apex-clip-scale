@@ -1,5 +1,17 @@
 project_id = "ycvgjzbfsatzymqxbdpr"
 
+# UNI-D-02 / FR-NEW-2: JWT lifetime is 300s (set live via the Management
+# API, GET /config/auth returns jwt_exp 300 — verified 2026-12-04).
+# Recorded here so a future project recreate keeps the same window.
+# Correction 2026-12-04: PostgREST DOES enforce the expiry — a re-test
+# with a token whose exp was decoded from the JWT itself returned 401
+# PGRST303 "JWT expired" 42s past exp. (Wave 2 §5(b) reported 200 at
+# 310s; that reading does not reproduce.) The remaining hole is only the
+# 300s window itself, now closed for submission inserts by the
+# trg_submission_session trigger (see migration 20261204020000).
+[auth]
+jwt_expiry = 300
+
 # Auth pattern (audit H-33): every function below has an EXPLICIT verify_jwt
 # entry — no function may rely on the deploy default.
 #
@@ -92,4 +104,27 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.refresh-views]
+verify_jwt = false
+
+[functions.drain-notification-outbox]
+verify_jwt = false
+
+# Unicorn observability workstream (2026-12-04): verify_jwt = false is
+# DELIBERATE here too — authentication is in code via
+# _shared/scheduler-auth.ts (x-scheduler-token for the pg_cron jobs, or
+# an admin JWT for a manual run). report-frontend-error is public by
+# design (like a Sentry DSN) so errors on the login page still report.
+[functions.health-check]
+verify_jwt = false
+
+[functions.scraper-health-probe]
+verify_jwt = false
+
+[functions.reconcile-ledger]
+verify_jwt = false
+
+[functions.report-frontend-error]
+verify_jwt = false
+
+[functions.backup-database]
 verify_jwt = false

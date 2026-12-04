@@ -107,6 +107,32 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Campaign creation failed" }, 500, corsHeaders);
     }
 
+    // I-DB-11: campaign creation had no audit row (create-campaign is
+    // the only create path — direct inserts are admin-RLS-blocked for
+    // creators and the function is the admin path). The row is written
+    // with the service-role client, which bypasses RLS the same way the
+    // accounting RPCs' inserts do. Non-fatal: a logging failure must
+    // not fail the creation itself.
+    const { error: logError } = await supabase.from("admin_logs").insert({
+      admin_id: auth.user.id,
+      action: "create_campaign",
+      target_type: "campaign",
+      target_id: campaign.id,
+      details: {
+        name: b.name,
+        total_budget: b.total_budget,
+        rate_value: b.rate_value,
+        platforms: b.platforms,
+      },
+    });
+    if (logError) {
+      log.error("create_campaign audit log failed", {
+        user_id: auth.user.id,
+        campaign_id: campaign.id,
+        detail: logError.message,
+      });
+    }
+
     log.info("campaign created", {
       user_id: auth.user.id,
       campaign_id: campaign.id,

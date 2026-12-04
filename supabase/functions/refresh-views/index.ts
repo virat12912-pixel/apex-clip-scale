@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
 
     const { data: submission, error: subError } = await supabase
       .from("submissions")
-      .select("id, clip_url, platform, views, earnings, status")
+      .select("id, clip_url, platform, views, earnings, status, metrics_fetched_at")
       .eq("id", submission_id)
       .maybeSingle();
     if (subError || !submission) {
@@ -130,6 +130,11 @@ Deno.serve(async (req) => {
       }
     };
 
+    // A-BG-04 (monotonicity): capture the fetch start BEFORE the first
+    // attempt. If a newer refresh lands while this fetch is in flight
+    // (stored metrics_fetched_at > fetch start), this result is stale
+    // and must not move views backwards.
+    const fetchStartedAt = new Date();
     let attempt = await fetchMetrics();
     if (!attempt.ok && attempt.retryable) {
       // One retry after a short pause — transient 502s / timeouts under
@@ -157,6 +162,16 @@ Deno.serve(async (req) => {
     // Past the early return above, attempt.ok is true, so metrics is the
     // sibling's JSON body (not an error string).
     const metrics = attempt.metrics as SiblingMetrics;
+    const fetchCompletedAt = new Date();
+    const storedFetchedAt = (submission as unknown as { metrics_fetched_at?: string | null }).metrics_fetched_at;
+    if (storedFetchedAt && !Number.isNaN(new Date(storedFetchedAt).getTime()) &&
+        new Date(storedFetchedAt).getTime() > fetchStartedAt.getTime()) {
+      log.warn("refresh: stale fetch refused", { submission_id, stored_fetched_at: storedFetchedAt });
+      return jsonResponse({
+        error: "A newer refresh already updated this clip. Please try again.",
+        retryable: true,
+      }, 409, corsHeaders);
+    }
 
     // The accounting RPC recomputes earnings and caps against the budget.
     const { data, error } = await supabase.rpc("accounting_clip", {
@@ -171,6 +186,11 @@ Deno.serve(async (req) => {
       log.error("refresh: accounting_clip failed", { submission_id, detail: error.message });
       return jsonResponse({ error: "View refresh failed" }, 409, corsHeaders);
     }
+    // Stamp the freshness time (non-money column; the accounting guard
+    // permits this direct service_role write) and reset the failure count.
+    await supabase.from("submissions").update({
+      metrics_fetched_at: fetchCompletedAt.toISOString(), fetch_failure_count: 0, last_fetch_error: null,
+    }).eq("id", submission_id);
 
     log.info("submission refreshed", {
       submission_id,

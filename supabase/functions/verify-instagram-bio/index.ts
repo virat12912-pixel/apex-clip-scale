@@ -134,7 +134,21 @@ serve(async (req) => {
     const cleanUsername = normalizeInstagramUsername(account.username);
     const cleanCode = account.verification_code.trim();
     if (!/^[A-Za-z0-9._]{1,30}$/.test(cleanUsername)) return jsonResponse({ success: false, error: "Invalid Instagram account" }, 400, corsHeaders);
-    
+    // FRAUD-2: a verified handle belongs to ONE creator. Check before any
+    // bio fetch, so a second creator gets a fast 409 without burning
+    // provider quota. The DB trigger guard_social_verified_unique is the
+    // backstop for the verify race; an existing duplicate row (legacy
+    // test data) is untouched by this check.
+    const { data: alreadyVerified } = await auth.serviceClient
+      .from("social_accounts")
+      .select("id")
+      .eq("platform", "instagram")
+      .ilike("username", cleanUsername)
+      .eq("verified", true)
+      .neq("user_id", auth.user.id)
+      .limit(1)
+      .maybeSingle();
+    if (alreadyVerified) return jsonResponse({ success: false, error: "This account is already verified by another creator" }, 409, corsHeaders);
     console.log('Verifying Instagram bio for:', cleanUsername);
 
     // Check the verification code against EACH method's bio in order.
@@ -201,6 +215,12 @@ serve(async (req) => {
         .maybeSingle();
       if (markError || !marked) {
         console.error("Failed to mark social account verified:", markError);
+        // FRAUD-2 race: another creator verified this handle between the
+        // pre-check above and this UPDATE — the DB trigger
+        // guard_social_verified_unique blocked it. Report the same 409.
+        if (markError?.message?.includes("already verified by another creator")) {
+          return jsonResponse({ success: false, error: "This account is already verified by another creator" }, 409, corsHeaders);
+        }
         return new Response(
           JSON.stringify({ success: false, error: "Verification succeeded but could not be recorded. Please try again." }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },

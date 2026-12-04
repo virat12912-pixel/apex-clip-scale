@@ -8,6 +8,11 @@ interface CreateNotificationRequest {
   title: string;
   message: string;
   related_id?: string;
+  // A-BG-02: stable dedup key for one logical notification. When present
+  // the insert is an upsert on the key, so a retried invoke (e.g. the
+  // outbox drainer retrying after a timeout) returns the existing row
+  // instead of inserting a duplicate.
+  idempotency_key?: string;
 }
 
 Deno.serve(async (req) => {
@@ -31,6 +36,9 @@ Deno.serve(async (req) => {
 
     const body = await req.json() as CreateNotificationRequest;
     const { user_id, type, title, message, related_id } = body;
+    const idempotencyKey = typeof body.idempotency_key === "string" && body.idempotency_key.length > 0
+      ? body.idempotency_key.slice(0, 128)
+      : null;
 
     if (typeof user_id !== "string" || typeof type !== "string" || typeof title !== "string" || typeof message !== "string" ||
         title.length < 1 || title.length > 160 || message.length < 1 || message.length > 2000 ||
@@ -101,28 +109,67 @@ Deno.serve(async (req) => {
 
     console.log(`Creating notification for user ${user_id}: ${type} - ${title}`);
 
-    const { data, error } = await supabase
-      .from("notifications")
-      .insert({
-        user_id,
-        type,
-        title,
-        message,
-        related_id: related_id || null,
-        read: false,
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Failed to create notification:", error);
-      return jsonResponse({ error: "Unable to create notification" }, 500, corsHeaders);
+    // A-BG-02: with an idempotency key the insert is a no-op when the key
+    // already exists (retried invoke / retried drain) — return the
+    // existing row with deduped:true instead of a second notification.
+    // Without a key the behaviour is unchanged (plain insert).
+    const row = {
+      user_id,
+      type,
+      title,
+      message,
+      related_id: related_id || null,
+      read: false,
+      ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+    };
+    let data: Record<string, unknown> | null = null;
+    let deduped = false;
+    if (idempotencyKey) {
+      // Fast path: the key already delivered — return the existing row.
+      const { data: existing } = await supabase
+        .from("notifications").select("*").eq("idempotency_key", idempotencyKey).maybeSingle();
+      if (existing) {
+        data = existing as unknown as Record<string, unknown>;
+        deduped = true;
+      } else {
+        const { data: inserted, error } = await supabase
+          .from("notifications").insert(row).select().single();
+        if (error) {
+          // Lost a race with a concurrent identical invoke: the unique
+          // index rejected the second insert — read back the winner.
+          if ((error as { code?: string }).code === "23505") {
+            const { data: winner } = await supabase
+              .from("notifications").select("*").eq("idempotency_key", idempotencyKey).maybeSingle();
+            if (winner) {
+              data = winner as unknown as Record<string, unknown>;
+              deduped = true;
+            }
+          }
+          if (!data) {
+            console.error("Failed to create notification:", error);
+            return jsonResponse({ error: "Unable to create notification" }, 500, corsHeaders);
+          }
+        } else {
+          data = inserted as unknown as Record<string, unknown>;
+        }
+      }
+    } else {
+      const { data: inserted, error } = await supabase
+        .from("notifications")
+        .insert(row)
+        .select()
+        .single();
+      if (error) {
+        console.error("Failed to create notification:", error);
+        return jsonResponse({ error: "Unable to create notification" }, 500, corsHeaders);
+      }
+      data = inserted as unknown as Record<string, unknown>;
     }
 
     console.log(`Notification created: ${data.id}`);
 
     return new Response(
-      JSON.stringify({ success: true, notification: data }),
+      JSON.stringify({ success: true, notification: data, ...(deduped ? { deduped: true } : {}) }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: unknown) {

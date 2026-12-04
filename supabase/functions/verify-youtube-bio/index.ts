@@ -97,7 +97,22 @@ serve(async (req) => {
       const urlMatch = cleanUsername.match(/(?:youtube\.com\/(?:c\/|channel\/|user\/|@))([^/\s]+)/);
       if (urlMatch) cleanUsername = urlMatch[1];
     }
-
+    // FRAUD-2: a verified handle belongs to ONE creator. Check before any
+    // description fetch, so a second creator gets a fast 409 without
+    // burning provider quota. The DB trigger
+    // guard_social_verified_unique is the backstop for the verify race;
+    // an existing duplicate row (legacy test data) is untouched by this
+    // check.
+    const { data: alreadyVerified } = await auth.serviceClient
+      .from("social_accounts")
+      .select("id")
+      .eq("platform", "youtube")
+      .ilike("username", cleanUsername)
+      .eq("verified", true)
+      .neq("user_id", auth.user.id)
+      .limit(1)
+      .maybeSingle();
+    if (alreadyVerified) return jsonResponse({ success: false, error: "This account is already verified by another creator" }, 409, corsHeaders);
     console.log("Verifying YouTube channel for:", cleanUsername);
 
     // Check the verification code against EACH method's description in
@@ -153,6 +168,12 @@ serve(async (req) => {
         .maybeSingle();
       if (markError || !marked) {
         console.error("Failed to mark social account verified:", markError);
+        // FRAUD-2 race: another creator verified this handle between the
+        // pre-check above and this UPDATE — the DB trigger
+        // guard_social_verified_unique blocked it. Report the same 409.
+        if (markError?.message?.includes("already verified by another creator")) {
+          return jsonResponse({ success: false, error: "This account is already verified by another creator" }, 409, corsHeaders);
+        }
         return new Response(
           JSON.stringify({ success: false, error: "Verification succeeded but could not be recorded. Please try again." }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
