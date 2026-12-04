@@ -61,6 +61,31 @@ async function fetchViaYouTubeApi(videoId: string): Promise<{ views: number; lik
   }
 }
 
+// FIX (2026-12-04): resolve a channel's @handle (customUrl) via the
+// YouTube Data API. The scraper rung returns the channel TITLE as
+// author, so ownerIds from the scraper path are [channelId, title] —
+// the title never matches a verified handle ("Verdict Stories" vs
+// "verdictstories-f1g"). The handle is what the ownership check
+// compares against, so it must be resolved and added to ownerIds.
+// Returns null when the key is missing, the channel has no custom
+// URL, or the lookup fails — never throws.
+async function fetchChannelHandle(channelId: string): Promise<string | null> {
+  try {
+    const apiKey = Deno.env.get("YOUTUBE_API_KEY");
+    if (!apiKey) return null;
+    const apiUrl = `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${channelId}&key=${apiKey}`;
+    const response = await fetch(apiUrl, { method: "GET", signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const snippet = data.items?.[0]?.snippet;
+    const customUrl = typeof snippet?.customUrl === "string" ? snippet.customUrl : null;
+    return customUrl && customUrl.startsWith("@") ? customUrl : null;
+  } catch (error) {
+    console.error("YouTube channel handle lookup error:", error);
+    return null;
+  }
+}
+
 serve(async (req) => {
   const corsHeaders = corsHeadersForRequest(req);
   if (req.method === "OPTIONS") {
@@ -159,6 +184,30 @@ serve(async (req) => {
       null as YouTubeStats | "not_found" | null,
     );
     const result: YouTubeStats | null = outcome === "not_found" ? null : outcome;
+
+    // FIX (2026-12-04): the scraper-first ladder returns the channel
+    // TITLE as author, so ownerIds from the winning scraper rung are
+    // [channelId, title] — the title never matches a verified handle
+    // ("Verdict Stories" vs "verdictstories-f1g") and a clip from a
+    // verified channel was rejected as "not owned". Enrich ownerIds
+    // with the channel's @handle before the ownership check: prefer
+    // the handle from the parallel Data API rung (already in flight),
+    // else look it up with channels.list. Bounded (5s each) so a slow
+    // lookup cannot stall the submit; skipped on the cron path, which
+    // has no user to check ownership for.
+    if (auth && !trustedInternal && result && result.views > 0 && !result.ownerIds.some((id) => id.startsWith("@"))) {
+      const channelId = result.ownerIds.find((id) => /^UC[\w-]{22}$/.test(id)) ?? result.ownerIds[0];
+      let handle: string | null | undefined;
+      const viaApi = await withDeadline(ytP, 5_000, null);
+      if (viaApi && viaApi !== "not_found") {
+        handle = viaApi.ownerIds.find((id) => id.startsWith("@"));
+      }
+      if (!handle && channelId) handle = await fetchChannelHandle(channelId);
+      if (handle) {
+        result.ownerIds.push(handle);
+        console.log("YouTube ownership: enriched ownerIds with channel handle", { videoId, handle });
+      }
+    }
 
     if (result && result.views > 0) {
       if (!trustedInternal && auth && !await isAdminOrOwnVerifiedChannel(auth.serviceClient, auth.user.id, result.ownerIds)) {

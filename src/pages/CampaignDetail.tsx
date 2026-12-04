@@ -25,8 +25,11 @@ import {
   Play,
   Trophy,
   BarChart3,
-  Pencil
+  Pencil,
+  ChevronDown,
+  Loader2
 } from "lucide-react";
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/input";
@@ -46,7 +49,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useCampaign, useUpdateCampaign } from "@/hooks/useCampaigns";
-import { useCreateSubmission, useCampaignSubmissions, type SubmitStage } from "@/hooks/useSubmissions";
+import { useCreateSubmission, useCampaignSubmissions } from "@/hooks/useSubmissions";
 import { useDeleteCampaign } from "@/hooks/useCampaignActions";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,7 +61,7 @@ import { formatCompactNumber } from "@/lib/formatNumber";
 import { approveWithViews, type ApproveStage } from "@/lib/approveWithViews";
 import { formatSubmitSummary } from "@/lib/submitMessages";
 import { Database } from "@/integrations/supabase/types";
-import { validateClipUrl, SocialPlatform } from "@/lib/urlValidation";
+import { validateClipUrl, isValidSocialUrl, SocialPlatform } from "@/lib/urlValidation";
 
 type PlatformType = Database["public"]["Enums"]["platform_type"];
 
@@ -67,6 +70,18 @@ const platformIcons: Record<string, React.ReactNode> = {
   instagram: <Camera className="h-4 w-4" />,
   youtube: <Play className="h-4 w-4" />,
 };
+
+// FIX (2026-12-04): identify a clip link's platform from the URL
+// itself, so the submit form can follow a pasted link instead of
+// forcing the user to re-paste after switching platforms by hand.
+function detectPlatformFromUrl(url: string): SocialPlatform | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (isValidSocialUrl(trimmed, "youtube")) return "youtube";
+  if (isValidSocialUrl(trimmed, "instagram")) return "instagram";
+  if (isValidSocialUrl(trimmed, "tiktok")) return "tiktok";
+  return null;
+}
 
 const CampaignDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -88,24 +103,16 @@ const CampaignDetail = () => {
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   // F-20: per-clip progress while submitting, and the per-clip outcome
   // list afterwards (one bad clip no longer fails the whole batch).
-  // B-CRIT-01: the progress also carries the live stage + elapsed time,
-  // so a slow views fetch never looks like a frozen form again.
-  // U-HIGH-05: `attempt` ("1/2") surfaces the fetch retry the hook
-  // reports via onStage, so a second attempt reads as progress, not a hang.
-  const [submitProgress, setSubmitProgress] = useState<{ done: number; total: number; stage: SubmitStage; startedAt: number; attempt?: string } | null>(null);
-  const [submitElapsed, setSubmitElapsed] = useState(0);
+  // FIX (2026-12-04, fix 5): the live stage / elapsed / per-clip
+  // progress UI is REMOVED — no status card, no counters, no elapsed
+  // seconds on screen. While submitting the button shows only a spinner
+  // + "Submitting…"; the per-clip outcome list below still shows the
+  // result when it finishes. Progress detail lives in backend logs.
   const [submitResults, setSubmitResults] = useState<import("@/hooks/useSubmissions").ClipSubmitResult[] | null>(null);
-
-  // B-CRIT-01: tick the elapsed timer while a submit is in flight.
-  useEffect(() => {
-    if (!submitProgress) return;
-    const startedAt = submitProgress.startedAt;
-    setSubmitElapsed(0);
-    const timer = window.setInterval(() => {
-      setSubmitElapsed(Math.floor((Date.now() - startedAt) / 1000));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [submitProgress]);
+  // FIX (2026-12-04, "too much in one page"): the Campaign Rules list
+  // is collapsed by default — the info stays one tap away, but it no
+  // longer fills the page on load.
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   // H-24: default the platform to the campaign's first platform once it
   // loads — hardcoding TikTok validated YouTube-only campaigns against
@@ -155,14 +162,35 @@ const CampaignDetail = () => {
     const newUrls = [...clipUrls];
     newUrls[index] = value;
     setClipUrls(newUrls);
-    
+
+    // FIX (2026-12-04): auto-detect the platform from a pasted URL. A
+    // YouTube link pasted while Instagram is selected switches the form
+    // to YouTube (when the campaign accepts it) instead of forcing the
+    // user to cut and re-paste the link after switching by hand.
+    let effectivePlatform = selectedPlatform;
+    const detected = detectPlatformFromUrl(value);
+    if (detected && detected !== selectedPlatform && campaign?.platforms?.includes(detected)) {
+      effectivePlatform = detected;
+      setSelectedPlatform(detected);
+    }
+
     const newErrors = [...urlErrors];
     if (value.trim()) {
-      newErrors[index] = validateClipUrl(value, selectedPlatform as SocialPlatform);
+      newErrors[index] = validateClipUrl(value, effectivePlatform as SocialPlatform);
     } else {
       newErrors[index] = null;
     }
     setUrlErrors(newErrors);
+  };
+
+  // FIX (2026-12-04): switching platform keeps the entered URLs and
+  // re-validates them for the new platform. The old code only stored
+  // errors on keystroke, so after switching from Instagram to YouTube a
+  // valid YouTube link still showed the stale "Invalid Instagram URL"
+  // error until the user re-typed it.
+  const handlePlatformChange = (platform: PlatformType) => {
+    setSelectedPlatform(platform);
+    setUrlErrors(clipUrls.map((url) => (url.trim() ? validateClipUrl(url, platform as SocialPlatform) : null)));
   };
 
   const handleSubmit = async () => {
@@ -208,7 +236,6 @@ const CampaignDetail = () => {
     }
 
     setSubmitResults(null);
-    setSubmitProgress({ done: 0, total: validUrls.length, stage: "saving", startedAt: Date.now() });
     try {
       const result = await createSubmission.mutateAsync({
         submissions: validUrls.map(url => ({
@@ -221,24 +248,9 @@ const CampaignDetail = () => {
           username: a.username,
           verified: a.verified,
         })),
-        onProgress: (done, total) => setSubmitProgress((prev) => (prev ? { ...prev, done, total } : { done, total, stage: "processing", startedAt: Date.now() })),
-        // B-CRIT-01: live stage updates — the button and the progress
-        // line below show what is happening and for how long, and the
-        // mutation always resolves with per-clip results (a timeout is
-        // a recorded outcome, not a hang), so the form always unlocks.
-        // U-HIGH-05: the hook reports the fetch retry in the clipUrl
-        // ("… (attempt 1/2)"); surface it so a retry reads as progress.
-        onStage: (stage, done, total, clipUrl) => setSubmitProgress((prev) => ({
-          done,
-          total,
-          stage,
-          startedAt: prev?.startedAt ?? Date.now(),
-          // The attempt only means something while fetching views; drop
-          // it when the stage moves on so it never reads stale.
-          attempt: stage === "fetching_views"
-            ? (clipUrl?.match(/\(attempt (\d+\/\d+)\)/)?.[1] ?? prev?.attempt)
-            : undefined,
-        })),
+        // FIX (2026-12-04, fix 5): no onProgress/onStage callbacks —
+        // progress detail stays in backend logs; the user sees only the
+        // loading button until the per-clip results land below.
       });
 
       // F-20: show the per-clip outcome — submitted / failed (with the
@@ -264,23 +276,6 @@ const CampaignDetail = () => {
         description: mapErrorToUserMessage(error),
         variant: "destructive",
       });
-    } finally {
-      setSubmitProgress(null);
-    }
-  };
-
-  const submitStageLabel = (stage: SubmitStage): string => {
-    switch (stage) {
-      case "saving":
-        return "Saving your clip…";
-      case "fetching_views":
-        return `Checking clip views on ${selectedPlatform}…`;
-      case "checking_requirements":
-        return "Checking campaign requirements…";
-      case "processing":
-        return "Processing your clip…";
-      case "done":
-        return "Done";
     }
   };
 
@@ -622,9 +617,12 @@ const CampaignDetail = () => {
         <div className="lg:col-span-2 space-y-6 min-w-0">
           {/* Header */}
           <div className="p-6 rounded-2xl bg-card/50 border border-border/30 hover:border-primary/15 hover:shadow-lg transition-all duration-300">
-            {/* Campaign Image — B-LOW-01: a stored URL that fails to
-                load renders a placeholder instead of a broken grey block. */}
-            <div className="w-full h-48 rounded-lg overflow-hidden mb-4">
+            {/* Campaign Image — FIX (2026-12-04, "too much in one
+                page"): shrunk from h-48 so the submit action is visible
+                without scrolling past a giant banner. B-LOW-01: a stored
+                URL that fails to load renders a placeholder instead of
+                a broken grey block. */}
+            <div className="w-full h-28 rounded-lg overflow-hidden mb-4">
               <CampaignImage imageUrl={campaign.image_url} name={campaign.name} className="w-full h-full" />
             </div>
 
@@ -659,29 +657,24 @@ const CampaignDetail = () => {
               </div>
             )}
 
-            {/* Description */}
-            <div className="mb-6 min-w-0">
-              <h3 className="font-display font-bold mb-2">Description</h3>
-              <p className="text-muted-foreground break-words">
-                {campaign.description || "No description provided"}
-              </p>
-            </div>
+            {/* FIX (2026-12-04): the Description and Requirements
+                sections are removed — they showed an empty description
+                and junk requirements text (campaign G: "Requirements: U").
+                The Campaign Rules & Guidelines block below still shows
+                the real rules. */}
 
-            {/* Requirements */}
-            {campaign.requirements && (
-              <div className="p-4 rounded-lg bg-secondary/50 border border-border">
-                <h3 className="font-semibold mb-2">Requirements</h3>
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">
-                  {campaign.requirements}
-                </p>
-              </div>
-            )}
-
-            {/* B-LOW-02: the campaign rules/guidelines creators must
-                follow — the detail page previously showed no rules at
-                all, so a creator could not tell what content is allowed. */}
-            <div className="p-4 rounded-lg bg-secondary/50 border border-border mt-4">
-              <h3 className="font-semibold mb-3">Campaign Rules &amp; Guidelines</h3>
+            {/* FIX (2026-12-04, "too much in one page"): the campaign
+                rules are collapsed by default — the full list is one tap
+                away, but it no longer fills the page on load. The page
+                centres on the interactive core: Submit Clips,
+                Leaderboard, and the key stats. */}
+            <Collapsible open={rulesOpen} onOpenChange={setRulesOpen} className="mt-4">
+              <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 p-3 rounded-lg bg-secondary/50 border border-border text-sm font-medium hover:bg-secondary/80 transition-colors">
+                <span>Campaign rules</span>
+                <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${rulesOpen ? "rotate-180" : ""}`} />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+            <div className="p-4 rounded-lg bg-secondary/50 border border-border mt-2">
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li className="flex gap-2">
                   <span className="text-foreground font-medium shrink-0">Platforms:</span>
@@ -736,6 +729,8 @@ const CampaignDetail = () => {
                 )}
               </ul>
             </div>
+              </CollapsibleContent>
+            </Collapsible>
           </div>
 
           {/* H-25: paused / budget-exhausted notices live ABOVE the tabs.
@@ -826,7 +821,7 @@ const CampaignDetail = () => {
                         {campaign.platforms?.map((platform) => (
                           <button
                             key={platform}
-                            onClick={() => setSelectedPlatform(platform)}
+                            onClick={() => handlePlatformChange(platform)}
                             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
                               selectedPlatform === platform
                                 ? "bg-primary text-primary-foreground glow-primary-sm"
@@ -927,27 +922,9 @@ const CampaignDetail = () => {
                       {isVerificationRequired && !hasVerifiedSocialAccount
                         ? "Verification Required"
                         : createSubmission.isPending
-                        ? submitProgress
-                          ? `${submitStageLabel(submitProgress.stage)} Clip ${submitProgress.done + 1} of ${submitProgress.total}${submitProgress.attempt ? ` · attempt ${submitProgress.attempt}` : ""} · ${submitElapsed}s`
-                          : "Submitting..."
+                        ? (<span className="inline-flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Submitting…</span>)
                         : "Submit Clips"}
                     </Button>
-
-                    {/* B-CRIT-01: live progress while submitting — stage,
-                        clip, and elapsed time, plus the reassurance that
-                        the clip is already saved if the check runs long. */}
-                    {submitProgress && (
-                      <div className="p-3 rounded-lg bg-secondary/50 border border-border text-sm space-y-1 min-w-0" role="status">
-                        <p className="font-medium break-words">
-                          {submitStageLabel(submitProgress.stage)} Clip {submitProgress.done + 1} of {submitProgress.total}{submitProgress.attempt ? ` · attempt ${submitProgress.attempt}` : ""} · {submitElapsed}s elapsed
-                        </p>
-                        <p className="text-xs text-muted-foreground break-words">
-                          {submitElapsed >= 45
-                            ? "This is taking longer than usual — your clip is already saved, so you can safely wait or come back and reprocess it from My Submissions."
-                            : "Fetching view counts from the platform can take up to a minute."}
-                        </p>
-                      </div>
-                    )}
 
                     {/* F-20: per-clip outcome of the last batch submit. */}
                     {submitResults && submitResults.length > 0 && (
@@ -1160,39 +1137,27 @@ const CampaignDetail = () => {
                   <div className="font-semibold">{submissions?.length || 0}</div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Budget */}
-          <div className="p-6 rounded-2xl bg-card/50 border border-border/30">
-            <h3 className="font-display font-bold mb-4">Budget</h3>
-
-            <div className="space-y-4">
-              <div>
+              {/* FIX (2026-12-04, "too much in one page"): the separate
+                  Budget card is folded into this stats card — one compact
+                  sidebar card instead of two stacked cards. */}
+              <div className="border-t border-border/50 pt-4">
                 <div className="flex flex-wrap justify-between gap-x-2 text-sm mb-2">
-                  <span className="text-muted-foreground">Used</span>
+                  <span className="text-muted-foreground">Budget used</span>
                   <span className="font-medium break-words">
                     ${Number(campaign.spent_budget).toFixed(2)} / ${Number(campaign.total_budget).toFixed(2)}
                   </span>
                 </div>
                 <div className="h-3 bg-background rounded-full overflow-hidden">
-                  <div 
+                  <div
                     className={`h-full rounded-full transition-all ${
                       isBudgetExhausted ? "bg-red-500" : "bg-gradient-primary"
                     }`}
                     style={{ width: `${displayBudgetUsagePercent}%` }}
                   />
                 </div>
-              </div>
-
-              <div className={`p-4 rounded-lg border ${
-                isBudgetExhausted 
-                  ? "bg-red-500/10 border-red-500/20" 
-                  : "bg-primary/10 border-primary/20"
-              }`}>
-                <div className="text-sm text-muted-foreground">Remaining</div>
-                <div className={`text-2xl font-bold ${isBudgetExhausted ? "text-red-500" : "text-primary"}`}>
-                  ${budgetRemaining.toFixed(2)}
+                <div className="text-sm text-muted-foreground mt-2">
+                  Remaining: <span className={`font-semibold ${isBudgetExhausted ? "text-red-500" : "text-primary"}`}>${budgetRemaining.toFixed(2)}</span>
                 </div>
               </div>
             </div>
