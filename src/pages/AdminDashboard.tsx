@@ -1,5 +1,6 @@
 import { AppLayout } from "@/components/app/AppLayout";
 import { useAdminStats, useAdminDashboardStats } from "@/hooks/useStats";
+import { usePlatformAnalytics } from "@/hooks/useCampaignAnalytics";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { 
