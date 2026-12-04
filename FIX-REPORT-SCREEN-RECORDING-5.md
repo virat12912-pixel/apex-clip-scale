@@ -126,7 +126,13 @@ loading button) is owed by the browser session.
 
 ## Deploy
 
-- GitHub push: (commit SHA recorded in the deploy message).
-- Lovable `deploy_project` 232a5a50-4930-4907-8d6d-1aad97fdd5e5 (no credits).
+- GitHub push: commit `332ac134ed56c9a65c87ff3e238d3d2e5a65f12f` on main
+  (4 files: CampaignDetail.tsx, fetch-youtube-views/index.ts, migration
+  20261204130000_fix_username_case.sql, this report).
+- Lovable `deploy_project` 232a5a50-4930-4907-8d6d-1aad97fdd5e5 (no credits),
+  deployment `e2512cf6-1865-50e1-a950-67c141acdfa1`.
 - Live bundle verified on amplifyclipping.lovable.app: `index-D9xqEYAL.js`,
-  md5 `107bc10896348d4a37afdc950b7b545e`, byte-identical to the local build.
+  md5 `107bc10896348d4a37afdc950b7b545e`, byte-identical to the local build
+  (1,465,085 bytes). Live bundle strings confirmed: "Campaign rules" present,
+  "Submitting" present, "Saving your clip" / "Fetching view counts from the
+  platform" / "Checking clip views on" all absent (0 occurrences).
