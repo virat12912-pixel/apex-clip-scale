@@ -11,7 +11,10 @@ function readSql(name: string): string {
 }
 
 describe("accounting SQL fixes (B-05, B-15)", () => {
-  const pending = readSql("pending-migrations/20261108020000_atomic_accounting.sql");
+  // A-ARCH-07 (2026-12-04): the accounting migration was moved from
+  // supabase/pending-migrations/ into supabase/migrations/ (applied
+  // live; content unchanged).
+  const pending = readSql("migrations/20261108020000_atomic_accounting.sql");
 
   it("reconciles spent_budget through one helper used by all three RPCs", () => {
     assert.match(

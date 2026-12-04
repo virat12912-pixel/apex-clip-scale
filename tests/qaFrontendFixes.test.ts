@@ -51,6 +51,25 @@ describe("duplicate submission error (B-MED-01)", () => {
       !mapErrorToUserMessage({ message: 'duplicate key value violates unique constraint "x"' }).includes("constraint"),
     );
   });
+
+  // FR-NEW-5: a duplicate final names the final, not the clip, and
+  // never leaks the constraint name.
+  it("maps a duplicate final submission to a clean message", () => {
+    assert.equal(
+      mapErrorToUserMessage({
+        code: "23505",
+        message:
+          'duplicate key value violates unique constraint "final_submissions_user_id_campaign_id_key"',
+      }),
+      "This final was already submitted.",
+    );
+    assert.ok(
+      !mapErrorToUserMessage({
+        message:
+          'duplicate key value violates unique constraint "final_submissions_user_id_campaign_id_key"',
+      }).includes("constraint"),
+    );
+  });
 });
 
 describe("campaign image URL resolution (B-LOW-01)", () => {

@@ -42,9 +42,11 @@ with the affected creators/admins which payout row is real; void the
 rest — do not delete rows blindly). Re-run the checks until both are
 empty, then proceed.
 
-## (c) Apply the pending accounting migration
+## (c) Apply the pending accounting migration — DONE 2026-12-03, do not re-apply
 
-File: `supabase/pending-migrations/20261108020000_atomic_accounting.sql`
+File: `supabase/migrations/20261108020000_atomic_accounting.sql`
+(moved here from `supabase/pending-migrations/` on 2026-12-04, A-ARCH-07;
+content unchanged).
 
 It defines `accounting_clip`, `accounting_request_payout`,
 `accounting_process_payout`, `accounting_review_final`, the
@@ -54,7 +56,9 @@ Either:
 - **Dashboard:** paste the file contents into the SQL editor and run
   it, or
 - **CLI:** move it into `supabase/migrations/` and run
-  `supabase db push` (linked to project `htkcortbngtlkjkmgbca`).
+  `supabase db push` (linked to project `ycvgjzbfsatzymqxbdpr`).
+  (Already done — the file is applied live; see
+  `supabase/migrations/README.md`. Do not push it again.)
 
 If it errors on the preflight indexes, go back to (b) — do not edit
 the migration to drop the indexes.
@@ -108,7 +112,7 @@ do not deploy functions or approve anything.
 ## (g) Deploy the Edge Functions
 
 ```sh
-supabase link --project-ref htkcortbngtlkjkmgbca
+supabase link --project-ref ycvgjzbfsatzymqxbdpr
 supabase functions deploy
 ```
 

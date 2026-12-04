@@ -5,16 +5,20 @@ admins review and pay out. React 18 + Vite 5 + Tailwind + shadcn/Radix
 frontend, Supabase (Postgres + Auth + Storage) backend, 17 Deno Edge
 Functions.
 
-> **Status: not launch-safe.** See the audit report
-> (`~/workspace/your_files/apex-clip-scale-audit.md`, 2026-11-21) and
-> `docs/DEPLOY_CHECKLIST.md` — the atomic-accounting migration is still
-> unapplied, so the money paths are broken until the checklist is done.
-> Do not put real money through the current deploy.
+> **Status: live on the new backend.** The site runs against Supabase
+> project `ycvgjzbfsatzymqxbdpr` (Tokyo, see below) and the
+> atomic-accounting migration is applied live
+> (`supabase/migrations/20261204040000_unicorn_observability_db.sql`
+> and the moved `20261108020000_atomic_accounting.sql` — see
+> `supabase/migrations/README.md`). The old audit warning above was
+> written when the migration was still pending; it no longer applies.
+> The deploy checklist (`docs/DEPLOY_CHECKLIST.md`) is kept as the
+> record of what was verified, not as open work.
 
 ## Environments
 
 There is currently **one environment: production**. One Supabase project
-(`htkcortbngtlkjkmgbca`), one deployed frontend, no staging project.
+(`ycvgjzbfsatzymqxbdpr`, ap-northeast-1 / Tokyo), one deployed frontend, no staging project.
 If you need to test a money flow before it touches production, create a
 separate Supabase project first and point a local `.env` at it — never
 test against production data.
@@ -66,13 +70,24 @@ Requires the [Supabase CLI](https://supabase.com/docs/guides/cli)
 logged in and linked to the project:
 
 ```sh
-supabase link --project-ref htkcortbngtlkjkmgbca
+supabase link --project-ref ycvgjzbfsatzymqxbdpr
 supabase functions deploy <function-name>   # e.g. update-all-views
 supabase functions deploy                  # deploy all functions
 ```
 
 Secrets are set in the Supabase dashboard
 (Project Settings → Edge Functions → Secrets), **never** in the repo.
+
+> **CI does not gate what is live (A-OBS-06).** GitHub Actions runs
+> lint + tests + the edge-function auth check
+> (`scripts/check-edge-auth.mjs`) on every push, and it must stay
+> green — but Lovable publishes the site from its own build, outside
+> CI. A green CI run does not mean the live site has the change, and a
+> red CI run does not stop a Lovable publish. After pushing, always
+> confirm the live bundle changed (the Lovable deployment id + the
+> `index-*.js` hash served by `https://amplifyclipping.lovable.app`)
+> before telling anyone the fix is live. Do not rewire Lovable to gate
+> on CI; that is a product decision, not a code fix.
 See `docs/SECRETS.md` for the full inventory, including which secret
 each function needs and what breaks when one is missing.
 
@@ -110,9 +125,10 @@ submissions, recomputes earnings, and reverses below-threshold clips.
 ## Project layout
 
 - `src/` — React frontend (pages, components, hooks)
-- `supabase/migrations/` — applied migrations
-- `supabase/pending-migrations/` — staged, **not yet applied**
-  (notably `20261108020000_atomic_accounting.sql`)
+- `supabase/migrations/` — applied migrations (see
+  `supabase/migrations/README.md` for the applied-live record; the
+  former `supabase/pending-migrations/` files were moved here on
+  2026-12-04, content unchanged)
 - `supabase/functions/` — Deno Edge Functions (`_shared/` holds the
   shared auth/accounting helpers)
 - `supabase/deno.json` — import map pinning function dependency versions
