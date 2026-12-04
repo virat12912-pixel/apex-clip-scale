@@ -1,0 +1,44 @@
+{
+  "new": {
+    "Y2": "d5826a6b-0679-4726-9560-833667cac6cd",
+    "X_after_approve_status": 409,
+    "ZERO_SUB": "26b7da40-60a4-4c0b-9cbb-eed8e9aa7ee4",
+    "RACE1": "dcc80b0a-c0d7-40b0-94cb-4492cb3199bb",
+    "RACE2": "e34ce10f-3e5b-4072-a397-77f22d820c32",
+    "FINAL_A": "dd7ed9ad-cced-42eb-aa01-db9a25d6c6fd",
+    "PAYOUT_A": "5aee3ea8-1c29-4994-9114-3a737a3786b4",
+    "S8_SIGNUP_429s": 0,
+    "S8_VERIFY": {
+      "statuses": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        400
+      ],
+      "n429": 0
+    },
+    "SPIKE_SUB": "b44a38f0-1dc8-4408-9a50-5ef340a9b0a3",
+    "ADMIN_LOG_ACTIONS": [
+      "approve_submission",
+      "ban_user",
+      "change_role",
+      "delete_submission",
+      "ent_db_fabricated_probe",
+      "process_payout_approve",
+      "process_payout_paid",
+      "process_payout_reject",
+      "reject_submission",
+      "review_final_approve",
+      "unban_user",
+      "verify_payment"
+    ]
+  }
+}

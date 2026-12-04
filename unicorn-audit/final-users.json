@@ -1,0 +1,892 @@
+[
+ {
+  "email": "admin@infernosmm.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "apexclippingg@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "bhavishyabehal18@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "bhavyagupta294@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "bidavik605@netoiu.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "brandy.dante8153@carpkingdom.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "businessapexclipping@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "clipgen18@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "creativetechno240@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "danishbehal48@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-db-admin-7f31@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-db-creator-7f31@example.com",
+  "uid": "e3a4ef50-75a8-47ca-a05b-21a5dfa74b75",
+  "accepted": "20.00",
+  "pending": "10.00",
+  "locked": "0.00",
+  "paid": "10.00",
+  "wallet_total": "20.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-db-creator2-7f31@example.com",
+  "uid": "476ca311-63bf-47d3-b474-5425e2163c04",
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-fail-admin-20261203@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-fail-creator-20261203@example.com",
+  "uid": "256fcebc-a9c7-4ff2-a066-2aa015241641",
+  "accepted": "251.00",
+  "pending": "231.00",
+  "locked": "10.00",
+  "paid": "10.00",
+  "wallet_total": "251.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-fail-creator2-20261203@example.com",
+  "uid": "246db29b-70e5-43a6-83d9-04eb7ed5da25",
+  "accepted": "15.00",
+  "pending": "15.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "15.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-fail-creator3-20261203@example.com",
+  "uid": "d2d5b08d-4b56-4fed-8741-d81743b271e6",
+  "accepted": "10.00",
+  "pending": "0.00",
+  "locked": "10.00",
+  "paid": "0.00",
+  "wallet_total": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-fail-creator4-20261203@example.com",
+  "uid": "b934612b-896f-4d95-b373-1c39912da76f",
+  "accepted": "10.00",
+  "pending": "0.00",
+  "locked": "10.00",
+  "paid": "0.00",
+  "wallet_total": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-fin-admin-entfin01@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-fin-creator-entfin01@example.com",
+  "uid": "a2fd1e1b-f03f-4c8b-972a-5128a730523b",
+  "accepted": "340.00",
+  "pending": "120.00",
+  "locked": "0.00",
+  "paid": "220.00",
+  "wallet_total": "340.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-fin-creator2-entfin01@example.com",
+  "uid": "1248364d-a0ad-4dda-bd0f-4ccfaf9203ad",
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0.00",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-perf-1@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-perf-2@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-sec-admin-0f97e6@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-sec-brand-0f97e6@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-sec-creator-0f97e6@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-sec-creator2-0f97e6@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ent-sec-dual-0f97e6@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "fyzengamerz@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "gamervishu94@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "harshith.ituc@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "harvishreddy4@gmail.com",
+  "uid": "6c17f717-64f3-400b-9427-5f76ddb33c82",
+  "accepted": "500.00",
+  "pending": "500.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "500.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "heythorfin@gmail.com",
+  "uid": "ab632e8c-6d2e-409d-a048-19ed35b64bd1",
+  "accepted": "4037.40",
+  "pending": "0.00",
+  "locked": "2620.73",
+  "paid": "1416.67",
+  "wallet_total": "4037.40",
+  "drift": "0.00"
+ },
+ {
+  "email": "hzshjwjw250@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "immortalmatrix0.0@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "johanforevermedia@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "johanlibert107@gmail.com",
+  "uid": "dcbbc86b-9cd1-40c8-84fd-dc6fc8043dcc",
+  "accepted": "750",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "750.00",
+  "wallet_total": "750.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-admin-test-20261203@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-be-admin-be0312a@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-be-brand-be0312a@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-be-creator-be0312a@example.com",
+  "uid": "8742ff9e-12ef-4bf7-a395-d46127d0fb77",
+  "accepted": "10.00",
+  "pending": "0.00",
+  "locked": "0.00",
+  "paid": "10.00",
+  "wallet_total": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-be-creator2-be0312a@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-brand-unicorn-20261203@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-creator-test-20261203@example.com",
+  "uid": "f253a977-3a56-47b5-9490-c6fade0d364b",
+  "accepted": "111.10",
+  "pending": "111.10",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "111.10",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-creator-unicorn-20261203@example.com",
+  "uid": "c052e49e-dd1a-4a7e-bea1-66e1e425f150",
+  "accepted": "100.00",
+  "pending": "90.00",
+  "locked": "0.00",
+  "paid": "10.00",
+  "wallet_total": "100.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-edge-admin-b5e4cf1b@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-edge-creator-b5e4cf1b@example.com",
+  "uid": "cafecdb4-d10f-4ebd-9f39-43b9ad7e322d",
+  "accepted": "236.00",
+  "pending": "116.00",
+  "locked": "120.00",
+  "paid": "0.00",
+  "wallet_total": "236.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-edge-fresh-b5e4cf1b@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-admin-qafix-h3ejcznl@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-c1-qafix-h3ejcznl@example.com",
+  "uid": "cd93086d-8a8a-4f4d-9db7-43e2eb6590f1",
+  "accepted": "5.00",
+  "pending": "5.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "5.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-c2-qafix-h3ejcznl@example.com",
+  "uid": "f09346a7-421c-42c2-a245-93661436ca42",
+  "accepted": "10.00",
+  "pending": "10.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-c3-qafix-h3ejcznl@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-c4-qafix-h3ejcznl@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-c5-qafix-h3ejcznl@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-c6-qafix-h3ejcznl@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-e4@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-qafix1@example.com",
+  "uid": "ac1969b0-f211-4a98-a50b-6c0710764c20",
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-fix-v4@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-sec-a-83b1d5@example.com",
+  "uid": "e1273934-e725-4cf5-b41a-e46ed3bbbd9b",
+  "accepted": "50.00",
+  "pending": "0.00",
+  "locked": "0.00",
+  "paid": "50.00",
+  "wallet_total": "50.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-sec-admin-83b1d5@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-sec-b-83b1d5@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "qa-sec-u-83b1d5@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ramanojha12145@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "ramonnn5788@gmail.com",
+  "uid": "73beb87d-b83e-4871-9958-9c14034398cc",
+  "accepted": "600",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "600.00",
+  "wallet_total": "600.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "random125@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-a-3a855f@example.com",
+  "uid": "0b23a7d3-c69c-4ab4-9761-3bb2d9991212",
+  "accepted": "30.00",
+  "pending": "20.00",
+  "locked": "0.00",
+  "paid": "10.00",
+  "wallet_total": "30.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-admin-3a855f@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-b-3a855f@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-c-3a855f@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-00@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-01@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-02@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-03@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-04@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-05@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-06@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-07@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-08@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-fraud-s8-09@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-sim-admin@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-sim-fin02@example.com",
+  "uid": "8ce361ce-37b0-46c6-aa90-51a9fbd54db7",
+  "accepted": "80.00",
+  "pending": "70.00",
+  "locked": "0.00",
+  "paid": "10.00",
+  "wallet_total": "80.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-sim-finops@example.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-sim-high@example.com",
+  "uid": "53265ffb-3675-438d-8db7-2c0efbec9612",
+  "accepted": "151.85",
+  "pending": "90.00",
+  "locked": "0.00",
+  "paid": "61.85",
+  "wallet_total": "151.85",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-sim-low@example.com",
+  "uid": "66be1647-74a1-4eeb-90cf-cfe4831b43a2",
+  "accepted": "14.00",
+  "pending": "4.00",
+  "locked": "0.00",
+  "paid": "10.00",
+  "wallet_total": "14.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-sim-min@example.com",
+  "uid": "33038a74-e149-45d3-9e59-e98eb263e67d",
+  "accepted": "36.00",
+  "pending": "26.00",
+  "locked": "0.00",
+  "paid": "10.00",
+  "wallet_total": "36.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "uni-sim-rej@example.com",
+  "uid": "5f8305e4-8806-4066-8ec7-4efbdd074aa3",
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0.00",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "virat@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "virat12912@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ },
+ {
+  "email": "zakariyyazeb108@gmail.com",
+  "uid": null,
+  "accepted": "0",
+  "pending": "0.00",
+  "locked": "0",
+  "paid": "0.00",
+  "wallet_total": "0.00",
+  "drift": "0.00"
+ }
+]

@@ -1,0 +1,67 @@
+{
+  "run": "unifraud-208a5c",
+  "suffix": "3a855f",
+  "uids": {
+    "creatorA": "0b23a7d3-c69c-4ab4-9761-3bb2d9991212",
+    "creatorB": "bea1aa90-3600-40ac-8aaa-ff14110c8428",
+    "creatorC": "d69d00e7-aec6-47cc-8b80-5240356e1788",
+    "admin": "11ae7af2-0eda-46d5-9cd9-141446d4b3fa"
+  },
+  "emails": {
+    "creatorA": "uni-fraud-a-3a855f@example.com",
+    "creatorB": "uni-fraud-b-3a855f@example.com",
+    "creatorC": "uni-fraud-c-3a855f@example.com",
+    "admin": "uni-fraud-admin-3a855f@example.com"
+  },
+  "camps": {
+    "A": "4146f821-1811-4c44-9b64-d526ce85240d",
+    "B": "25eab92d-e75f-4da7-a727-e8f73b1bd759",
+    "ZERO": "fe78e248-aafc-4b65-963d-8b134753d4bb",
+    "RACE": "2bced346-0285-43cc-993e-3992841973c5",
+    "PAUSED": "988c0072-ecd7-47e1-b80b-c5a643945062"
+  },
+  "socials": {
+    "A_tiktok": "4fab84c9-11e9-4cdf-addb-2c664a7beb19",
+    "B_tiktok": "7e0646a5-314e-4c91-9d51-70e1caf38514",
+    "C_tiktok": "9430a41d-4724-4567-adad-c35b9b9fbef9"
+  },
+  "subs": {
+    "A_X_A": "f6b29ebe-1875-46b2-9630-4768b4974c99",
+    "A_X_B": "2b42a359-27ec-458c-a11a-ef007c77931c",
+    "B_X_A": "82f4b5f5-f3ec-44f4-9f2d-80260a69de3a",
+    "C_X_A": "165af599-49d2-4ae9-9e84-452a2a9c211d",
+    "A_Y_A": "9b909fb1-ddbb-4649-9268-2e62a3104467",
+    "B_Z_A": "c6fd456f-d6e3-4b8a-af50-cbc8c9f49bbd",
+    "F2.1": "76c464b4-742e-47de-9925-1f336d991c7c",
+    "F2.2": "18067dec-26df-4f6a-b51b-0abd23c1e718",
+    "F2.3": "2ab24371-a4d7-497e-a424-434f488bf092",
+    "F2.4": "b137e901-fdbc-40fc-833a-25afe52eedb7",
+    "F2.5": "e92300c2-646d-4789-b863-ddb084d81f0f",
+    "F2.6": "f234401f-ec96-4655-bca5-b7ecc454910b",
+    "F2.7": null,
+    "F2.8": "9e897152-9741-4bc0-ae6d-91041922fe8c",
+    "BURST0": "6f950eed-5fac-4eeb-ba5b-8a940b186468",
+    "BURST1": "543876e4-cdec-4155-a959-21c08d462966",
+    "BURST2": "2c05848a-b6a4-46b5-8100-5c31bdd71dd9",
+    "BURST3": "06207e1a-f476-4676-8c5c-c1eb3ecbba1a",
+    "BURST4": "114c91f2-4855-4963-ab7e-cdcbc7caef6e",
+    "BURST5": "80a4f47d-976c-4381-aace-6ec15e083ac3",
+    "BURST6": "fdb80fe7-e54e-473a-8c3b-f03e9577ae57",
+    "BURST7": "3c198ab4-0ed6-4693-ae2c-55194fb74a99",
+    "BURST8": "70c941fc-4403-4829-81ae-ce1c3ee76ffe",
+    "BURST9": "c41bf43f-06a1-414e-9172-b60d121b9fa9",
+    "BURST10": "641e826a-201e-4cb3-8af2-aec8f5c7729a",
+    "BURST11": "89c9fa39-a234-4352-a35f-e19cbb2776ce",
+    "BURST12": "259daeff-25a5-41e5-a850-4c379f74ccf2",
+    "BURST13": "2bdea45d-3a64-46f8-addf-0780caaf526b",
+    "BURST14": "70b50c91-2cc7-4da0-8312-c10bb78438ec",
+    "BURST15": "0e467650-c44f-4d28-95c9-3c826c5ff2ad",
+    "BURST16": "cf79d57a-a4a1-42ca-b68e-b58c625f1fde",
+    "BURST17": "4adba744-c99e-4187-9cf1-92a11f63d083",
+    "BURST18": "8860f228-0194-445d-8b3e-52f8eded918c",
+    "BURST19": "34ef90b8-ee1b-4986-a47c-2d00087a7a85"
+  },
+  "payouts": {},
+  "finals": {},
+  "assert_bound": "eyJ1c2VySWQiOiIwYjIzYTdkMy1jNjljLTRhYjQtOTc2MS0zYmIyZDk5OTEyMTIiLCJ2aWRlb1VybCI6Imh0dHBzOi8vd3d3LnRpa3Rvay5jb20vQHphY2hraW5nL3ZpZGVvLzc3MTQzNDg1MzMxODg0NjM5MDIiLCJ2aWV3cyI6MzcwMDAwMCwibGlrZXMiOjEwNTUwMCwiY29tbWVudHMiOjk4MCwic3VibWlzc2lvbklkIjoiZjZiMjllYmUtMTg3NS00NmIyLTk2MzAtNDc2OGI0OTc0Yzk5IiwiY2FwdGlvbiI6IkhvbWUgQWxvbmUgTWVhbCBIZWlzdCB3aXRoIE1hY2F1bGF5IPCfjZ8gI21jZHNwYXJ0bmVyIEF0IHBhcnRpY2lwYXRpbmcgTWNEb25hbGQncyBmb3IgYSBsaW1pdGVkIHRpbWUuIFdoaWxlIHN1cHBsaWVzIGxhc3QuIiwiYXV0aG9yVXNlcm5hbWUiOiJ6YWNoa2luZyIsImV4cCI6MTc5NjI3OTc1Nn0.8A8U67odeJMjb6xhwUjUs3qGvfzADgQNlvohfrmbFmY"
+}

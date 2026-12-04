@@ -1,0 +1,182 @@
+[
+ {
+  "kind": "campaign",
+  "id": "UNICORN-SIM-END"
+ },
+ {
+  "kind": "campaign",
+  "id": "UNICORN-SIM-FIN02"
+ },
+ {
+  "kind": "campaign",
+  "id": "UNICORN-SIM-FIN02B"
+ },
+ {
+  "kind": "campaign",
+  "id": "UNICORN-SIM-HIGH"
+ },
+ {
+  "kind": "campaign",
+  "id": "UNICORN-SIM-LOW"
+ },
+ {
+  "kind": "campaign",
+  "id": "UNICORN-SIM-ROUND"
+ },
+ {
+  "kind": "final",
+  "id": "60280058-178d-454e-9b9d-304ae4cb501e"
+ },
+ {
+  "kind": "final",
+  "id": "8aa28249-0068-4a18-8c91-ea2340601fb0"
+ },
+ {
+  "kind": "final",
+  "id": "a42a4d27-3718-4dbc-97eb-ba1b89316297"
+ },
+ {
+  "kind": "final",
+  "id": "c057945d-db8c-45d8-a218-8d0097cb48a4"
+ },
+ {
+  "kind": "final",
+  "id": "c763a6f4-0090-42e1-bce1-7997029cbce9"
+ },
+ {
+  "kind": "final",
+  "id": "f48f0f73-4407-47e3-8ec5-3ff4f73f8ba1"
+ },
+ {
+  "kind": "final",
+  "id": "fbd7879d-9b98-4660-9d65-f74d80003141"
+ },
+ {
+  "kind": "payout",
+  "id": "66975c95-1e21-4dd4-a09b-b5bcfbf210dc"
+ },
+ {
+  "kind": "payout",
+  "id": "7f650b0d-d403-43e4-adcf-dc027b0e2d68"
+ },
+ {
+  "kind": "payout",
+  "id": "98dc9c8b-f3a6-4800-aa08-ca3014d4cf11"
+ },
+ {
+  "kind": "payout",
+  "id": "9ef18911-b01a-409c-8dd5-64878913d33e"
+ },
+ {
+  "kind": "payout",
+  "id": "abd90701-a25f-465f-bbbe-96e80bf24ad0"
+ },
+ {
+  "kind": "payout",
+  "id": "c9c05a74-b887-4239-ad84-e9c753c6bd95"
+ },
+ {
+  "kind": "submission",
+  "id": "08610b09-b31a-4e1b-950f-edcd0588929a"
+ },
+ {
+  "kind": "submission",
+  "id": "08e759f9-1a1a-454e-8504-6388f492c60c"
+ },
+ {
+  "kind": "submission",
+  "id": "1a2b05ce-e4a3-4ff6-842d-6748411e4ae6"
+ },
+ {
+  "kind": "submission",
+  "id": "340d7b90-2f54-4917-beac-c05c3257dc88"
+ },
+ {
+  "kind": "submission",
+  "id": "4446f431-6b0d-4b74-b836-6658cc706540"
+ },
+ {
+  "kind": "submission",
+  "id": "491b8e24-8d63-4814-90eb-fbfec57d9f3f"
+ },
+ {
+  "kind": "submission",
+  "id": "539aeced-513c-4b65-b30a-fb8d970dd1e8"
+ },
+ {
+  "kind": "submission",
+  "id": "807f3b4b-4abb-4dbc-8226-ac8b2e577343"
+ },
+ {
+  "kind": "submission",
+  "id": "830921ac-5bff-4f3e-b6b6-886d1fdefcf8"
+ },
+ {
+  "kind": "submission",
+  "id": "98c1cca9-f9a8-492d-842b-84b211ea7d17"
+ },
+ {
+  "kind": "submission",
+  "id": "abe695d2-985c-42e0-a4dd-0773c0e1bbe7"
+ },
+ {
+  "kind": "submission",
+  "id": "ac8e4ab5-5516-4993-a997-7b33aa1fadaa"
+ },
+ {
+  "kind": "submission",
+  "id": "bf5c0a57-af21-4645-a994-fb40b9c106a5"
+ },
+ {
+  "kind": "submission",
+  "id": "c373fdb8-c97a-4c5b-af83-b0107c0127c0"
+ },
+ {
+  "kind": "submission",
+  "id": "dd780c7e-fbf1-4509-8b0b-32ad9f68f0e5"
+ },
+ {
+  "kind": "submission",
+  "id": "ef195df5-0a06-4640-9749-caf9d3e499da"
+ },
+ {
+  "kind": "submission",
+  "id": "f4b65d4a-ce67-4887-997e-629a6f1bfad1"
+ },
+ {
+  "kind": "submission",
+  "id": "f51b8ae1-6c33-4a96-bf5e-e75dee49ffd2"
+ },
+ {
+  "kind": "submission",
+  "id": "f51ebd99-fefe-4234-b1d0-00e7561b2895"
+ },
+ {
+  "kind": "user",
+  "id": "uni-sim-admin@example.com"
+ },
+ {
+  "kind": "user",
+  "id": "uni-sim-fin02@example.com"
+ },
+ {
+  "kind": "user",
+  "id": "uni-sim-finops@example.com"
+ },
+ {
+  "kind": "user",
+  "id": "uni-sim-high@example.com"
+ },
+ {
+  "kind": "user",
+  "id": "uni-sim-low@example.com"
+ },
+ {
+  "kind": "user",
+  "id": "uni-sim-min@example.com"
+ },
+ {
+  "kind": "user",
+  "id": "uni-sim-rej@example.com"
+ }
+]

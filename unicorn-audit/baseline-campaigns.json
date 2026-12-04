@@ -1,0 +1,803 @@
+[
+ {
+  "name": "",
+  "cid": "799f9b69-9cd8-4ccf-9150-156532a61587",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "Clip Gen",
+  "cid": "ca6d0fed-0901-40f5-af34-91414b476a0d",
+  "status": "completed",
+  "budget": "1000.00",
+  "stored": "600.00",
+  "accepted": "600",
+  "drift": "0.00"
+ },
+ {
+  "name": "cs2",
+  "cid": "814a807c-190a-4886-bb59-ea60910a41ec",
+  "status": "completed",
+  "budget": "500.00",
+  "stored": "1416.67",
+  "accepted": "1416.67",
+  "drift": "0.00"
+ },
+ {
+  "name": "Eclipse",
+  "cid": "ce077408-55c8-4e09-8df3-4ed636c7b2a4",
+  "status": "active",
+  "budget": "10000.00",
+  "stored": "111.10",
+  "accepted": "111.10",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-DB HIGHMIN",
+  "cid": "994514ff-0657-4f05-afad-10d383c5d35b",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-DB IGONLY",
+  "cid": "c072dfdb-c7b1-4b70-bbdd-114a7e11c393",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-DB MAIN",
+  "cid": "4bbd9ed1-ede6-461a-b0de-6b2fec2898f3",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "10.00",
+  "accepted": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-DB MAIN2",
+  "cid": "e875262a-fc21-4a34-8ee8-0a984a95831a",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-DB MINPAY",
+  "cid": "1d247480-3a56-4849-a228-cb1e5dfacf0a",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "10.00",
+  "accepted": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-DB PAUSED",
+  "cid": "533ccb84-3caa-4fd2-9309-2f2224a3723f",
+  "status": "paused",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-DB PRIVATE",
+  "cid": "70ffae84-a9c4-441f-984f-87d147cab4f7",
+  "status": "private",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-DB RULES",
+  "cid": "de6f0477-b804-4c33-882d-eec52f92bdcb",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL BUDGET-EXACT",
+  "cid": "cdd01764-cc94-4d10-8eee-a2144785d1e0",
+  "status": "completed",
+  "budget": "2.00",
+  "stored": "2.00",
+  "accepted": "2.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL BUDGET-OVER",
+  "cid": "f19e6dc6-c297-4348-9adb-4ac49b23de19",
+  "status": "completed",
+  "budget": "2.00",
+  "stored": "2.00",
+  "accepted": "2.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL C2-GLOBAL",
+  "cid": "a1f67bf1-725b-4ce6-beac-4c8f1b589088",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "15.00",
+  "accepted": "15.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL C3-GLOBAL",
+  "cid": "b673c571-5802-4edc-9aa8-666566e4dcfb",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "10.00",
+  "accepted": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL C4-GLOBAL",
+  "cid": "8367a66c-05ca-4fdb-9c13-b6fff44fb5b9",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "10.00",
+  "accepted": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL COMPLETE",
+  "cid": "395074b9-f909-43fb-971f-03554e143145",
+  "status": "completed",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL FINAL",
+  "cid": "8da74302-274e-4304-baa7-1d2716da2295",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "20.00",
+  "accepted": "20.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL IG",
+  "cid": "62c950e7-af44-4dcc-833b-72b4e8d996f1",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL MAIN",
+  "cid": "9a1ea7b1-83f7-4941-abb3-0ded39ec9aaa",
+  "status": "completed",
+  "budget": "100.00",
+  "stored": "100.00",
+  "accepted": "100.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL PAYOUT",
+  "cid": "7cb26322-9888-4f32-a007-40981ed7b4d1",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "10.00",
+  "accepted": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL PROC",
+  "cid": "8612bcc8-1b6e-46a8-ad68-07d57d49777d",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FAIL REJ",
+  "cid": "8c161ea3-6566-452c-a9ea-bc3f1033566c",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN E1B",
+  "cid": "44b2aa85-d82b-42a5-be6c-c880c80ad758",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "50.00",
+  "accepted": "50.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN E1B",
+  "cid": "b875bbbe-e48f-4886-ada3-0a60f06992dc",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "50.00",
+  "accepted": "50.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN E1C",
+  "cid": "027670b9-29b3-4af1-8dab-6e481a86b26f",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "20.00",
+  "accepted": "20.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN E1D",
+  "cid": "9c0df38c-a6a7-415f-888e-a8c4bb6174cd",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN PAY1",
+  "cid": "4b98ac2f-c0db-4275-8b7b-14a61122e9d9",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "100.00",
+  "accepted": "100.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN PAY1",
+  "cid": "9426941c-348d-4b58-b25b-9328e6589d9b",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN PAY2",
+  "cid": "3f0ec14d-8256-4fab-bd9e-db2ad83cd072",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN PAY2",
+  "cid": "13e5a5c6-6c46-483d-8f4a-e6cf1b3bd20c",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN PAY3",
+  "cid": "efb382cc-0e3c-4edb-bd8a-7dc88820af9c",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN PAY3",
+  "cid": "5ef82380-45f0-4e2d-b45a-5bc8f44bb2f4",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "20.00",
+  "accepted": "20.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN RATE",
+  "cid": "4aa1294e-2c1d-4db2-9677-c1eaf6b35cac",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN RATE",
+  "cid": "1898a12f-219e-4fc0-a5d1-5171a1147d37",
+  "status": "completed",
+  "budget": "100.00",
+  "stored": "100.00",
+  "accepted": "100.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN REV",
+  "cid": "4bc3bf4b-7b60-4f7c-aa70-c918b9be9664",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-FIN REV",
+  "cid": "cc100f59-892d-4702-bcaf-30e30cb85181",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "ENT-SEC-CAMPAIGN-0f97e6",
+  "cid": "bd6926af-c5a1-4a2f-bbf9-0fe1958c66cf",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "Hh",
+  "cid": "01953fd9-d1c2-4d36-b768-04c6c4afb72b",
+  "status": "paused",
+  "budget": "1000.00",
+  "stored": "2620.73",
+  "accepted": "2620.73",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA ADMIN TEST",
+  "cid": "3549957c-684d-4785-9d96-ad5c8004891d",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-BE DEMO-A",
+  "cid": "8412b7f1-1fcf-418f-92b8-89ce279c05e9",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-BE DEMO-B",
+  "cid": "f973eca4-3225-4ab3-b0c0-b329f3c97e22",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-BE DEMO-C",
+  "cid": "b09a529d-a003-48e4-a396-5f09d937d0e9",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-BE ENDDATE",
+  "cid": "6f48f343-346e-4972-815d-a2af65692f51",
+  "status": "completed",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-BE IDEM",
+  "cid": "4f3f0c95-8df1-48ce-a3ee-885d5e2fa4b9",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "10.00",
+  "accepted": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-BE IDEM2",
+  "cid": "0f293663-0a9f-44b0-ad8e-4df5d7bdff7d",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-EDGE-BUDGET1",
+  "cid": "35ef058e-6b14-47b5-8af1-994edc3a7267",
+  "status": "completed",
+  "budget": "1.00",
+  "stored": "1.00",
+  "accepted": "1.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-EDGE-FINAL0",
+  "cid": "4d055ce6-476d-4620-bb74-7cd38c54ee94",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "10.00",
+  "accepted": "10.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-EDGE-HUGE",
+  "cid": "4145a8bd-9607-4d90-b670-7646af6422d3",
+  "status": "completed",
+  "budget": "100.00",
+  "stored": "100.00",
+  "accepted": "100.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-EDGE-LONG2",
+  "cid": "4fc644aa-3019-4933-8dab-014ad4eaa4fa",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-EDGE-MAIN",
+  "cid": "3d70e696-7885-4bd5-a376-6459f72e815e",
+  "status": "completed",
+  "budget": "100.00",
+  "stored": "100.00",
+  "accepted": "100.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-EDGE-PAY2",
+  "cid": "70f69aff-5757-45da-8678-04d43cb8fdaa",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "20.00",
+  "accepted": "20.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-EDGE-ZEROBUDGET",
+  "cid": "b3c074fe-58e7-43fd-8b95-a013a0918304",
+  "status": "active",
+  "budget": "99999999.00",
+  "stored": "5.00",
+  "accepted": "5.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX E1",
+  "cid": "e6c335e8-bf3f-402b-b46b-6a614eff3af8",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX E1B",
+  "cid": "015dcdea-8467-4c82-b78e-cd746a1df613",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX E8",
+  "cid": "3417e8d3-34d9-4f83-a94b-26a5eb55ba3d",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX EMPTY",
+  "cid": "bc336237-e7c5-487f-99c6-e14fdf7436e2",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX EXPIRE",
+  "cid": "d5127ea4-45be-47f7-9f8c-ca29fcf3fff2",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX FIN",
+  "cid": "ad7a5387-e0da-4462-835f-54d16c21dc6b",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX GLOBAL",
+  "cid": "4215b2bb-7241-408c-a4d7-de472697dd79",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX LINKS",
+  "cid": "444eb625-6edd-49bf-a49c-dcb1aacdea7c",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX LOOP",
+  "cid": "bab878e4-4979-4d8b-b2f9-582aa9011f89",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX MAIN",
+  "cid": "d6157387-86c0-422f-97b7-25acc3d433ca",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX MAIN",
+  "cid": "a025ece7-8fa8-4d98-a637-91e114da7f1b",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX MINVIEWS",
+  "cid": "0eaa6e7f-be6f-4c7d-8ea2-379c403b6dd7",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX PLATFORM",
+  "cid": "b70e6595-969c-4a8b-a197-72985d8e637c",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX REJECT",
+  "cid": "59d5e675-5f52-41dc-a67b-0d962e31c64c",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX-E3",
+  "cid": "bfa4ad30-33bb-4def-8f06-ea2714a8a4b9",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX-HASHTAG",
+  "cid": "62a7efaf-e04e-4527-966a-0be7370235da",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX-LINKS",
+  "cid": "4fa2f151-de0e-432a-9a57-92cb510656f3",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX-MINVIEWS",
+  "cid": "6b008b40-3c6e-4b56-9349-bd2c4f58fcef",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX-PAYOUT",
+  "cid": "c4306863-f241-439e-aa37-7563986d10fa",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX-PLAT",
+  "cid": "4358ce46-a633-43aa-9f00-120a1a583285",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX-SCOPE-A",
+  "cid": "73e4284d-87e2-42ae-9ef0-e00e092513b3",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-FIX-SCOPE-B",
+  "cid": "0a17dcf3-0330-47ce-a013-9d7d6d5b9430",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-SEC-TEST-CAMPAIGN",
+  "cid": "2fa9ae30-4f0f-4cb3-b70f-6ff93e99f09a",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "50.00",
+  "accepted": "50.00",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-SEC-TEST-CAMPAIGN-2",
+  "cid": "b85e861a-fc1f-4b13-a3a8-a05dcc838272",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "QA-SEC-TEST-CAMPAIGN-2",
+  "cid": "59bf5403-2a76-47e7-9f71-ee44dc72ad44",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "She Viral",
+  "cid": "f3f65fba-87f9-42f2-97e2-7136de7a9d9a",
+  "status": "completed",
+  "budget": "10000.00",
+  "stored": "750.00",
+  "accepted": "750",
+  "drift": "0.00"
+ },
+ {
+  "name": "T3-SQL-EMPTYNAME",
+  "cid": "f8b2bf65-cfe5-4b5b-af35-ef539c399857",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "T3-SQL-MINVIEWSGT",
+  "cid": "957bd711-1541-4010-acbc-3ff015239df3",
+  "status": "active",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "T3-SQL-PASTEND",
+  "cid": "315bb405-b7e5-4e18-aa03-52133e6e05d2",
+  "status": "completed",
+  "budget": "1000.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "UNICORN-FRAUD-A",
+  "cid": "4146f821-1811-4c44-9b64-d526ce85240d",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "UNICORN-FRAUD-B",
+  "cid": "25eab92d-e75f-4da7-a727-e8f73b1bd759",
+  "status": "active",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "UNICORN-FRAUD-PAUSED",
+  "cid": "988c0072-ecd7-47e1-b80b-c5a643945062",
+  "status": "paused",
+  "budget": "100.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "UNICORN-FRAUD-RACE",
+  "cid": "2bced346-0285-43cc-993e-3992841973c5",
+  "status": "active",
+  "budget": "10.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "UNICORN-FRAUD-ZERO",
+  "cid": "fe78e248-aafc-4b65-963d-8b134753d4bb",
+  "status": "active",
+  "budget": "0.00",
+  "stored": "0.00",
+  "accepted": "0",
+  "drift": "0.00"
+ },
+ {
+  "name": "Wrizz",
+  "cid": "a0061f3e-1675-490f-9128-98541d0207a0",
+  "status": "paused",
+  "budget": "1000.00",
+  "stored": "500.00",
+  "accepted": "500.00",
+  "drift": "0.00"
+ }
+]
