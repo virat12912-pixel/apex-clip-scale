@@ -30,6 +30,17 @@ const AdminUserSubmissions = () => {
   const { data: user, isLoading: userLoading, isError: userError, refetch: refetchUser } = useUserProfile(userId || "");
   const { data: submissions, isLoading: submissionsLoading, isError: submissionsError, refetch } = useUserSubmissions(userId || "", campaignId);
   const { data: campaign } = useCampaign(campaignId || "");
+
+  // EARNING CAP: this creator's approved|paid earnings in this campaign.
+  // Once they reach the cap, their pending clips are automatically capped
+  // — the admin can no longer review/approve them (the accounting RPC
+  // blocks the approve server-side too). Reject stays available: cleanup
+  // must always be possible.
+  const creatorCampaignEarnings = submissions
+    ?.filter((s) => s.status === "approved" || s.status === "paid")
+    .reduce((sum, s) => sum + Number(s.earnings || 0), 0) ?? 0;
+  const creatorCapped =
+    campaign?.earning_cap != null && creatorCampaignEarnings >= Number(campaign.earning_cap);
   
   const [processing, setProcessing] = useState<string | null>(null);
   // Auto-refresh on approve: which clip is mid-approve and which stage
@@ -155,9 +166,18 @@ const AdminUserSubmissions = () => {
       const result = await approveWithViews(id, views, {
         onStage: (stage) => setApproveStage({ id, stage }),
       });
+      // Partial accept (earning cap / per-video max): the counted views
+      // are the views actually paid for — show them when they differ
+      // from the verified views, so the admin sees the cap binding.
+      const countedNote =
+        result.countedViews < result.verifiedViews
+          ? ` (${result.countedViews.toLocaleString()} of ${result.verifiedViews.toLocaleString()} views counted — cap reached)`
+          : result.refreshed
+            ? ` (${result.verifiedViews.toLocaleString()} views fetched)`
+            : "";
       toast({
         title: "Submission approved!",
-        description: `Earnings calculated: $${result.earnings.toFixed(2)}${result.refreshed ? ` (${result.verifiedViews.toLocaleString()} views fetched)` : ""}`,
+        description: `Earnings calculated: $${result.earnings.toFixed(2)}${countedNote}`,
       });
       refetch();
     } catch (error: unknown) {
@@ -434,16 +454,26 @@ const AdminUserSubmissions = () => {
 
                   {/* Actions */}
                   <div className="flex items-center gap-2 flex-wrap">
+                    {sub.status === "pending" && creatorCapped && (
+                      <div className="w-full p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm">
+                        <p className="font-medium text-amber-400">Capped — cannot be approved</p>
+                        <p className="text-muted-foreground text-xs mt-1">
+                          This creator has reached the ${Number(campaign?.earning_cap).toFixed(2)} earning cap for this campaign (${creatorCampaignEarnings.toFixed(2)} earned). Pending clips are blocked from review.
+                        </p>
+                      </div>
+                    )}
                     {sub.status === "pending" && (
                       <>
                         <Button
                           size="sm"
                           className="bg-emerald-500 hover:bg-emerald-600 rounded-xl btn-shimmer text-xs sm:text-sm"
                           onClick={() => handleApprove(sub.id, currentViews)}
-                          disabled={processing === sub.id}
+                          disabled={processing === sub.id || creatorCapped}
                         >
                           <CheckCircle className="h-3.5 w-3.5 mr-1" />
-                          {processing === sub.id
+                          {creatorCapped
+                            ? "Capped"
+                            : processing === sub.id
                             ? approveStage?.stage === "fetching_views"
                               ? `Fetching views… ${approveElapsed}s`
                               : "Approving…"

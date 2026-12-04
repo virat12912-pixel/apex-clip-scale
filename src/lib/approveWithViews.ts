@@ -41,6 +41,11 @@ export interface ApproveWithViewsResult {
   verifiedViews: number;
   /** True when a refresh ran before the approval (known views were 0). */
   refreshed: boolean;
+  /** The views actually paid for, derived from the capped dollars
+      (counted = capped earnings / RPM). Only differs from verifiedViews
+      when a dollar cap bound (earning cap / per-video max); otherwise
+      it equals verifiedViews. */
+  countedViews: number;
 }
 
 export interface ApproveWithViewsDeps {
@@ -194,6 +199,7 @@ export async function approveWithViews(
   return {
     earnings: Number((data as { earnings?: unknown } | null)?.earnings ?? 0),
     verifiedViews,
+    countedViews: Number((data as { counted_views?: unknown } | null)?.counted_views ?? verifiedViews),
     refreshed,
   };
 }

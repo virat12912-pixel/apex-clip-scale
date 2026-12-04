@@ -36,6 +36,8 @@ const campaignSchema = z.object({
   min_views: z.number().int().positive().min(1).max(100000000).default(1000),
   min_payout_views: z.number().int().positive().max(100000000).default(10000),
   max_earnings_per_post: z.number().positive().max(1000000).optional(),
+  // Earning cap (per creator, per campaign, in dollars). Blank = no cap.
+  earning_cap: z.number().positive().max(1000000).optional(),
   total_budget: z.number().positive().min(1).max(100000000),
   duration_days: z.number().int().positive().max(365).optional(),
   required_hashtags: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
@@ -86,6 +88,7 @@ Deno.serve(async (req) => {
         min_views: b.min_views,
         min_payout_views: b.min_payout_views,
         max_earnings_per_post: b.max_earnings_per_post ?? null,
+        earning_cap: b.earning_cap ?? null,
         total_budget: b.total_budget,
         spent_budget: 0,
         duration_days: b.duration_days ?? null,

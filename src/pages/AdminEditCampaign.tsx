@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCampaign, useUpdateCampaign, type CampaignStatus, type PlatformType } from "@/hooks/useCampaigns";
+import { useCampaign, useUpdateCampaign, useRecalculateCampaignEarnings, type CampaignStatus, type PlatformType } from "@/hooks/useCampaigns";
 import { useToast } from "@/hooks/use-toast";
 import { mapErrorToUserMessage, logError } from "@/lib/errorMapping";
 import { ArrowLeft, Camera, Hash, Link as LinkIcon, Play, Save, Smartphone } from "lucide-react";
@@ -45,6 +45,7 @@ const AdminEditCampaign = () => {
   const { toast } = useToast();
   const { data: campaign, isLoading, isError, refetch } = useCampaign(id || "");
   const updateCampaign = useUpdateCampaign();
+  const recalculate = useRecalculateCampaignEarnings();
 
   const [form, setForm] = useState({
     name: "",
@@ -56,6 +57,7 @@ const AdminEditCampaign = () => {
     min_views: "",
     min_payout_views: "",
     max_earnings_per_post: "",
+    earning_cap: "",
     total_budget: "",
     status: "active" as CampaignStatus,
     required_hashtags: "",
@@ -80,6 +82,7 @@ const AdminEditCampaign = () => {
         min_views: String(campaign.min_views),
         min_payout_views: campaign.min_payout_views == null ? "" : String(campaign.min_payout_views),
         max_earnings_per_post: campaign.max_earnings_per_post == null ? "" : String(campaign.max_earnings_per_post),
+        earning_cap: campaign.earning_cap == null ? "" : String(campaign.earning_cap),
         total_budget: String(campaign.total_budget),
         status: campaign.status,
         required_hashtags: (campaign.required_hashtags || []).join(", "),
@@ -136,6 +139,10 @@ const AdminEditCampaign = () => {
     if (maxPerPost !== undefined && (Number.isNaN(maxPerPost) || maxPerPost <= 0)) {
       errors.max_earnings_per_post = "Max earnings per post must be a number greater than 0";
     }
+    const earningCap = form.earning_cap.trim() === "" ? undefined : parsePositiveNumber(form.earning_cap);
+    if (earningCap !== undefined && (Number.isNaN(earningCap) || earningCap <= 0)) {
+      errors.earning_cap = "Earning cap must be a number greater than 0";
+    }
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       toast({ title: "Check the campaign details", description: Object.values(errors)[0], variant: "destructive" });
@@ -155,12 +162,31 @@ const AdminEditCampaign = () => {
         min_views: minViews!,
         min_payout_views: minPayoutViews,
         max_earnings_per_post: maxPerPost,
+        // Blank clears the cap (null); a value sets it.
+        earning_cap: earningCap === undefined ? null : earningCap,
         total_budget: budget!,
         status: form.status,
         required_hashtags: form.required_hashtags.split(",").map((h) => h.trim()).filter(Boolean),
         required_links: form.required_links.split(",").map((l) => l.trim()).filter(Boolean),
         image_url: form.image_url.trim() || undefined,
       });
+      // Caps changed: recompute existing accepted clips with the new caps
+      // from the campaign's start (oldest first, per creator).
+      const newEarningCap = earningCap === undefined ? null : earningCap;
+      const earningCapChanged = newEarningCap !== (campaign?.earning_cap ?? null);
+      const maxPerPostChanged = maxPerPost !== undefined && maxPerPost !== (campaign?.max_earnings_per_post ?? null);
+      if (earningCapChanged || maxPerPostChanged) {
+        try {
+          const recalc = await recalculate.mutateAsync(id!);
+          toast({
+            title: "Earnings recalculated",
+            description: `${recalc.clips_updated} clip(s) recalculated with the new caps${recalc.creators_skipped_final > 0 ? ` (${recalc.creators_skipped_final} creator(s) have an approved final — wallet untouched)` : ""}${recalc.creators_skipped_payout > 0 ? ` (${recalc.creators_skipped_payout} creator(s) have a payout in flight — wallet untouched)` : ""}.`,
+          });
+        } catch (recalcError: unknown) {
+          logError("AdminEditCampaign:recalculate", recalcError);
+          toast({ title: "Caps saved, recalculation failed", description: mapErrorToUserMessage(recalcError), variant: "destructive" });
+        }
+      }
       toast({ title: "Campaign updated", description: `"${form.name.trim()}" was saved.` });
       navigate(`/campaigns/${id}`);
     } catch (error: unknown) {
@@ -336,6 +362,23 @@ const AdminEditCampaign = () => {
                 className="h-12 bg-secondary border-border"
               />
               {fieldErrors.max_earnings_per_post && <p className="text-xs text-destructive">{fieldErrors.max_earnings_per_post}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-earning-cap">Earning Cap (per creator)</Label>
+              <Input
+                id="edit-earning-cap"
+                type="number"
+                min={0.01}
+                step="0.01"
+                placeholder="No limit"
+                value={form.earning_cap}
+                onChange={(e) => set("earning_cap", e.target.value)}
+                className="h-12 bg-secondary border-border"
+              />
+              {fieldErrors.earning_cap && <p className="text-xs text-destructive">{fieldErrors.earning_cap}</p>}
+              <p className="text-xs text-muted-foreground">
+                Most a creator can earn in this campaign. Saving a cap recalculates existing accepted clips from the start.
+              </p>
             </div>
           </div>
 

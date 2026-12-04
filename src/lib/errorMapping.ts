@@ -67,6 +67,19 @@ export function mapErrorToUserMessage(error: unknown): string {
     return rawMessage.slice(ownershipIdx);
   }
 
+  // Earning cap (Ramon, 2026-12-04): the cap sentences are already the
+  // exact user-facing message (from the DB trigger, process-submission,
+  // or the approve RPC), so pass them through verbatim from the sentence
+  // start, dropping any "Could not save <url>:" wrapper around them.
+  const capIdx = Math.max(
+    message.indexOf("you have reached the earning cap"),
+    message.indexOf("this clip would earn more than"),
+    message.indexOf("creator has reached the earning cap"),
+  );
+  if (capIdx >= 0) {
+    return rawMessage.slice(capIdx);
+  }
+
   // Any other unique-violation text that slipped through wrapped in a
   // longer message: never show the constraint internals.
   if (

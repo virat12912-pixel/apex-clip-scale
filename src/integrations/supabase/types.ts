@@ -318,6 +318,7 @@ export type Database = {
           id: string
           image_url: string | null
           max_earnings_per_post: number | null
+          earning_cap: number | null
           min_payout_views: number | null
           min_views: number
           name: string
@@ -346,6 +347,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           max_earnings_per_post?: number | null
+          earning_cap?: number | null
           min_payout_views?: number | null
           min_views?: number
           name: string
@@ -374,6 +376,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           max_earnings_per_post?: number | null
+          earning_cap?: number | null
           min_payout_views?: number | null
           min_views?: number
           name?: string
@@ -939,6 +942,18 @@ export type Database = {
     }
     Functions: {
       complete_expired_campaigns: { Args: Record<string, never>; Returns: Json }
+      creator_campaign_earnings: {
+        Args: { p_creator: string; p_campaign: string }
+        Returns: number
+      }
+      creator_is_capped: {
+        Args: { p_creator: string; p_campaign: string }
+        Returns: boolean
+      }
+      recalculate_campaign_earnings: {
+        Args: { p_campaign: string }
+        Returns: Json
+      }
       ensure_user_setup: { Args: never; Returns: undefined }
       get_user_role: {
         Args: { _user_id: string }

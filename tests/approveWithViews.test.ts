@@ -56,9 +56,21 @@ describe("approveWithViews", () => {
       },
       onStage: (stage) => stages.push(stage),
     });
-    assert.deepEqual(result, { earnings: 2.5, verifiedViews: 5000, refreshed: false });
+    assert.deepEqual(result, { earnings: 2.5, verifiedViews: 5000, countedViews: 5000, refreshed: false });
     assert.equal(refreshCalls, 0);
     assert.deepEqual(stages, ["approving"]);
+  });
+
+  it("surfaces counted views when a dollar cap binds (partial accept)", async () => {
+    // Ramon's example: 100k verified views, but the RPC capped the
+    // dollars at $50 — only 50k views count.
+    const result = await approveWithViews(SUBMISSION_ID, 100000, {
+      approve: async (_id, views) => {
+        assert.equal(views, 100000);
+        return { data: { earnings: 50, counted_views: 50000 }, error: null };
+      },
+    });
+    assert.deepEqual(result, { earnings: 50, verifiedViews: 100000, countedViews: 50000, refreshed: false });
   });
 
   it("refreshes first when views are 0, then approves with the fetched views", async () => {
@@ -74,7 +86,7 @@ describe("approveWithViews", () => {
       },
       onStage: (stage) => stages.push(stage),
     });
-    assert.deepEqual(result, { earnings: 4, verifiedViews: 8000, refreshed: true });
+    assert.deepEqual(result, { earnings: 4, verifiedViews: 8000, countedViews: 8000, refreshed: true });
     assert.deepEqual(stages, ["fetching_views", "approving"]);
   });
 
@@ -129,7 +141,7 @@ describe("approveWithViews", () => {
         return { data: { earnings: 6 }, error: null };
       },
     });
-    assert.deepEqual(result, { earnings: 6, verifiedViews: 12000, refreshed: true });
+    assert.deepEqual(result, { earnings: 6, verifiedViews: 12000, countedViews: 12000, refreshed: true });
   });
 
   it("on a 409 with no stored views, fails without approving", async () => {

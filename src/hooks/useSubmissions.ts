@@ -476,7 +476,7 @@ export function useCreateSubmission() {
       const campaignIds = [...new Set(submissions.map((s) => s.campaign_id))];
       const { data: campaigns, error: campaignError } = await supabase
         .from("campaigns")
-        .select("id, status, total_budget, spent_budget, min_views, required_hashtags, required_links")
+        .select("id, status, total_budget, spent_budget, min_views, required_hashtags, required_links, rate_value, rate_unit, earning_cap")
         .in("id", campaignIds);
 
       if (campaignError) throw campaignError;
@@ -490,6 +490,9 @@ export function useCreateSubmission() {
         min_views: number | null;
         required_hashtags: string[] | null;
         required_links: string[] | null;
+        rate_value: number | null;
+        rate_unit: number | null;
+        earning_cap: number | null;
       }
 
       const campaignMap = new Map(
@@ -504,6 +507,9 @@ export function useCreateSubmission() {
               min_views: Number(row.min_views ?? 0),
               required_hashtags: row.required_hashtags ?? null,
               required_links: row.required_links ?? null,
+              rate_value: Number(row.rate_value ?? 0),
+              rate_unit: Number(row.rate_unit ?? 0),
+              earning_cap: row.earning_cap == null ? null : Number(row.earning_cap),
             },
           ] as const;
         }),
@@ -522,6 +528,22 @@ export function useCreateSubmission() {
         if (campaign.total_budget - campaign.spent_budget <= 0) {
           throw new Error("This campaign's budget is fully spent.");
         }
+      }
+
+      // EARNING CAP (client fast-fail): a creator who has reached the
+      // earning cap cannot submit more clips to that campaign. The DB
+      // trigger is the server-side enforcement (it cannot be bypassed);
+      // this check fails fast with a clear message before any fetch or
+      // insert, so the creator never sees a spinner for a refused submit.
+      const cappedCampaignIds = new Set<string>();
+      for (const campaignId of campaignIds) {
+        const cap = campaignMap.get(campaignId)?.earning_cap;
+        if (cap == null) continue;
+        const { data: creatorTotal } = await supabase.rpc("creator_campaign_earnings", {
+          p_creator: user.id,
+          p_campaign: campaignId,
+        });
+        if (Number(creatorTotal ?? 0) >= cap) cappedCampaignIds.add(campaignId);
       }
 
       // Pre-validate platforms
@@ -577,6 +599,19 @@ export function useCreateSubmission() {
         const s = submissions[clipIndex];
         const campaignReq = campaignMap.get(s.campaign_id);
         if (!campaignReq) throw new Error("Campaign not found for submission.");
+
+        // EARNING CAP: this creator has already reached the cap in this
+        // campaign — no more submits. Fail fast with the cap message and
+        // create NO row (the DB trigger enforces this server-side too).
+        if (cappedCampaignIds.has(s.campaign_id)) {
+          clipFailures.push({
+            clip_url: s.clip_url,
+            status: "failed",
+            error: `You have reached the earning cap of $${Number(campaignReq.earning_cap).toFixed(2)} for this campaign. You cannot submit more clips to it.`,
+          });
+          onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+          continue;
+        }
 
         // Add a small delay between API calls to avoid rate limits
         if (clipIndex > 0) {
@@ -675,6 +710,27 @@ export function useCreateSubmission() {
           clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `This campaign requires at least ${campaignReq.min_views.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views. Please submit it again once it has more views.` });
           onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
           continue;
+        }
+
+        // EARNING CAP — submit-time block: a single clip already worth
+        // more than the whole campaign cap can never be submitted. The
+        // clip's earnings are its current views times the campaign RPM.
+        // Fail with the cap message and create NO row (process-submission
+        // enforces this server-side too, deleting the row on a bypass).
+        // Distinct from partial accept at review time, which only counts
+        // a clip's headroom when the clip is UNDER the cap but would push
+        // the creator's TOTAL over it.
+        if (campaignReq.earning_cap != null && campaignReq.rate_unit > 0) {
+          const clipEarnings = Math.round((viewData.views / campaignReq.rate_unit) * campaignReq.rate_value * 100) / 100;
+          if (clipEarnings > campaignReq.earning_cap) {
+            clipFailures.push({
+              clip_url: s.clip_url,
+              status: "failed",
+              error: `This clip would earn more than the $${Number(campaignReq.earning_cap).toFixed(2)} earning cap for this campaign`,
+            });
+            onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
+            continue;
+          }
         }
 
         if (viewData.author) {

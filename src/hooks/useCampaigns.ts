@@ -21,6 +21,7 @@ export interface Campaign {
   min_views: number;
   min_payout_views: number | null;
   max_earnings_per_post: number | null;
+  earning_cap: number | null;
   total_budget: number;
   spent_budget: number;
   status: CampaignStatus;
@@ -132,6 +133,7 @@ export function useCreateCampaign() {
       min_views?: number;
       min_payout_views?: number;
       max_earnings_per_post?: number;
+      earning_cap?: number;
       total_budget: number;
       duration_days?: number;
       required_hashtags?: string[];
@@ -158,6 +160,7 @@ export function useCreateCampaign() {
           min_views: campaign.min_views,
           min_payout_views: campaign.min_payout_views,
           max_earnings_per_post: campaign.max_earnings_per_post,
+          earning_cap: campaign.earning_cap,
           total_budget: campaign.total_budget,
           duration_days: campaign.duration_days,
           required_hashtags: campaign.required_hashtags,
@@ -176,7 +179,7 @@ export function useCreateCampaign() {
 }
 
 // H-09 (amended B-ADMIN-01): money fields (rate_value, rate_unit,
-// max_earnings_per_post, total_budget) are admin-only — they are
+// max_earnings_per_post, earning_cap, total_budget) are admin-only — they are
 // server-managed for creators (create-campaign inserts them; the
 // accounting RPCs move spent_budget), and the campaign-edit form lives
 // behind the admin route guard. They are accepted here because the
@@ -199,6 +202,7 @@ export function useUpdateCampaign() {
       rate_value?: number;
       rate_unit?: number;
       max_earnings_per_post?: number;
+      earning_cap?: number | null;
       total_budget?: number;
       min_views?: number;
       min_payout_views?: number;
@@ -222,6 +226,37 @@ export function useUpdateCampaign() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       queryClient.invalidateQueries({ queryKey: ["campaign", data.id] });
+    },
+  });
+}
+
+// Earning caps (Ramon, 2026-12-04): when caps are set or changed on a
+// live campaign, existing accepted clips are recomputed with the caps
+// from the campaign's start (oldest clip first, per creator). Admin-only
+// RPC; the server adjusts wallets (except creators with an approved
+// final or an in-flight payout) and recomputes the campaign spend.
+export function useRecalculateCampaignEarnings() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (campaignId: string) => {
+      const { data, error } = await supabase.rpc("recalculate_campaign_earnings", {
+        p_campaign: campaignId,
+      });
+      if (error) throw error;
+      return data as unknown as {
+        success: boolean;
+        clips_updated: number;
+        creators_updated: number;
+        creators_skipped_final: number;
+        creators_skipped_payout: number;
+        total_wallet_delta: number;
+      };
+    },
+    onSuccess: (_data, campaignId) => {
+      queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["submissions"] });
     },
   });
 }

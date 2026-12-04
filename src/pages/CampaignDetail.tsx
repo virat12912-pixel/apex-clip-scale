@@ -425,6 +425,14 @@ const CampaignDetail = () => {
   const isOwner = user?.id === campaign.created_by;
   const canManage = isOwner || role === "admin";
   const trackedViews = submissions?.reduce((sum, s) => sum + Number(s.views || 0), 0) || 0;
+  // EARNING CAP: this creator's approved|paid earnings in this campaign.
+  // Once they reach the cap, the submit button is blocked with a clear
+  // message (the DB trigger + process-submission enforce it server-side).
+  const myCampaignEarnings = submissions
+    ?.filter((s) => s.creator_id === user?.id && (s.status === "approved" || s.status === "paid"))
+    .reduce((sum, s) => sum + Number(s.earnings || 0), 0) ?? 0;
+  const hasReachedEarningCap =
+    campaign.earning_cap != null && myCampaignEarnings >= Number(campaign.earning_cap);
   const isCreatorOrClipper = role === "creator" || role === "clipper";
   const isCompletedCreatorView = isCreatorOrClipper && campaign.status === "completed";
   const isFinalSubmissionApproved = finalSubmission?.status === "approved" || finalSubmission?.status === "paid";
@@ -680,6 +688,12 @@ const CampaignDetail = () => {
                     <span>${Number(campaign.max_earnings_per_post).toFixed(2)} per clip</span>
                   </li>
                 )}
+                {campaign.earning_cap != null && (
+                  <li className="flex gap-2">
+                    <span className="text-foreground font-medium shrink-0">Earning cap:</span>
+                    <span>${Number(campaign.earning_cap).toFixed(2)} per creator in this campaign — once reached, more views add $0 and no more clips can be submitted</span>
+                  </li>
+                )}
                 {campaign.min_payout_views != null && (
                   <li className="flex gap-2">
                     <span className="text-foreground font-medium shrink-0">Payout threshold:</span>
@@ -882,10 +896,24 @@ const CampaignDetail = () => {
                         on instagram… Clip 1 of 1 · attempt 2/2 · 52s")
                         overflowed its own box — it wraps to two lines
                         instead. */}
+                    {/* EARNING CAP: a capped creator cannot submit more
+                        clips to this campaign. The button is blocked with
+                        a clear message naming the cap (the DB trigger +
+                        process-submission enforce it server-side too). */}
+                    {hasReachedEarningCap && (
+                      <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-sm">
+                        <p className="font-medium text-amber-400">You have reached the earning cap for this campaign</p>
+                        <p className="text-muted-foreground text-xs mt-1 break-words">
+                          You have earned ${myCampaignEarnings.toFixed(2)} of the ${Number(campaign.earning_cap).toFixed(2)} earning cap. More views add $0 and you cannot submit more clips to this campaign.
+                        </p>
+                      </div>
+                    )}
+
                     <Button
                       onClick={handleSubmit}
                       disabled={
                         createSubmission.isPending ||
+                        hasReachedEarningCap ||
                         (isVerificationRequired && !hasVerifiedSocialAccount) ||
                         // B-LOW-06: disabled while any entered URL is
                         // invalid (or none is entered) — the toast is no
@@ -894,7 +922,9 @@ const CampaignDetail = () => {
                       }
                       className="w-full bg-gradient-primary hover:opacity-90 btn-glow whitespace-normal h-auto min-h-12 py-2 text-center leading-snug break-words"
                     >
-                      {isVerificationRequired && !hasVerifiedSocialAccount
+                      {hasReachedEarningCap
+                        ? "Earning Cap Reached"
+                        : isVerificationRequired && !hasVerifiedSocialAccount
                         ? "Verification Required"
                         : createSubmission.isPending
                         ? (<span className="inline-flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Submitting…</span>)
@@ -1099,6 +1129,18 @@ const CampaignDetail = () => {
                   <div className="min-w-0 break-words">
                     <div className="text-sm text-muted-foreground">Max Per Post</div>
                     <div className="font-semibold">${campaign.max_earnings_per_post}</div>
+                  </div>
+                </div>
+              )}
+
+              {campaign.earning_cap != null && (
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                    <DollarSign className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="min-w-0 break-words">
+                    <div className="text-sm text-muted-foreground">Earning Cap</div>
+                    <div className="font-semibold">${campaign.earning_cap}</div>
                   </div>
                 </div>
               )}

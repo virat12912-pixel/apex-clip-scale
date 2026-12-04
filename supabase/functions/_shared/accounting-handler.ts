@@ -49,6 +49,8 @@ const SAFE_RPC_MESSAGES = new Set([
   "This video has already been approved for payment",
   "Payment reference is required to mark a payout paid",
   "This account is already verified by another creator",
+  // Earning caps (Ramon, 2026-12-04).
+  "Creator has reached the earning cap for this campaign",
 ]);
 
 // UNI-D-03: a missing row is a 404, not a 409 — same clean message.

@@ -66,12 +66,33 @@ Deno.serve(async (req) => {
 
     const { data: submission, error: subError } = await supabase
       .from("submissions")
-      .select("id, clip_url, platform, views, earnings, status, metrics_fetched_at")
+      .select("id, clip_url, platform, views, earnings, status, metrics_fetched_at, campaign_id, creator_id")
       .eq("id", submission_id)
       .maybeSingle();
     if (subError || !submission) {
       log.error("refresh: submission lookup failed", { submission_id, detail: subError?.message });
       return jsonResponse({ error: "Submission not found" }, 404, corsHeaders);
+    }
+
+    // EARNING CAP: a capped creator's clips are excluded from ALL refresh
+    // operations. Skip BEFORE fetching fresh metrics (no paid fetch is
+    // wasted on a clip whose views and earnings are frozen). The
+    // accounting RPC is the backstop — it returns a skipped no-op if this
+    // check is ever bypassed.
+    const { data: isCapped } = await supabase.rpc("creator_is_capped", {
+      p_creator: submission.creator_id,
+      p_campaign: submission.campaign_id,
+    });
+    if (isCapped) {
+      log.info("refresh: creator capped, skipping (no-op)", { submission_id });
+      return jsonResponse({
+        success: true,
+        submission_id,
+        earnings: submission.earnings,
+        verified_views: submission.views,
+        skipped: true,
+        reason: "Creator has reached the earning cap for this campaign",
+      }, 200, corsHeaders);
     }
 
     const fetchFn = FETCH_FUNCTIONS[submission.platform];

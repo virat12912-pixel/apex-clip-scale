@@ -78,6 +78,7 @@ const AdminCreateCampaign = () => {
     min_views: "1000",
     min_payout_views: "10000",
     max_earnings_per_post: "",
+    earning_cap: "",
     total_budget: "",
     duration_days: "30",
     required_hashtags: "",
@@ -122,6 +123,7 @@ const AdminCreateCampaign = () => {
     rate_value: "RPM",
     min_views: "Minimum views",
     max_earnings_per_post: "Max earnings per post",
+    earning_cap: "Earning cap",
     total_budget: "Total budget",
     description: "Description",
     requirements: "Requirements",
@@ -148,6 +150,7 @@ const AdminCreateCampaign = () => {
     min_views: number;
     min_payout_views: number;
     max_earnings_per_post?: number;
+    earning_cap?: number;
     total_budget: number;
     duration_days: number;
     image_url?: string;
@@ -165,6 +168,7 @@ const AdminCreateCampaign = () => {
       rate_unit: 1000,
       min_views: parseNumberField(formData.min_views),
       max_earnings_per_post: parseNumberField(formData.max_earnings_per_post),
+      earning_cap: parseNumberField(formData.earning_cap),
       total_budget: parseNumberField(formData.total_budget),
       image_url: imageUrl || undefined,
     });
@@ -354,6 +358,7 @@ const AdminCreateCampaign = () => {
       rate_unit: values.rate_unit,
       min_views: values.min_views,
       max_earnings_per_post: values.max_earnings_per_post,
+      earning_cap: values.earning_cap,
       total_budget: values.total_budget,
       image_url: values.image_url,
     });
@@ -385,6 +390,7 @@ const AdminCreateCampaign = () => {
         min_views: validated.data.min_views,
         min_payout_views: values.min_payout_views,
         max_earnings_per_post: validated.data.max_earnings_per_post,
+        earning_cap: validated.data.earning_cap,
         total_budget: validated.data.total_budget,
         duration_days: values.duration_days,
         required_hashtags: hashtags,
@@ -728,6 +734,27 @@ const AdminCreateCampaign = () => {
                     />
                   </div>
                   {fieldErrors.max_earnings_per_post && <p className="text-xs text-destructive">{fieldErrors.max_earnings_per_post}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="earning_cap">Earning Cap (optional)</Label>
+                  <div className="relative">
+                    <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                      id="earning_cap"
+                      type="number"
+                      min={0.01}
+                      step="0.01"
+                      placeholder="Leave empty for no limit"
+                      value={formData.earning_cap}
+                      onChange={(e) => handleInputChange("earning_cap", e.target.value)}
+                      className="h-12 pl-10 bg-secondary border-border"
+                    />
+                  </div>
+                  {fieldErrors.earning_cap && <p className="text-xs text-destructive">{fieldErrors.earning_cap}</p>}
+                  <p className="text-xs text-muted-foreground">
+                    Most a creator can earn in this campaign. Once reached, more views add $0 and they cannot submit more clips.
+                  </p>
                 </div>
 
                  {/* Caption and profile-link requirements */}

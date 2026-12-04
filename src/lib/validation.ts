@@ -50,6 +50,12 @@ export const campaignSchema = z.object({
     .positive("Max earnings must be greater than 0")
     .max(1000000, "Max earnings cannot exceed $1,000,000")
     .optional(),
+  // Earning cap (per creator, per campaign, in dollars). Blank = no cap.
+  earning_cap: z
+    .number()
+    .positive("Earning cap must be greater than 0")
+    .max(1000000, "Earning cap cannot exceed $1,000,000")
+    .optional(),
   total_budget: z
     .number()
     .positive("Budget must be greater than 0")
@@ -74,6 +80,7 @@ export interface ValidatedCampaignData {
   rate_unit: number;
   min_views: number;
   max_earnings_per_post?: number;
+  earning_cap?: number;
   total_budget: number;
   image_url?: string;
 }
@@ -91,6 +98,7 @@ export function validateCampaignInput(input: {
   rate_unit: number;
   min_views?: number;
   max_earnings_per_post?: number;
+  earning_cap?: number;
   total_budget: number;
   image_url?: string;
 }): { success: true; data: ValidatedCampaignData } | { success: false; error: string } {

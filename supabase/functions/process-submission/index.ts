@@ -357,6 +357,15 @@ Deno.serve(async (req) => {
     // min_payout_views is only enforced at payout time (final submission review).
     // If the campaign ends and views are still below threshold, earnings get reversed.
 
+    // Earning cap (per creator, per campaign): the creator's approved|paid
+    // earnings in this campaign so far. The pending estimate must never
+    // exceed the creator's remaining headroom.
+    const { data: creatorSpentValue } = await supabase.rpc("creator_campaign_earnings", {
+      p_creator: submission.creator_id,
+      p_campaign: campaign.id,
+    });
+    const creatorSpent = Number(creatorSpentValue ?? 0);
+
     // Calculate earnings: (views / rate_unit) * rate_value, rounded to
     // cents (C-08) and capped at the remaining budget — the pending
     // estimate must never exceed what approval could pay out. The cap
@@ -379,22 +388,48 @@ Deno.serve(async (req) => {
       log.info("below min_views: estimate set to $0", { submission_id, views, minViews });
     }
 
+    // EARNING CAP — submit-time block: a single clip already worth more
+    // than the whole campaign cap can never be submitted. Refuse it and
+    // delete the just-created pending row, so no clip is saved (the
+    // client checks this before inserting; this is the backstop for a
+    // bypassed client and for a reprocess of a clip submitted before the
+    // cap was set). Distinct from partial accept at review time, which
+    // only counts a clip's headroom when the clip is UNDER the cap but
+    // would push the creator's TOTAL over it.
+    if (campaign.earning_cap != null && earnings > Number(campaign.earning_cap)) {
+      log.info("single clip exceeds earning cap; refusing submit", {
+        submission_id, earnings, earning_cap: campaign.earning_cap,
+      });
+      await supabase
+        .from("submissions")
+        .delete()
+        .eq("id", submission_id)
+        .eq("creator_id", auth.user.id)
+        .eq("status", "pending");
+      return jsonResponse({
+        success: false,
+        error: `This clip would earn more than the $${Number(campaign.earning_cap).toFixed(2)} earning cap for this campaign`,
+      }, 409, corsHeaders);
+    }
+
     // Apply max_earnings_per_post cap if set
     if (campaign.max_earnings_per_post && earnings > campaign.max_earnings_per_post) {
       earnings = Number(campaign.max_earnings_per_post);
       log.info("capped earnings at max_earnings_per_post", { submission_id, earnings });
     }
 
-    // Cap at remaining budget via the shared helper, then round again to
-    // keep 2 decimals.
+    // Cap at remaining budget AND the creator's remaining headroom via the
+    // shared helper, then round again to keep 2 decimals.
     const capped = calculateAcceptedBudgetChange({
       status: "approved",
       totalBudget: Number(campaign.total_budget),
       spentBudget: Number(campaign.spent_budget),
       requestedDelta: earnings,
+      earningCap: campaign.earning_cap != null ? Number(campaign.earning_cap) : null,
+      creatorSpent,
     });
     if (capped.appliedDelta < earnings) {
-      log.info("capped earnings at remaining budget", { submission_id, earnings: capped.appliedDelta, remainingBudget });
+      log.info("capped earnings at remaining budget or earning cap", { submission_id, earnings: capped.appliedDelta, remainingBudget, creatorSpent, earningCap: campaign.earning_cap });
     }
     earnings = round2(capped.appliedDelta);
 

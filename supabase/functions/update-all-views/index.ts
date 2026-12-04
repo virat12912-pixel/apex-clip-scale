@@ -28,6 +28,7 @@ interface Campaign {
   rate_unit: number;
   rate_value: number;
   max_earnings_per_post: number | null;
+  earning_cap: number | null;
   total_budget: number;
   spent_budget: number;
 }
@@ -457,7 +458,7 @@ serve(async (req) => {
       let q = supabase
         .from("submissions")
         .select(
-          "id, clip_url, platform, views, submitted_views, earnings, status, creator_id, created_at, metrics_fetched_at, fetch_failure_count, campaign:campaigns(id, status, min_payout_views, rate_unit, rate_value, max_earnings_per_post, total_budget, spent_budget)",
+          "id, clip_url, platform, views, submitted_views, earnings, status, creator_id, created_at, metrics_fetched_at, fetch_failure_count, campaign:campaigns(id, status, min_payout_views, rate_unit, rate_value, max_earnings_per_post, earning_cap, total_budget, spent_budget)",
         )
         .in("status", ["pending", "approved"])
         .in("platform", ["tiktok", "instagram", "youtube"])
@@ -508,6 +509,9 @@ serve(async (req) => {
     let lastCreatedAt: string | null = resumeCursorCreatedAt;
     let lastId: string | null = resumeCursorId;
     let hitRowLimit = false;
+    // EARNING CAP: capped (creator, campaign) pairs, cached per run so a
+    // campaign with many clips costs one RPC per creator, not one per row.
+    const cappedCache = new Map<string, boolean>();
 
     for (const sub of submissions) {
       if (processed - baseCounts.processed >= rowLimit) { hitRowLimit = true; break; }
@@ -522,6 +526,30 @@ serve(async (req) => {
         skippedList.push({ submission_id: sub.id, reason: "dead-lettered: permanently failing clip, see dead_letters" });
         results.push({ submission_id: sub.id, success: false, error: "Skipped: dead-lettered (permanently failing clip)" });
         continue;
+      }
+
+      // EARNING CAP: a capped creator's clips are excluded from ALL
+      // refresh operations. Skip BEFORE fetching fresh metrics (no paid
+      // fetch is wasted on a clip whose views and earnings are frozen).
+      // The accounting RPC is the backstop — it returns a skipped no-op
+      // if this check is ever bypassed.
+      if (sub.campaign?.earning_cap != null) {
+        const capKey = `${sub.creator_id}:${sub.campaign.id}`;
+        let capped = cappedCache.get(capKey);
+        if (capped === undefined) {
+          const { data: capResult } = await supabase.rpc("creator_is_capped", {
+            p_creator: sub.creator_id,
+            p_campaign: sub.campaign.id,
+          });
+          capped = capResult === true;
+          cappedCache.set(capKey, capped);
+        }
+        if (capped) {
+          skipped++;
+          skippedList.push({ submission_id: sub.id, reason: "creator reached the earning cap for this campaign; refresh skipped (no-op)" });
+          results.push({ submission_id: sub.id, success: false, error: "Skipped: creator reached the earning cap for this campaign" });
+          continue;
+        }
       }
 
       const apiKeyConfigured = sub.platform === "tiktok" ? !!tiktokApiKey
