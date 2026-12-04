@@ -584,6 +584,11 @@ export function useCreateSubmission() {
         }
 
         const clipUrl = s.clip_url.trim();
+        // Batch-failure prefix — used ONLY on the insert-error path
+        // below ("Could not save..."), the one case where the batch
+        // genuinely could not save this clip after earlier ones were
+        // saved. Validation / fetch / process failures show only their
+        // own reason: prefixing them reads as if the whole batch failed.
         const failPrefix =
           insertedSubmissions.length > 0
             ? `Clip ${clipIndex + 1} of ${submissions.length} failed after ${insertedSubmissions.length} clip(s) were already submitted. `
@@ -638,7 +643,7 @@ export function useCreateSubmission() {
         // and create NO row (a re-submit after verifying re-runs the
         // same check and then passes it).
         if (viewData.ownershipFailed) {
-          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}${unverifiedAuthorMessage(viewData.ownershipAuthor ?? viewData.author ?? null)}` });
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${unverifiedAuthorMessage(viewData.ownershipAuthor ?? viewData.author ?? null)}` });
           onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
           continue;
         }
@@ -650,7 +655,7 @@ export function useCreateSubmission() {
           const timeoutNote = viewData.fetchTimedOut
             ? "Checking the clip's views timed out — the platform was too slow to answer. "
             : "";
-          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}${timeoutNote}Could not fetch views for this clip. Your clip was saved as pending — please double-check the URL and reprocess it from My Submissions instead of submitting it again.` });
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${timeoutNote}Could not fetch views for this clip. Your clip was saved as pending — please double-check the URL and reprocess it from My Submissions instead of submitting it again.` });
           onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
           continue;
         }
@@ -658,7 +663,7 @@ export function useCreateSubmission() {
           // The fetch answered but no signed assertion was minted, so the
           // clip cannot be processed — save it as pending for reprocess.
           await insertPendingRow();
-          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not securely verify clip metrics for this clip. Your clip was saved as pending — please reprocess it from My Submissions.` });
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Could not securely verify clip metrics for this clip. Your clip was saved as pending — please reprocess it from My Submissions.` });
           onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
           continue;
         }
@@ -667,7 +672,7 @@ export function useCreateSubmission() {
         // rejected with its specific message and no row is created, so
         // the creator can submit it again once it has more views.
         if (viewData.views < campaignReq.min_views) {
-          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}This campaign requires at least ${campaignReq.min_views.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views. Please submit it again once it has more views.` });
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `This campaign requires at least ${campaignReq.min_views.toLocaleString()} views. Your clip currently has ${viewData.views.toLocaleString()} views. Please submit it again once it has more views.` });
           onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
           continue;
         }
@@ -684,7 +689,7 @@ export function useCreateSubmission() {
           if (!hasVerifiedAccount) {
             // NO-SAVE: unverified author — the exact message naming the
             // clip's real author, and no row is created.
-            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}${unverifiedAuthorMessage(viewData.author)}` });
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${unverifiedAuthorMessage(viewData.author)}` });
             onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
             continue;
           }
@@ -693,7 +698,7 @@ export function useCreateSubmission() {
           // checked — save the clip as pending for reprocess instead of
           // rejecting an author that might be verified.
           await insertPendingRow();
-          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not verify the clip author. Please ensure the video is public. Your clip was saved as pending — reprocess it from My Submissions.` });
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Could not verify the clip author. Please ensure the video is public. Your clip was saved as pending — reprocess it from My Submissions.` });
           onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
           continue;
         }
@@ -703,7 +708,7 @@ export function useCreateSubmission() {
           // NO-SAVE: caption rule failure — no row is created, so a
           // re-submit after fixing the caption returns this same message
           // instead of tripping the duplicate check.
-          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Missing caption: ${missingCaption.join(", ")}. Add it to the caption and submit the clip again.` });
+          clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Missing caption: ${missingCaption.join(", ")}. Add it to the caption and submit the clip again.` });
           onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
           continue;
         }
@@ -716,7 +721,7 @@ export function useCreateSubmission() {
           if (!linkedAccount) {
             // NO-SAVE: no verified account matches the clip's author —
             // the same ownership rejection as the author check above.
-            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}${unverifiedAuthorMessage(viewData.author ?? null)}` });
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${unverifiedAuthorMessage(viewData.author ?? null)}` });
             onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
             continue;
           }
@@ -733,7 +738,7 @@ export function useCreateSubmission() {
               // The profile read itself failed, so the link rule could
               // not be checked: save the clip as pending for reprocess.
               await insertPendingRow();
-              clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Could not check the account's profile link: ${mapErrorToUserMessage(error ?? new Error(data?.error || "unknown error"))} Your clip was saved as pending.` });
+              clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Could not check the account's profile link: ${mapErrorToUserMessage(error ?? new Error(data?.error || "unknown error"))} Your clip was saved as pending.` });
               onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
               continue;
             }
@@ -746,7 +751,7 @@ export function useCreateSubmission() {
 
           if (!isBioLinkRequirementSatisfied(s.platform, campaignReq.required_links, profile)) {
             // NO-SAVE: bio-link rule failure — no row is created.
-            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `${failPrefix}Missing bio link: add ${campaignReq.required_links.join(", ")} to your clickable profile link area, then submit the clip again.` });
+            clipFailures.push({ clip_url: s.clip_url, status: "failed", error: `Missing bio link: add ${campaignReq.required_links.join(", ")} to your clickable profile link area, then submit the clip again.` });
             onProgress?.(clipIndex + 1, submissions.length, s.clip_url);
             continue;
           }
@@ -772,7 +777,7 @@ export function useCreateSubmission() {
         // their own message.
         const processErrorText = (bodyError: string | null, timedOut: boolean): string => {
           if (timedOut) {
-            return `${failPrefix}Processing timed out — your clip was saved as pending. Please reprocess it from My Submissions instead of submitting it again.`;
+            return `Processing timed out — your clip was saved as pending. Please reprocess it from My Submissions instead of submitting it again.`;
           }
           if (bodyError) {
             if (/already been processed/i.test(bodyError)) return "This clip was already submitted.";
@@ -780,9 +785,9 @@ export function useCreateSubmission() {
               return unverifiedAuthorMessage(viewData.author ?? null);
             }
             const punctuated = bodyError.endsWith(".") ? bodyError : `${bodyError}.`;
-            return `${failPrefix}${punctuated} Your clip was saved as pending — reprocess it from My Submissions.`;
+            return `${punctuated} Your clip was saved as pending — reprocess it from My Submissions.`;
           }
-          return `${failPrefix}Your clip was saved but could not be processed. Please reprocess it from My Submissions before submitting it again.`;
+          return `Your clip was saved but could not be processed. Please reprocess it from My Submissions before submitting it again.`;
         };
         try {
           const { data: processed, error: processError, response: processResponse } = await supabase.functions.invoke("process-submission", {

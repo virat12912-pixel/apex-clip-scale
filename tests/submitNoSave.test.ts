@@ -165,7 +165,7 @@ describe("mobile overflow root causes", () => {
     assert.ok(page.includes('className="min-w-0 break-all"'), "bio-link span lost min-w-0 break-all");
     assert.ok(page.includes("flex flex-wrap gap-2"), "platform selector no longer wraps");
     assert.ok(page.includes("min-w-0 flex-1"), "clip URL input lost its shrink");
-    assert.ok(page.includes("whitespace-normal h-auto min-h-10"), "submit button is nowrap again");
+    assert.ok(page.includes("whitespace-normal h-auto min-h-12"), "submit button is nowrap again");
   });
 
   it("useIsMobile reads the width on first render (no docked-sidebar flash)", () => {
@@ -180,5 +180,73 @@ describe("mobile overflow root causes", () => {
     // Recent activity is two columns only when the content is wide.
     assert.ok(admin.includes('grid lg:grid-cols-2 gap-6'), "recent activity is 2-col too early again");
     assert.ok(admin.includes('className="text-sm font-medium break-all"'), "creator names can overflow again");
+  });
+});
+
+// Clip submit has no confirmation gate (Ramon, 2026-12-04): submitting
+// goes straight through — no agree-to-terms checkbox, no guard, and the
+// submit button is not disabled waiting for a tick.
+describe("clip submit confirmation removed", () => {
+  it("CampaignDetail has no agreement checkbox or gate", () => {
+    const page = src("pages/CampaignDetail.tsx");
+    assert.ok(!page.includes("agreeToTerms"), "agreement state is back");
+    assert.ok(!page.includes("I confirm that my clips"), "agreement checkbox is back");
+    assert.ok(!page.includes("Agreement required"), "agreement guard toast is back");
+    assert.ok(!page.includes("@/components/ui/checkbox"), "Checkbox import is back");
+  });
+
+  it("submit button tap targets are phone-sized (min 44px)", () => {
+    const page = src("pages/CampaignDetail.tsx");
+    assert.ok(page.includes("min-h-11"), "platform pills / small buttons lost their 44px target");
+    assert.ok(page.includes("whitespace-normal h-auto min-h-12"), "submit button lost its 48px target");
+  });
+});
+
+// Batch-failure prefix (Ramon, 2026-12-04): "Clip X of Y failed after Z
+// clip(s) were already submitted" reads as if the whole batch failed, so
+// it is used ONLY on the insert-error path. Validation / fetch / process
+// failures show only their own reason.
+describe("batch failure prefix is insert-error only", () => {
+  it("failPrefix appears only in its definition and the insert error", () => {
+    const hook = src("hooks/useSubmissions.ts");
+    const uses = hook.match(/failPrefix/g) ?? [];
+    assert.equal(uses.length, 2, `failPrefix is used in ${uses.length} places, expected 2 (definition + insert error)`);
+    assert.ok(hook.includes("Could not save ${s.clip_url}"), "insert-error path lost the prefix");
+  });
+
+  it("the min-views failure shows only its own reason", () => {
+    const hook = src("hooks/useSubmissions.ts");
+    assert.ok(
+      hook.includes("error: `This campaign requires at least"),
+      "min-views error no longer shows its bare reason",
+    );
+  });
+});
+
+// Final submission form (Ramon, 2026-12-04): no Attestations card, and
+// Demographics is a screen recording, not a screenshot.
+describe("final submission form: no attestations, demographics is a recording", () => {
+  it("the Attestations card and its validations are gone", () => {
+    const form = src("components/campaigns/FinalSubmissionForm.tsx");
+    assert.ok(!form.includes("Attestations"), "Attestations card is back");
+    assert.ok(!form.includes("followersCount"), "follower-count state is back");
+    assert.ok(!form.includes("Followers count required"), "follower validation is back");
+    assert.ok(!form.includes("Originality attestation required"), "originality validation is back");
+    assert.ok(!form.includes("followers_count"), "followers_count is back in the payload");
+    assert.ok(!form.includes("content_is_original"), "content_is_original is back in the payload");
+  });
+
+  it("Demographics uses the recording uploader and video validation", () => {
+    const form = src("components/campaigns/FinalSubmissionForm.tsx");
+    assert.ok(form.includes('label="Demographics screen recording (required)"'), "demographics label is not a recording");
+    assert.ok(form.includes('"demographics", setDemographicsScreenshot, "recording"'), "demographics upload is not kind=recording");
+    assert.ok(form.includes("Demographics screen recording required"), "demographics validation message is not a recording");
+    assert.ok(!form.includes("ImageUploader"), "dead ImageUploader is back");
+  });
+
+  it("the upload helper validates by kind", () => {
+    const hook = src("hooks/useFinalSubmissions.ts");
+    assert.ok(hook.includes('kind: "recording" | "screenshot"'), "upload helper lost its kind param");
+    assert.ok(hook.includes("validateVideoUpload(file)"), "recordings are not video-validated");
   });
 });

@@ -34,7 +34,6 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
@@ -100,7 +99,6 @@ const CampaignDetail = () => {
   const [clipUrls, setClipUrls] = useState<string[]>([""]);
   const [urlErrors, setUrlErrors] = useState<(string | null)[]>([null]);
   const [selectedPlatform, setSelectedPlatform] = useState<PlatformType>("tiktok");
-  const [agreeToTerms, setAgreeToTerms] = useState(false);
   // F-20: per-clip progress while submitting, and the per-clip outcome
   // list afterwards (one bad clip no longer fails the whole batch).
   // FIX (2026-12-04, fix 5): the live stage / elapsed / per-clip
@@ -226,15 +224,6 @@ const CampaignDetail = () => {
       return;
     }
 
-    if (!agreeToTerms) {
-      toast({
-        title: "Agreement required",
-        description: "Please agree to the campaign requirements",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setSubmitResults(null);
     try {
       const result = await createSubmission.mutateAsync({
@@ -267,7 +256,6 @@ const CampaignDetail = () => {
       });
 
       setClipUrls([""]);
-      setAgreeToTerms(false);
       refetch();
     } catch (error: unknown) {
       // B-MED-01: never show the raw Postgres duplicate-constraint text.
@@ -822,7 +810,7 @@ const CampaignDetail = () => {
                           <button
                             key={platform}
                             onClick={() => handlePlatformChange(platform)}
-                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
+                            className={`px-4 py-2 min-h-11 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
                               selectedPlatform === platform
                                 ? "bg-primary text-primary-foreground glow-primary-sm"
                                 : "bg-secondary text-muted-foreground hover:text-foreground hover:bg-secondary/80"
@@ -843,7 +831,7 @@ const CampaignDetail = () => {
                             <p className="text-xs text-muted-foreground mt-1">
                               You must verify your {selectedPlatform} account before submitting clips to this campaign.
                             </p>
-                            <Button asChild size="sm" variant="outline" className="mt-3 btn-glow">
+                            <Button asChild size="sm" variant="outline" className="mt-3 btn-glow min-h-11">
                               <Link to="/social-accounts">Verify {selectedPlatform} Account</Link>
                             </Button>
                           </div>
@@ -872,6 +860,7 @@ const CampaignDetail = () => {
                                 size="icon"
                                 onClick={() => removeClipUrl(index)}
                                 aria-label={`Remove clip URL ${index + 1}`}
+                                className="h-11 w-11 shrink-0"
                               >
                                 <X className="h-4 w-4" />
                               </Button>
@@ -882,23 +871,10 @@ const CampaignDetail = () => {
                           )}
                         </div>
                       ))}
-                      <Button variant="outline" size="sm" onClick={addClipUrl} className="btn-glow">
+                      <Button variant="outline" size="sm" onClick={addClipUrl} className="btn-glow min-h-11">
                         <Plus className="h-4 w-4 mr-2" />
                         Add Another
                       </Button>
-                    </div>
-
-                    {/* Agreement */}
-                    <div className="flex items-start gap-3 p-4 rounded-lg bg-secondary/50 min-w-0">
-                      <Checkbox
-                        id="agree"
-                        checked={agreeToTerms}
-                        onCheckedChange={(checked) => setAgreeToTerms(checked === true)}
-                        className="mt-0.5 shrink-0"
-                      />
-                      <label htmlFor="agree" className="text-sm text-muted-foreground cursor-pointer min-w-0 break-words">
-                        I confirm that my clips meet all campaign requirements and I agree to the terms
-                      </label>
                     </div>
 
                     {/* MOBILE: the base Button is whitespace-nowrap, so
@@ -910,14 +886,13 @@ const CampaignDetail = () => {
                       onClick={handleSubmit}
                       disabled={
                         createSubmission.isPending ||
-                        !agreeToTerms ||
                         (isVerificationRequired && !hasVerifiedSocialAccount) ||
                         // B-LOW-06: disabled while any entered URL is
                         // invalid (or none is entered) — the toast is no
                         // longer the only thing stopping a bad submit.
                         hasInvalidUrls
                       }
-                      className="w-full bg-gradient-primary hover:opacity-90 btn-glow whitespace-normal h-auto min-h-10 py-2 text-center leading-snug break-words"
+                      className="w-full bg-gradient-primary hover:opacity-90 btn-glow whitespace-normal h-auto min-h-12 py-2 text-center leading-snug break-words"
                     >
                       {isVerificationRequired && !hasVerifiedSocialAccount
                         ? "Verification Required"

@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
-import { validateImageUpload } from "@/lib/uploadValidation";
+import { validateImageUpload, validateVideoUpload } from "@/lib/uploadValidation";
 import {
   pageRange,
   resolvePage,
@@ -198,12 +198,16 @@ export function useCreateFinalSubmission() {
       video_screenshot_1?: string;
       video_screenshot_2?: string;
       video_screenshot_3?: string;
-      followers_count: number;
+      // Attestations are no longer collected in the final submission form
+      // (removed 2026-12-04) — the DB columns keep their defaults
+      // (followers_count 0, booleans false/false/true), so these stay
+      // optional for any caller that still passes them.
+      followers_count?: number;
       account_analytics_screenshot?: string;
       demographics_screenshot?: string;
-      ran_paid_ads: boolean;
-      videos_deleted: boolean;
-      content_is_original: boolean;
+      ran_paid_ads?: boolean;
+      videos_deleted?: boolean;
+      content_is_original?: boolean;
       tracked_views: number;
     }) => {
       if (!user) throw new Error("Not authenticated");
@@ -288,19 +292,24 @@ export function useUpdateFinalSubmission() {
 // revoked policy, so the old hook could only ever fail.
 
 
-// Upload screenshot to final-submissions bucket.
+// Upload a final-submission file to the final-submissions bucket.
 // B-17: validate MIME type + extension + size BEFORE uploading — the
 // bucket has no server-side validation, and upsert:true lets an owner
 // overwrite their own files, so the check must happen here.
+// Recordings are videos and screenshots are images — the old code ran
+// EVERY file through the image validator, so a real screen recording
+// was rejected with "Only image files can be uploaded."
 export async function uploadFinalSubmissionScreenshot(
   userId: string,
   campaignId: string,
   file: File,
-  label: string
+  label: string,
+  kind: "recording" | "screenshot" = "screenshot",
 ): Promise<string> {
-  const validationError = validateImageUpload(file);
+  const validationError =
+    kind === "recording" ? validateVideoUpload(file) : validateImageUpload(file);
   if (validationError) throw new Error(validationError);
-  const ext = file.name.split(".").pop() || "png";
+  const ext = file.name.split(".").pop() || (kind === "recording" ? "mp4" : "png");
   const path = `${userId}/${campaignId}/${label}-${Date.now()}.${ext}`;
 
   const { error } = await supabase.storage

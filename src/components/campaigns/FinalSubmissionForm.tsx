@@ -78,46 +78,6 @@ function RecordingUploader({ label, onUpload, onRemove, uploading, url }: {
   );
 }
 
-function ImageUploader({ label, onUpload, onRemove, uploading, url }: {
-  label: string;
-  onUpload: (file: File) => void;
-  onRemove: () => void;
-  uploading: boolean;
-  url: string | null;
-}) {
-  const ref = useRef<HTMLInputElement>(null);
-  const playableUrl = useRefreshedSignedUrl(url);
-  return (
-    <div className="space-y-2">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <input type="file" ref={ref} accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) onUpload(file); e.target.value = ""; }} />
-      {url ? (
-        <div className="space-y-2">
-          {playableUrl ? <img src={playableUrl} alt={label} className="w-full h-40 rounded-lg border border-border/30 bg-black object-contain" /> : <p className="text-xs text-muted-foreground">Loading screenshot…</p>}
-          <div className="flex gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => ref.current?.click()} disabled={uploading} className="flex-1 rounded-lg">
-              Replace
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={onRemove} disabled={uploading} className="flex-1 rounded-lg text-destructive hover:bg-destructive/10">
-              Remove
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => ref.current?.click()}
-          disabled={uploading}
-          className="w-full h-32 border-2 border-dashed border-border/50 rounded-lg flex flex-col items-center justify-center gap-2 text-muted-foreground/80 hover:border-primary/30 hover:text-primary/60 transition-all"
-        >
-          {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
-          <span className="text-xs">{uploading ? "Uploading..." : "Upload screenshot"}</span>
-        </button>
-      )}
-    </div>
-  );
-}
-
 interface FinalSubmissionFormProps {
   campaignId: string;
   campaignStatus: string;
@@ -141,11 +101,6 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
   const [videoScreenshot3, setVideoScreenshot3] = useState<string | null>(null);
   const [accountScreenshot, setAccountScreenshot] = useState<string | null>(null);
   const [demographicsScreenshot, setDemographicsScreenshot] = useState<string | null>(null);
-  // H-13: attestations are collected from the creator — never hardcoded.
-  const [followersCount, setFollowersCount] = useState("");
-  const [ranPaidAds, setRanPaidAds] = useState(false);
-  const [videosDeleted, setVideosDeleted] = useState(false);
-  const [contentIsOriginal, setContentIsOriginal] = useState(false);
   const [uploading, setUploading] = useState<Record<string, boolean>>({});
 
   if (isLoading) return null;
@@ -178,7 +133,7 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
     }
     setUploading(p => ({ ...p, [label]: true }));
     try {
-      const url = await uploadFinalSubmissionScreenshot(user.id, campaignId, file, label);
+      const url = await uploadFinalSubmissionScreenshot(user.id, campaignId, file, label, kind);
       setter(url);
     } catch (err: unknown) {
       toast({ title: "Upload failed", description: err instanceof Error ? err.message : "Upload failed", variant: "destructive" });
@@ -215,16 +170,7 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
       return;
     }
     if (!demographicsScreenshot) {
-      toast({ title: "Demographics screenshot required", description: "Upload the demographics screenshot — payouts are verified against it.", variant: "destructive" });
-      return;
-    }
-    const followers = Number(followersCount);
-    if (!Number.isFinite(followers) || followers < 0 || !Number.isInteger(followers)) {
-      toast({ title: "Followers count required", description: "Enter your current follower count (0 or more).", variant: "destructive" });
-      return;
-    }
-    if (!contentIsOriginal) {
-      toast({ title: "Originality attestation required", description: "Confirm the content is original to submit.", variant: "destructive" });
+      toast({ title: "Demographics screen recording required", description: "Upload the demographics screen recording — payouts are verified against it.", variant: "destructive" });
       return;
     }
 
@@ -237,10 +183,6 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
           video_screenshot_1: videoScreenshot1, video_screenshot_2: videoScreenshot2, video_screenshot_3: videoScreenshot3,
           account_analytics_screenshot: accountScreenshot,
           demographics_screenshot: demographicsScreenshot,
-          followers_count: followers,
-          ran_paid_ads: ranPaidAds,
-          videos_deleted: videosDeleted,
-          content_is_original: contentIsOriginal,
         });
         toast({ title: "Analytics resent!", description: "Your submission is back under review." });
         return;
@@ -253,12 +195,8 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         video_screenshot_1: videoScreenshot1,
         video_screenshot_2: videoScreenshot2,
         video_screenshot_3: videoScreenshot3,
-        followers_count: followers,
         account_analytics_screenshot: accountScreenshot,
         demographics_screenshot: demographicsScreenshot,
-        ran_paid_ads: ranPaidAds,
-        videos_deleted: videosDeleted,
-        content_is_original: contentIsOriginal,
         tracked_views: trackedViews,
       });
       toast({ title: "Final submission sent!", description: "Your submission is now under review." });
@@ -338,54 +276,20 @@ export function FinalSubmissionForm({ campaignId, campaignStatus, trackedViews }
         </div>
       </div>
 
-      {/* Demographics — required: payouts are verified against this screenshot */}
+      {/* Demographics — required: payouts are verified against this screen recording */}
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <BarChart3 className="h-4 w-4 text-primary" /> Demographics
         </div>
         <div className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-3">
-          <ImageUploader
-            label="Demographics screenshot (required)"
-            onUpload={(f) => handleUpload(f, "demographics", setDemographicsScreenshot, "screenshot")}
+          <RecordingUploader
+            label="Demographics screen recording (required)"
+            onUpload={(f) => handleUpload(f, "demographics", setDemographicsScreenshot, "recording")}
             onRemove={() => setDemographicsScreenshot(null)}
             uploading={!!uploading["demographics"]}
             url={demographicsScreenshot}
           />
-          <p className="text-xs text-muted-foreground">Screenshot of your audience demographics — admins verify payouts against it.</p>
-        </div>
-      </div>
-
-      {/* Attestations — answered by the creator, never pre-filled */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <CheckCircle className="h-4 w-4 text-primary" /> Attestations
-        </div>
-        <div className="p-4 rounded-xl bg-secondary/20 border border-border/20 space-y-4">
-          <div className="space-y-2">
-            <Label className="text-xs" htmlFor="followers-count">Follower count *</Label>
-            <Input
-              id="followers-count"
-              type="number"
-              min={0}
-              step={1}
-              placeholder="e.g. 12500"
-              value={followersCount}
-              onChange={(e) => setFollowersCount(e.target.value)}
-              className="bg-secondary border-border"
-            />
-          </div>
-          <label className="flex items-center gap-2 text-sm cursor-pointer">
-            <input type="checkbox" checked={ranPaidAds} onChange={(e) => setRanPaidAds(e.target.checked)} className="h-4 w-4 accent-primary" />
-            I ran paid ads on these videos
-          </label>
-          <label className="flex items-center gap-2 text-sm cursor-pointer">
-            <input type="checkbox" checked={videosDeleted} onChange={(e) => setVideosDeleted(e.target.checked)} className="h-4 w-4 accent-primary" />
-            I deleted any of these videos after posting
-          </label>
-          <label className="flex items-center gap-2 text-sm cursor-pointer">
-            <input type="checkbox" checked={contentIsOriginal} onChange={(e) => setContentIsOriginal(e.target.checked)} className="h-4 w-4 accent-primary" />
-            This content is original — I created it myself *
-          </label>
+          <p className="text-xs text-muted-foreground">Screen recording of your audience demographics — admins verify payouts against it.</p>
         </div>
       </div>
 
